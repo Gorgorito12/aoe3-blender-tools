@@ -6,6 +6,14 @@ three together).
 
 ## Unreleased
 
+- Fix: Import a Game Model, the studio's model viewer and every tool reading a model with `gr2_mesh.read`
+  brought raw 3ds Max exports (`ArtToolInfo` "3D Studio MAX": right +X, up +Z, back -Y; over a third of a mod's own
+  models, and the stock game's riders, hats and a few buildings) in inside out. The reader turned every file's
+  triangles over; it now does so only when the change to Blender's axes mirrors (`gr2_mesh.mirrors`), which
+  is what the game does: granny2.dll's `GrannyTransformFile` with `GrannyReorderTriangleIndices`, measured in
+  age3y.exe and granny2.dll (`docs/game-formats.md`, "Winding"). `ESPostExport` files read as before, and the
+  numpy previews and Workbench sheets, which draw both sides, look the same. Test:
+  `tests/test_game_formats.py` (a mirrored and a non-mirrored file).
 - Three checks from ideas of [blender-skills](https://github.com/el4cteo/blender-skills) (MIT; reimplemented):
   `check_anim`'s `loop` also judges the seam's speed (a kink or a dip across the seam, on linear curves;
   its frames on the risk sheet); `tools/check_skin.py` (`aoe3game/skin_check.py`, a form in Art utilities)

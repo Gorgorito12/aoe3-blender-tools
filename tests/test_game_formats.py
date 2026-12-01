@@ -883,6 +883,81 @@ class ReadBack(unittest.TestCase):
         face = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
         self.assertTrue(((face * part["normals"][t[:, 0]]).sum(1) > 0).all())
 
+    @staticmethod
+    def closed_cube():
+        """A closed 2 m cube in Blender's basis, every face wound counter-clockwise from outside."""
+        P, N, UV, T = [], [], [], []
+        eye = np.eye(3)
+        for axis in range(3):
+            for sign in (1.0, -1.0):
+                n = eye[axis] * sign
+                u, v = eye[(axis + 1) % 3] * sign, eye[(axis + 2) % 3]      # u x v = n
+                b = len(P)
+                for du, dv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                    P.append(tuple(float(c) for c in n + du * u + dv * v))
+                    N.append(tuple(float(c) for c in n))
+                    UV.append(((du + 1) / 2, (dv + 1) / 2))
+                T += [(b, b + 1, b + 2), (b, b + 2, b + 3)]
+        return P, N, UV, T
+
+    def as_raw_max(self, data):
+        """The file in a raw 3ds Max export's basis (right +X, up +Z, back -Y, inches) as the game
+        would take it back into its own: positions and normals through the change of basis, and the
+        triangles turned over because that change mirrors (granny2.dll's GrannyTransformFile with
+        GrannyReorderTriangleIndices: docs/game-formats.md, "Winding")."""
+        from aoe3game import gr2_edit
+        doc = gr2.load(data)
+        root = gr2_edit.copy_tree(doc)
+        stock = self.gr2_mesh.basis(doc.root())
+        maxb = ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (0.0, -1.0, 0.0), 39.3700787)
+        lin = (self.gr2_mesh._to_blender_matrix(stock) @ np.linalg.inv(self.gr2_mesh._to_blender_matrix(maxb)))[:3, :3]
+        root.values["ArtToolInfo"].values.update(FromArtToolName="3D Studio MAX", RightVector=maxb[0],
+                                                 UpVector=maxb[1], BackVector=maxb[2], UnitsPerMeter=maxb[3])
+        numpy_of = {"f": "f4", "H": "u2", "I": "u4", "i": "i4", "h": "i2", "B": "u1", "b": "i1"}
+
+        def dtype(spec):
+            return np.dtype([(n, "<" + numpy_of[gr2.SCALAR_FMT[k]], (max(1, w),)) for k, n, _r, w in spec.members])
+        mesh = root.values["Meshes"][0]
+        vd = mesh.values["PrimaryVertexData"]
+        vs = vd.values["Vertices"]
+        arr = np.frombuffer(vs.raw, dtype(vs.spec), vs.count).copy()
+        arr["Position"] = (arr["Position"].astype(np.float64) @ lin).astype(np.float32)
+        nrm = arr["Normal"].astype(np.float64) @ lin
+        arr["Normal"] = (nrm / np.linalg.norm(nrm, axis=1, keepdims=True)).astype(np.float32)
+        vd.values["Vertices"] = gr2_write.Flat(vs.spec, arr.tobytes(), vs.count)
+        topo = mesh.values["PrimaryTopology"]
+        for key in ("Indices16", "Indices"):
+            ix = topo.values.get(key)
+            if isinstance(ix, gr2_write.Flat) and ix.count:
+                a = np.frombuffer(ix.raw, dtype(ix.spec), ix.count).copy()
+                f = a.dtype.names[0]
+                a[f] = a[f].reshape(-1, 3)[:, ::-1].reshape(a[f].shape)
+                topo.values[key] = gr2_write.Flat(ix.spec, a.tobytes(), ix.count)
+        return gr2_write.serialize(root, type_tag=doc.c.type_tag)
+
+    def test_a_mirrored_and_a_non_mirrored_file_both_face_out(self):
+        P, N, UV, T = self.closed_cube()
+        stock = gr2_write.static_model("Cube", P, N, UV, T, texture="t.ddt", bump="t_b.ddt")
+        raw_max = self.as_raw_max(stock)
+        a, b = self.gr2_mesh.read(stock), self.gr2_mesh.read(raw_max)
+        self.assertTrue(self.gr2_mesh.mirrors(*a["basis"]))           # stock: right -X
+        self.assertFalse(self.gr2_mesh.mirrors(*b["basis"]))          # raw 3ds Max: right +X, up +Z
+        for model in (a, b):
+            part = model["meshes"][0]
+            p, t = part["positions"].astype(np.float64), part["triangles"]
+            x, y, z = p[t[:, 0]], p[t[:, 1]], p[t[:, 2]]
+            volume = float(np.einsum("ij,ij->i", x, np.cross(y, z)).sum() / 6.0)
+            self.assertAlmostEqual(volume, 8.0, places=3)             # faces out: a positive volume
+            face = np.cross(y - x, z - x)
+            self.assertTrue(((face * part["normals"][t[:, 0]]).sum(1) > 0).all())
+        np.testing.assert_allclose(a["meshes"][0]["positions"], b["meshes"][0]["positions"], atol=1e-4)
+
+        def stored(d):
+            return self.gr2_mesh._indices(gr2.load(d).root().get("Meshes")[0].get("PrimaryTopology"))
+        # the non-mirrored file's triangles are taken as stored, the mirrored one's turned over
+        self.assertTrue(np.array_equal(b["meshes"][0]["triangles"], stored(raw_max)))
+        self.assertTrue(np.array_equal(a["meshes"][0]["triangles"], stored(stock)[:, ::-1]))
+
     def test_a_socket_comes_back_where_it_was_put(self):
         bones = {name: at for name, _parent, at in self.gr2_mesh.read(self.data)["bones"]}
         self.assertEqual(tuple(round(v, 3) for v in bones["bone_smoke"]), (0.5, -1.0, 2.0))
