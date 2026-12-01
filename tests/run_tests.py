@@ -1059,6 +1059,22 @@ def a_settlement_is_composed_moved_and_written_as_a_grouping():
         assert len(bpy.data.objects) == before + len(placed)
 
 
+@test
+def the_blender_5_notes_run():
+    """Every Python block of docs/blender-5-api-notes.md runs on this Blender, each in a fresh
+    factory scene: a note that stops holding for our version fails here."""
+    import re
+    with open(os.path.join(ROOT, "docs", "blender-5-api-notes.md"), encoding="utf-8") as f:
+        blocks = re.findall(r"```python\n(.*?)```", f.read(), re.S)
+    assert len(blocks) >= 15, len(blocks)
+    for k, code in enumerate(blocks):
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        try:
+            exec(compile(code, f"blender-5-api-notes block {k + 1}", "exec"), {"__name__": "__notes__"})
+        except Exception as exc:
+            raise AssertionError(f"block {k + 1} of docs/blender-5-api-notes.md: {type(exc).__name__}: {exc}") from exc
+
+
 def bundle_upm():
     from aoe3_blender_tools.aoe3game import bundle
     return bundle.UNITS_PER_METER
@@ -1084,7 +1100,7 @@ def main():
                   a_game_model_is_imported_and_exports_again,
                   a_skinned_unit_comes_in_with_its_armature_and_poses_as_the_game_does,
                   three_meshes_are_packed_into_one_texture_and_exported_as_a_set,
-                  a_settlement_is_composed_moved_and_written_as_a_grouping):
+                  a_settlement_is_composed_moved_and_written_as_a_grouping, the_blender_5_notes_run):
             if os.environ.get("AOE3_ONLY", "") in t.__name__:      # AOE3_ONLY=<part of a name>: those alone
                 t()
     finally:

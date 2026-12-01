@@ -24,6 +24,19 @@ rest.
 
 A square texture is also needed to repaint a mesh (the zones are read in square pixels).
 
+Without Blender (`scripts/mesh_to_game.py`, the studio's **Your own model**), the same checks run on
+the file and three more, for what a model made elsewhere can bring (`core/checks.surface`; the list
+is the asset check of blender-skills, MIT, the code ours). The first is a note, as the faces under a
+building are (a fifth of the stock models have some); the other two are warnings:
+
+| | Why |
+|---|---|
+| No **triangles back to back**: two parts pressed together, each face hiding the other | Both are drawn for nothing. A sheet made two-sided on purpose (each face and its reversed twin on the same corners) is not counted |
+| No **closed part inside out** (its faces pointing inward) | A closed part's faces must wind counter-clockwise seen from outside, as everywhere in this toolkit |
+| No **faces wound against their neighbours** (an edge both faces run the same way) | Some faces of the part are turned over |
+
+The corners are welded by position first (a prepared mesh splits them by UV and normal).
+
 ## Repainting it
 
 AoE3 sidebar > **AI Texture**. With a mesh the generator did not make, the panel has no built-in

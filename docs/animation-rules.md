@@ -137,13 +137,19 @@ the first actor (set `ground` to `null` for a lone rider whose space has no grou
 | `penetration` | Hands, feet, props and named points below the ground or inside a capsule (a mount's body; every human's torso, pelvis to neck, 0.12 m) | 2 cm |
 | `duration` | The clip's length against the tactics' value; every actor's clip as long as the others | 1 ms |
 | `loop` | The seam of a loop (last pose to first) for every bone, against the largest step between two frames inside the clip | 1.5 x that step, at least 3 deg and 2 cm |
+| `loop` (speed) | The seam's speed: a loop can close on its first pose and still hitch. A **kink**: a bone's velocity (angular and linear) changes across the seam (the clip's last step against its first, as the game plays the last frame as the first again) more than anywhere inside the clip. A **dip**: going on the same way, the steps either side of the seam slow far below the steps a frame further out (an ease out and in, the mark of a loop closed by keying the first pose on the last frame). The idea is blender-skills' `loop_check` (MIT); the code is ours. Judged only on tracks whose curves are of degree 0 or 1 (ours, and most of the mod's own): near a clip's ends this reader clamps a curve of degree 2 or more (the stock clips'), while the runtime pads it, so the speed there is not known (SKIP, or named in the detail) | kink: 2 x the largest change inside, at least 120 deg/s and 0.6 m/s; dip: below 0.25 of the speed a frame out, and 60 deg/s or 0.3 m/s below it |
 | `death` | At the end of a death clip each part (an actor's mesh, else its bones, and each prop) rests on the ground or on a part that does | 5 cm |
 | `inventory` | With `--baseline`: every clip of the version before is there, and every motion of it (a human's pelvis and feet; every bone of other actors) that travelled 0.3 m still travels half as far, unless `removed` names it | as listed |
 
 Measured on stock clips (2026-11-24), so a limit is not read as a law: the game's own seated rider
 tips his head up to 59 deg from his leaning chest when he aims; infantry deaths turn the head 77
 deg and bow it 49; stock walks sink their toes 3 to 6 cm and a salute slides a toe 6 cm; a
-grenadier's throw turns the head 99 deg. A clip that needs more than a limit says so in its
+grenadier's throw turns the head 99 deg. The seam's speed (2026-12-01, the loop-named clips of a Wars
+of Liberty copy that close on their first pose): at the first limits tried (1.5 x the largest change,
+60 deg/s; a dip below half the speed) it caught 904 of the 1,795 stock loops and 52 of the 274 loose
+ones of the mod. The stock clips keep their tracks on curves of degree 2, whose ends this reader does
+not sample as the runtime does: those are not judged now. With the limits of the table, 7 of the 274 are
+caught (3 kinks, 4 dips; walks and runs of vehicles and animals). A clip that needs more than a limit says so in its
 script and raises the limit in its job (`"limits"` of the clip). A foot that slides faster than
 0.3 m/s reads as a step, not a slide: give a walk its `ground_speed` (or leave `auto`, the default
 for walk, jog, run and the like).
@@ -231,7 +237,8 @@ Only after `check_anim` passes. Every preview sent for review has, per clip:
 2. **A close GIF**: a 3/4 view framed on the hands and the head, at 15 frames a second, for the
    whole clip.
 3. **A risk frames sheet**: the frames nearest each limit, from two sides, the measured points
-   ringed (`--risk-sheet`), with the check's value.
+   ringed (`--risk-sheet`), with the check's value. A loop's seam shows its last two frames and its
+   second, the bone with the worst hitch ringed.
 
 `python -I tools/check_anim.py <job.json> --preview <folder>` writes all three from the checked
 files (flat-shaded meshes, no textures, so it needs no game copy); a generator may draw its own

@@ -15,6 +15,8 @@ A mesh is a dict:
     images     [(name, width, height)]     the image textures of its materials
     footprint  (width, depth) in metres, or None
     transform_ok  False when the object keeps a rotation or a scale
+    surface    True for a mesh made elsewhere: also faces back to back, closed parts inside out and
+               faces wound against their neighbours (`surface`)
 """
 import math
 from collections import defaultdict
@@ -136,6 +138,158 @@ def coplanar_overlaps(verts, polys, normals=None, min_area=0.005):
     return found
 
 
+# --------------------------------------------------------------------------------------------------
+# A mesh made elsewhere (scripts/mesh_to_game.py, the studio's "Your own model"): faults the generator
+# never makes. The three are those of blender-skills' asset check (MIT; its qa_check.py runs in
+# Blender); this is our own, on plain lists.
+
+
+def weld(verts, polys, digits=5):
+    """(positions, triangles) with the corners that share a place made one vertex (a prepared mesh
+    splits a vertex wherever its UV or normal changes); triangles left without area are dropped."""
+    index, out_v, out_p = {}, [], []
+    remap = []
+    for q in verts:
+        key = (round(q[0], digits), round(q[1], digits), round(q[2], digits))
+        i = index.get(key)
+        if i is None:
+            i = index[key] = len(out_v)
+            out_v.append(tuple(q))
+        remap.append(i)
+    for p in polys:
+        t = tuple(remap[k] for k in p)
+        if len(set(t)) == 3:
+            out_p.append(t)
+    return out_v, out_p
+
+
+def _cycle(t):
+    k = t.index(min(t))
+    return t[k:] + t[:k]
+
+
+def back_to_back(verts, polys, normals=None, min_area=0.005):
+    """Pairs of faces in the same plane facing away from each other and overlapping: each hides the
+    other (two parts pressed together), so both are triangles drawn for nothing. A face and its own
+    reversed twin (the same corners: a sheet made two-sided on purpose) is not counted. Returns
+    [(face index, face index, overlap area m2)]."""
+    normals = normals or [poly_normal(verts, p) for p in polys]
+    buckets = defaultdict(list)
+    for i, poly in enumerate(polys):
+        n = normals[i]
+        if n == (0.0, 0.0, 0.0):
+            continue
+        sign = 1.0
+        for c in n:                                     # one key for a plane, whichever way it faces
+            if abs(c) > 1e-6:
+                sign = 1.0 if c > 0 else -1.0
+                break
+        cn = (n[0] * sign, n[1] * sign, n[2] * sign)
+        d = _dot(cn, verts[poly[0]])
+        buckets[(round(cn[0], 3), round(cn[1], 3), round(cn[2], 3), round(d, 2))].append((i, sign))
+    found = []
+    for idx in buckets.values():
+        if len(idx) < 2 or len({s for _, s in idx}) < 2:
+            continue
+        n = normals[idx[0][0]]
+        ref = (1.0, 0.0, 0.0) if abs(n[0]) < 0.9 else (0.0, 1.0, 0.0)
+        u = _unit(_cross(n, ref))
+        v = _unit(_cross(n, u))
+        flat = {}
+        for i, _s in idx:
+            pts = [(_dot(verts[k], u), _dot(verts[k], v)) for k in polys[i]]
+            if _poly_area(pts) < 0:
+                pts.reverse()
+            flat[i] = (pts, min(p[0] for p in pts), max(p[0] for p in pts),
+                       min(p[1] for p in pts), max(p[1] for p in pts))
+        order = sorted(idx, key=lambda e: flat[e[0]][1])
+        for a_i in range(len(order)):
+            i, si = order[a_i]
+            pa, _x0, x1, y0, y1 = flat[i]
+            for b_i in range(a_i + 1, len(order)):
+                j, sj = order[b_i]
+                pb, bx0, _bx1, by0, by1 = flat[j]
+                if bx0 > x1:
+                    break
+                if si == sj or by1 < y0 or y1 < by0:
+                    continue
+                if set(polys[i]) == set(polys[j]):     # its own reversed twin: two-sided on purpose
+                    continue
+                area = abs(_poly_area(_clip(pa, pb)))
+                if area > min_area:
+                    found.append((i, j, area))
+    return found
+
+
+def orientation(verts, polys):
+    """(edges joining faces wound opposite ways, [(triangles, volume) of each closed part that is
+    inside out]) of a welded mesh. A face and its reversed twin are left out (a two-sided sheet).
+    A part is closed when each of its edges joins exactly two of its faces; it is inside out when
+    its faces wind clockwise seen from outside (Blender's and the generator's rule: counter-
+    clockwise is the front), so its volume comes out negative."""
+    tris = [tuple(p) for p in polys]
+    seen = set(_cycle(t) for t in tris)
+    keep = [i for i, t in enumerate(tris) if _cycle(t[::-1]) not in seen]
+    edges = defaultdict(list)                          # undirected edge -> [(triangle, forward?)]
+    for i in keep:
+        t = tris[i]
+        for a, b in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+            edges[(min(a, b), max(a, b))].append((i, a < b))
+    flipped = sum(1 for uses in edges.values() if len(uses) == 2 and uses[0][1] == uses[1][1])
+    parent = {i: i for i in keep}
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    for uses in edges.values():
+        for k in range(1, len(uses)):
+            a, b = find(uses[0][0]), find(uses[k][0])
+            if a != b:
+                parent[a] = b
+    parts = defaultdict(list)
+    for i in keep:
+        parts[find(i)].append(i)
+    open_part = set()
+    for uses in edges.values():
+        if len(uses) != 2 or uses[0][1] == uses[1][1]:   # an open edge, a fin, or a flipped face
+            open_part.add(find(uses[0][0]))
+    inside_out = []
+    for root, members in parts.items():
+        if root in open_part or len(members) < 4:
+            continue
+        o = verts[tris[members[0]][0]]                   # about a point of the part itself
+        vol, size = 0.0, 0.0
+        for i in members:
+            a, b, c = (_sub(verts[k], o) for k in tris[i])
+            vol += _dot(a, _cross(b, c)) / 6.0
+            size = max(size, abs(a[0]), abs(a[1]), abs(a[2]))
+        if vol < -1e-9 * max(size, 1e-3) ** 3:
+            inside_out.append((len(members), -vol))
+    return flipped, inside_out
+
+
+def surface(verts, polys, min_area=0.005):
+    """The three checks of a mesh made elsewhere, as (level, message)."""
+    res = []
+    wv, wp = weld(verts, polys)
+    pairs = back_to_back(wv, wp, min_area=min_area)
+    if pairs:
+        # a note, as the faces under a building: a fifth of the stock models have some (2026-12-01)
+        res.append((INFO, f"{len(pairs)} pairs of triangles back to back (pressed together, each hides the "
+                          f"other: drawn for nothing), {sum(p[2] for p in pairs):.2f} m2 in all: they can be deleted."))
+    flipped, inside_out = orientation(wv, wp)
+    if inside_out:
+        big = max(inside_out)
+        res.append((WARNING, f"{len(inside_out)} closed parts are inside out (their faces point inward); "
+                             f"the largest has {big[0]} triangles."))
+    if flipped:
+        res.append((WARNING, f"{flipped} edges join faces wound opposite ways: the faces on one side are "
+                             "turned over (flip them so the whole part faces out)."))
+    return res
+
+
 def check(m, tri_budget=6000, profile=None, prop=None):
     """Problems of a building's mesh, as (level, message): see core/validate.check."""
     res = []
@@ -229,6 +383,8 @@ def check(m, tri_budget=6000, profile=None, prop=None):
         a, b, area = max(overlaps, key=lambda t: t[2])
         res.append((ERROR, f"{len(overlaps)} pairs of overlapping coplanar faces (they flicker in game); "
                            f"largest: faces {a} and {b}, {area:.2f} m2."))
+    if m.get("surface"):                     # a mesh made elsewhere (meshprep.check_mesh)
+        res += surface(verts, polys)
 
     if not [r for r in res if r[0] in (ERROR, WARNING)]:
         res.append((INFO, "No problems found."))

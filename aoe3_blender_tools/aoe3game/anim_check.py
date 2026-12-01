@@ -40,7 +40,8 @@ worst frames as risk frames):
   magazine back).
 - `penetration`: named points not below the ground and not inside named capsules.
 - `duration` and `loop`: the clip's length is the tactics' value, every actor's clip is as long,
-  and a loop closes.
+  and a loop closes, on its first pose and at the same speed (no kink or dip across the seam; the
+  idea of blender-skills' loop_check, MIT; judged on curves of degree 0 or 1 only).
 - `death`: at the end of a death clip no part floats above the ground or what it rests on.
 - `inventory` (with a baseline job): no clip and no motion that existed is gone unless the job
   lists it under `removed` (the dismount that went missing).
@@ -89,6 +90,16 @@ LIMITS = {
     "duration": 0.001,             # seconds a clip's length may differ from the tactics'
     "loop_angle": 3.0,             # a loop's seam (last pose to first), every bone's rotation ...
     "loop_position": 0.02,         # ... and position, beyond 1.5 times its largest step inside the clip
+    # the seam's speed (an idea of blender-skills' loop_check): a cycle may close on its first pose and
+    # still hitch, when the motion changes speed or direction there (a kink) or eases out and in (a dip).
+    # Tuned on the closed loops of a Wars of Liberty copy (2026-12-01): 7 of its own 274 caught (3 kinks,
+    # 4 dips); none of the stock 1,795, whose moving tracks are mostly on curves of degree 2 (not judged).
+    "loop_kink_angle": 120.0,      # a bone's angular velocity changing across the seam (deg/s) ...
+    "loop_kink_position": 0.6,     # ... or its velocity (m/s) ...
+    "loop_kink_factor": 2.0,       # ... beyond this many times its largest change between two steps inside
+    "loop_dip_angle": 60.0,        # a dip: the speed on each side of the seam this much below (deg/s) ...
+    "loop_dip_position": 0.3,      # ... (m/s) the speed a frame further out ...
+    "loop_dip_share": 0.25,        # ... and below this share of it, the motion going on the same way
     "death_float": 0.05,           # a part's lowest point above the ground or its support
     "cross": 0.02,                 # the left foot this far to the right of the right foot: the legs crossed
     # an animal lying down (the kush, 2026-11-26: the camel propped on its legs 0.32 m up was rejected)
@@ -176,6 +187,17 @@ def angle_between_rotations(a, b):
     r = a.T @ b
     c = (np.trace(r) - 1.0) / 2.0
     return math.degrees(math.acos(max(-1.0, min(1.0, c))))
+
+
+def rotation_vector(r):
+    """A rotation as one vector: its axis times its angle in degrees (the shorter way round)."""
+    q = matrix_quat(r)
+    if q[3] < 0:
+        q = -q
+    s = float(np.linalg.norm(q[:3]))
+    if s < 1e-12:
+        return np.zeros(3)
+    return q[:3] / s * math.degrees(2.0 * math.atan2(s, float(q[3])))
 
 
 def unit(v):
@@ -1593,7 +1615,11 @@ def check_lengths(job, s):
     # The seam (the last pose to the first) of every bone's local frame, against the largest step
     # between two frames inside the clip: a loop may move at its seam as fast as it moves anywhere,
     # but not jump. A clip whose ends meet has a seam of 0.
-    worst, where = (0.0, 0.0, 0.0, 1.0, 1.0), ""
+    worst, where, wbone = (0.0, 0.0, 0.0, 1.0, 1.0), "", None
+    hitch, hwhere, hbone = (0.0, ""), "", None
+    judged = curved = 0
+    last = len(s.times) - 1
+    fps = 1.0 / float(s.times[1] - s.times[0]) if last >= 1 and s.times[1] > s.times[0] else float(job.fps)
     for name in job.order:
         if name not in clip["anims"]:
             continue
@@ -1614,14 +1640,83 @@ def check_lengths(job, s):
             ratio = max(seam_a / allow_a, seam_p / allow_p)
             if ratio > worst[0]:
                 worst = (ratio, seam_a, seam_p, allow_a, allow_p)
-                where = f"{name}:{a.model.names[i]}"
+                where, wbone = f"{name}:{a.model.names[i]}", (name, i)
+            if last >= 4:
+                tr = clip["anims"][name].tracks.get(a.model.names[i].lower())
+                if tr is None:
+                    continue                             # no track: its local frame never changes
+                if any(c is not None and not c.empty() and c.degree >= 2 for c in tr[:2]):
+                    curved += 1                          # its ends are not known here (gr2_anim): not judged
+                    continue
+                judged += 1
+                h = _seam_speed(rots, pos, fps, L)
+                if h[0] > hitch[0]:
+                    hitch, hwhere, hbone = h, f"{name}:{a.model.names[i]}", (name, i)
     ratio, seam_a, seam_p, allow_a, allow_p = worst
-    last = len(s.times) - 1
     det = (f"worst {where or 'bone'}: the seam turns it {seam_a:.1f} deg (allowed {allow_a:.1f}) and moves it "
            f"{seam_p * 100:.1f} cm (allowed {allow_p * 100:.1f})")
+
+    def mark(bone, k):
+        return [s.worlds[bone[0]][k, bone[1], :3, 3]] if bone else []
     out.append(Result(s.name, "loop", "the seam (last pose to first)", FAIL if ratio > 1 else PASS, ratio, 1.0,
                       " of allowed", last, float(s.times[-1]), det,
-                      [(0, 0.0, ratio, "first frame", []), (last, float(s.times[-1]), ratio, "last frame", [])]))
+                      [(0, 0.0, ratio, "first frame", mark(wbone, 0)),
+                       (last, float(s.times[-1]), ratio, "last frame", mark(wbone, last))]))
+    if last < 4:
+        out.append(Result(s.name, "loop", "the seam's speed (a kink or a dip)", SKIP,
+                          detail="too few frames to judge the speed"))
+        return out
+    # A curve of degree 2 or more (the stock clips') is clamped at its ends by this reader, while the
+    # runtime pads them (gr2_anim): the speed at a seam on such a curve is not known, so not judged.
+    not_known = (f"{curved} bone(s) on curves of degree 2 or more are not judged: near a clip's ends this "
+                 "reader clamps such a curve, while the runtime pads it") if curved else ""
+    if not judged and curved:
+        out.append(Result(s.name, "loop", "the seam's speed (a kink or a dip)", SKIP, detail=not_known))
+        return out
+    value, text = hitch
+    det = f"worst {hwhere}: {text}" if text and value >= 0.05 else "the motion keeps its speed across the seam"
+    if not_known:
+        det += f" ({not_known})"
+    # the frames around the seam, the bone marked: the last two before it and the first after it
+    risks = [(last - 1, float(s.times[last - 1]), value, "before the seam", mark(hbone, last - 1)),
+             (last, float(s.times[last]), value, "the seam (the last frame, the first again)", mark(hbone, last)),
+             (1, float(s.times[1]), value, "after the seam", mark(hbone, 1))]
+    out.append(Result(s.name, "loop", "the seam's speed (a kink or a dip)", FAIL if value > 1 else PASS, value,
+                      1.0, " of allowed", last, float(s.times[-1]), det, risks))
+    return out
+
+
+def _seam_speed(rots, pos, fps, L):
+    """(ratio, words) of one bone's motion across a loop's seam; ratio > 1 is a hitch. The game plays
+    the last frame as the first again, so the step into the seam is the clip's last step and the
+    step out of it is its first. A kink: the velocity (angular, as a rotation vector, and linear)
+    changes across the seam more than `loop_kink_factor` times the most it changes between two steps
+    inside the clip, and more than the limit. A dip: on the same way across the seam, the speed of the steps
+    either side falls below a share of the steps a frame further out (an ease out and in at the
+    seam, the mark of a loop closed by keying the first pose on the last frame)."""
+    n = len(rots)
+    w = np.array([rotation_vector(rots[k] @ rots[k - 1].T) for k in range(1, n)]) * fps     # deg/s, step k-1 -> k
+    v = np.diff(pos, axis=0) * fps                                                       # m/s
+    out = (0.0, "")
+    for steps, kink_min, dip_min, unit, fmt in ((w, L["loop_kink_angle"], L["loop_dip_angle"], " deg/s", "{:.0f}"),
+                                                (v, L["loop_kink_position"], L["loop_dip_position"], " m/s", "{:.2f}")):
+        inside = np.linalg.norm(np.diff(steps, axis=0), axis=1)      # velocity changes between steps inside
+        seam = float(np.linalg.norm(steps[0] - steps[-1]))
+        allow = max(kink_min, L["loop_kink_factor"] * float(inside.max()) if len(inside) else 0.0)
+        r = seam / allow
+        if r > out[0]:
+            out = (r, f"a kink: its velocity changes by {fmt.format(seam)}{unit} across the seam (allowed "
+                      f"{fmt.format(allow)}), {fmt.format(np.linalg.norm(steps[-1]))}{unit} in, "
+                      f"{fmt.format(np.linalg.norm(steps[0]))}{unit} out")
+        v1, v2, v3, v4 = steps[-2], steps[-1], steps[0], steps[1]
+        same = float(v1 @ v2) > 0 and float(v2 @ v3) > 0 and float(v3 @ v4) > 0
+        lo = min(np.linalg.norm(v2), np.linalg.norm(v3))
+        hi = min(np.linalg.norm(v1), np.linalg.norm(v4))
+        if same and hi - lo > dip_min:
+            r = min(99.0, L["loop_dip_share"] * hi / max(lo, 1e-9))
+            if r > out[0]:
+                out = (r, f"a dip: its speed falls to {fmt.format(lo)}{unit} at the seam from {fmt.format(hi)}{unit} "
+                          f"a frame further out (allowed down to {L['loop_dip_share']:g} of it)")
     return out
 
 
