@@ -512,6 +512,50 @@ class Ordinary(unittest.TestCase):
         rep = ac.check(human_job({"idle": {"anims": {"man": gentle}, "duration": 1.0}}))
         self.assertEqual(status(rep, "loop"), ac.PASS)
 
+    def test_the_seams_speed(self):
+        """Three loops that all close on their first pose: a clean one, one that turns back at the
+        seam (a kink: the pose meets, the velocity flips) and one that eases out and in there (a dip)."""
+        def seam(rep):
+            return results(rep, "loop", "speed")[0]
+
+        clean = clip(1.0, {"Bip01 Spine1": (None, lambda t: breathe(t, 1.0))})
+        rep = ac.check(human_job({"idle": {"anims": {"man": clean}, "duration": 1.0}}))
+        self.assertEqual(status(rep, "loop", "last pose"), ac.PASS)
+        self.assertEqual(seam(rep).status, ac.PASS, seam(rep).line())
+        # 30 deg at the middle, 0 at both ends: the pose meets, the motion turns back at the seam
+        kink = clip(1.0, {"Bip01 Spine1": (None, turn(X, lambda t: 120.0 * t * (1.0 - t)))})
+        rep = ac.check(human_job({"idle": {"anims": {"man": kink}, "duration": 1.0}}))
+        self.assertEqual(status(rep, "loop", "last pose"), ac.PASS)
+        self.assertEqual(seam(rep).status, ac.FAIL, seam(rep).line())
+        self.assertIn("kink", seam(rep).detail)
+        self.assertIn("bip01 spine1", seam(rep).detail.lower())
+        # three whole turns that slow almost to a stop at both ends (smootherstep): the pose meets, the
+        # speed dips
+        dip = clip(1.0, {"Bip01 Spine1": (None, turn(Y, lambda t: 1080.0 * t ** 3 * (10 - 15 * t + 6 * t * t)))})
+        rep = ac.check(human_job({"idle": {"anims": {"man": dip}, "duration": 1.0}}))
+        self.assertEqual(status(rep, "loop", "last pose"), ac.PASS)
+        self.assertEqual(seam(rep).status, ac.FAIL, seam(rep).line())
+        self.assertIn("dip", seam(rep).detail)
+        # the same turns at an even speed pass
+        even = clip(1.0, {"Bip01 Spine1": (None, turn(Y, lambda t: 1080.0 * t))})
+        rep = ac.check(human_job({"idle": {"anims": {"man": even}, "duration": 1.0}}))
+        self.assertEqual(seam(rep).status, ac.PASS, seam(rep).line())
+        # the risk frames: the steps either side of the seam, the bone marked
+        rep = ac.check(human_job({"idle": {"anims": {"man": kink}, "duration": 1.0}}))
+        risks = [r for r in rep.risk_frames() if r["check"] == "loop" and "speed" in r["item"]]
+        self.assertEqual(sorted(r["frame"] for r in risks), [1, 29, 30])
+        self.assertTrue(all(len(r["points"]) == 1 for r in risks))
+        # a clip that is not a loop is not judged
+        rep = ac.check(human_job({"bow": {"anims": {"man": kink}, "loop": False}}))
+        self.assertFalse(results(rep, "loop"))
+        # nor a seam on curves of degree 2 (the stock clips'): this reader does not know their ends
+        curved = clip(1.0, {"Bip01 Spine1": (None, turn(X, lambda t: 120.0 * t * (1.0 - t)))})
+        for tr in curved.tracks.values():
+            tr[1].degree = 2
+        rep = ac.check(human_job({"idle": {"anims": {"man": curved}, "duration": 1.0}}))
+        self.assertEqual(seam(rep).status, ac.SKIP, seam(rep).line())
+        self.assertIn("degree 2", seam(rep).detail)
+
     def test_actors_of_one_clip_must_be_as_long(self):
         gun = rig([("groot", None, (0, 0, 0))], "gun")
         spec = {"ground": 0.0, "actors": {"man": {"model": human(), "rig": "human"}, "gun": {"model": gun}},

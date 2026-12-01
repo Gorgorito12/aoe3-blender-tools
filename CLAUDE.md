@@ -79,6 +79,8 @@ venv/bin/python -I tools/make_pray.py --game <copy> --out <dir> [--preview <png>
 venv/bin/python -I tools/make_fanning.py --game <copy> --out <dir> [--sheet <png> --reference <png>] [--risks <png>]   # hammer fanning
 python -I tools/check_anim.py <job.json> [--baseline <old job.json>] --risk-sheet <png>   # before any animation preview (docs/animation-rules.md)
 venv/bin/python -I tests/test_check_anim.py      # the animation checks on synthetic rigs and clips
+python -I tools/check_skin.py <model.gr2|folder> [--kind units] [--json <report>]   # skin and skeleton, before the game
+venv/bin/python -I tests/test_skin_check.py      # the skin and skeleton rules on synthetic models
 venv/bin/python -I tools/retarget_anims.py --game <copy> --out <dir> [--recipe skirmisher --recipe native] [--preview <png>]
 venv/bin/python -I tests/test_extend_font.py       # extend_font.py; optional fontTools: pip install -r requirements-fonts.txt
 venv/bin/python -I -X utf8 tools/game_fonts.py stage --game <copy> --out <dir outside it> --suffix WoL   # a copy's fonts, extended
@@ -102,6 +104,9 @@ On Windows the venv interpreter is `venv/Scripts/python`. `-X utf8` matters: the
 validators print emoji, and `-I` ignores PYTHONIOENCODING.
 
 - `import bpy` must come before `bmesh` or `mathutils`.
+- **The Blender 5 API**: read `docs/blender-5-api-notes.md` before writing `bpy` code from memory
+  (what changed from 4.x to 5.2: slotted actions, `corner_normals`, node sockets, render settings...;
+  `the_blender_5_notes_run` in `tests/run_tests.py` runs its blocks on our version).
 - Never keep a file named like a standard module (`inspect.py`, …) next to a script that imports
   `bpy`: Blender initialises twice and aborts.
 - Blender bundles numpy but not Pillow: code inside `aoe3_blender_tools/` uses numpy and the
@@ -130,11 +135,15 @@ validators print emoji, and `-I` ignores PYTHONIOENCODING.
   `softrender.py` draws an icon in numpy: with `gamemesh.py` they make the Blender-free export
   (`scripts/game_export_noblender.py`, experimental until seen in game). `objio.py`, `glbio.py`
   (an .obj or glTF read without Blender) and `meshprep.py` (axes, size, ground, normals, vertex
-  split) bring a modder's own static model to the same bundle (`scripts/mesh_to_game.py`).
+  split) bring a modder's own static model to the same bundle (`scripts/mesh_to_game.py`); such a
+  model is also checked for faces back to back, closed parts inside out and faces wound against
+  their neighbours (`checks.surface`, on when the mesh dict has `surface`).
 - `aoe3_blender_tools/aoe3game/`: the game formats, pure Python, never importing `core` or bpy
   (tools and tests import it with `sys.path.insert(0, "<repo>/aoe3_blender_tools")`): `gr2.py`
   (container, reader, tree dump in the format of the Granny runtime's dump), `gr2_skin.py` (a
-  unit's skeleton with rotations followed, four weights a vertex, skinning to a pose), `gr2_edit.py`
+  unit's skeleton with rotations followed, four weights a vertex, skinning to a pose), `skin_check.py`
+  (the skin and skeleton rules of `tools/check_skin.py`: unweighted vertices, influences, byte sums,
+  bone budget, roots, bones of no size; ok, found or not checked), `gr2_edit.py`
   (a model's whole tree copied and written again: the start of a transplant), `gr2_fit.py` (a
   model fitted in place to a borrowed damage template or animation), `gr2_anim.py` (animations
   read, posed and written), `gr2_pose.py` (poses as world frames: branches turned, two-bone IK,

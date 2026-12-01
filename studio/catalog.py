@@ -1349,6 +1349,36 @@ TOOLS = [
           Arg("verbose", "--verbose", "bool", L("List the passed checks too", "Listar también lo que pasa"),
               L("Every check of every clip, not only the failed ones and the lengths.",
                 "Cada comprobación de cada clip, no solo las que fallan y las duraciones."))]),
+    Tool("check_skin", "tools/check_skin.py", "art",
+         L("Check a model's skin and skeleton", "Comprobar la piel y el esqueleto de un modelo"),
+         L("Before a unit goes to the game: vertices with no weight, more than four bones on a vertex, byte weights "
+           "that do not add up to 255, the bone count against the measured models of its kind, one root bone, "
+           "bones with no length. Each rule is ok, found or not checked (a compressed file, or weights in a layout "
+           "this reader does not know, are never called ok). Reads only.",
+           "Antes de llevar una unidad al juego: vértices sin peso, más de cuatro huesos en un vértice, pesos en "
+           "bytes que no suman 255, el número de huesos frente a los modelos medidos de su tipo, un solo hueso "
+           "raíz, huesos sin longitud. Cada regla sale bien, encontrada o no comprobada (un archivo comprimido, o "
+           "pesos en una disposición que este lector no conoce, nunca salen bien). Solo lee."),
+         [Arg("paths", None, "files", L("Models", "Modelos"),
+              L("Uncompressed .gr2 models (tools/uncompress_models.py expands the others).",
+                "Modelos .gr2 sin comprimir (tools/uncompress_models.py descomprime los demás)."),
+              filters=GR2),
+          Arg("folder", None, "folder", L("Or a folder of models", "O una carpeta de modelos"),
+              L("Every .gr2 in it and its subfolders; animations are left out.",
+                "Todos los .gr2 que contiene, con sus subcarpetas; las animaciones se dejan fuera.")),
+          Arg("kind", "--kind", "choice", L("Held to the measured", "Comparado con los medidos"),
+              L("The group of profiles/models.json the bone count is compared with.",
+                "El grupo de profiles/models.json con el que se compara el número de huesos."),
+              choices=("units", "buildings", "homecity", "other"), default="units"),
+          Arg("profile", "--profile", "file", L("Models profile", "Perfil de modelos"),
+              L("Another models profile (a model survey's profile). Empty: this program's own.",
+                "Otro perfil de modelos (el perfil de un estudio de modelos). Vacío: el propio del programa."),
+              filters=JSON),
+          Arg("json", "--json", "save", L("Report (JSON)", "Informe (JSON)"),
+              L("Every finding of every model.", "Cada hallazgo de cada modelo."), filters=JSON),
+          Arg("quiet", "--quiet", "bool", L("Only what was found", "Solo lo encontrado"),
+              L("Print only the findings and the totals, not each rule that is ok.",
+                "Mostrar solo los hallazgos y los totales, no cada regla que está bien."))]),
     Tool("make_pray", "tools/make_pray.py", "art",
          L("Villager praying animations", "Animaciones de aldeano rezando"),
          L("Three praying animations for the villagers (kneeling with joined hands, standing with the sign of "

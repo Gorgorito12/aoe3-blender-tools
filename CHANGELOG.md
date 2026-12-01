@@ -14,6 +14,17 @@ three together).
   age3y.exe and granny2.dll (`docs/game-formats.md`, "Winding"). `ESPostExport` files read as before, and the
   numpy previews and Workbench sheets, which draw both sides, look the same. Test:
   `tests/test_game_formats.py` (a mirrored and a non-mirrored file).
+- Three checks from ideas of [blender-skills](https://github.com/el4cteo/blender-skills) (MIT; reimplemented):
+  `check_anim`'s `loop` also judges the seam's speed (a kink or a dip across the seam, on linear curves;
+  its frames on the risk sheet); `tools/check_skin.py` (`aoe3game/skin_check.py`, a form in Art utilities)
+  checks a model's skin and skeleton (unweighted vertices, more than four bones, byte weights not adding up
+  to 255, the bone budget of `profiles/models.json`, one root, bones of no size; ok, found or not checked);
+  a model made elsewhere (`scripts/mesh_to_game.py`, the studio's Your own model) is also checked for
+  triangles back to back, closed parts inside out and faces wound against their neighbours
+  (`core/checks.surface`). Tests: `tests/test_check_anim.py`, `tests/test_skin_check.py`,
+  `tests/test_meshfile.py`.
+- `docs/blender-5-api-notes.md`: what changed in Blender's Python API from 4.x to 5.2, from blender-skills
+  (MIT, `LICENSES/MIT-blender-skills.txt`), its code blocks run on our version by `tests/run_tests.py`.
 - `tools/make_ui_templates.py` (two forms in Art utilities): Photoshop templates of the in-game interface's
   textures, for artists to restyle the interface per culture, and the way back. `templates` writes one `.psd` per
   texture of 65 px or more (`--all`: the small ones too; the README lists those left out) (the original hidden and locked; one layer per piece named in plain words with its number and gadget; a
