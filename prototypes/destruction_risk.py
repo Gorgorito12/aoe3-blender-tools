@@ -2,7 +2,7 @@
 """Stage B0: the risk frames of a destruction clip, drawn as tools/check_anim.py draws its own (two
 sides each, the measured point ringed). check_anim writes its sheet only for frames near a limit;
 a collapse needs its own: the lowest point of any piece once they are let go (nothing under the
-ground), the fastest turn of a piece, the moment the pieces are let go, and at the end
+ground), the fastest turn of a piece, the moment the most is in motion, and at the end
 the piece resting highest (on others, not on the ground), its lowest point ringed.
 
     python -I prototypes/destruction_risk.py <job.json> <out.png>
@@ -27,15 +27,19 @@ def main(argv):
     name = job.order[0]
     meshes = job.actors[name].model.meshes
     n = len(s.times)
-    release = int(round(0.1 * job.fps))
+    pts = [np.concatenate(ac.mesh_points(job, s, name, k)) for k in range(n)]
+    speed = np.array([np.linalg.norm(pts[k + 1] - pts[k], axis=1).sum() for k in range(n - 1)])
+    moving = np.nonzero(speed > 1e-4)[0]
+    release = int(moving[0]) if len(moving) else 0   # the first piece moves
+    busiest = int(np.argmax(speed))                  # the most pieces moving fastest
     low = (np.inf, 0, None, "")
-    for k in range(release + 1, n):                  # after the pieces are let go: the landings
+    for k in range(release + 1, n):                  # once it moves: the landings
         for m, p in zip(meshes, ac.mesh_points(job, s, name, k)):
             i = int(np.argmin(p[:, 1]))
             if p[i, 1] < low[0]:
                 low = (float(p[i, 1]), k, p[i], m["name"])
     rep = ac.check(job)
-    speed = next(r for r in rep.results if r.check == "speed")
+    turn = next(r for r in rep.results if r.check == "speed")
     last = n - 1
     tops = []
     for m, p in zip(meshes, ac.mesh_points(job, s, name, last)):
@@ -43,9 +47,9 @@ def main(argv):
     hi = max(tops)
     picks = [
         (low[1], [low[2]], f"lowest after release {low[0] * 100:.1f} cm {low[3]}"),
-        (speed.frame, [s.worlds[name][speed.frame, job.actors[name].model.index[speed.detail.lower()], :3, 3]],
-         f"fastest {speed.value:.0f} deg/s {speed.detail}"),
-        (release, [], "let go"),
+        (turn.frame, [s.worlds[name][turn.frame, job.actors[name].model.index[turn.detail.lower()], :3, 3]],
+         f"fastest {turn.value:.0f} deg/s {turn.detail}"),
+        (busiest, [], "most in motion"),
         (last, [hi[2]], f"highest at rest {hi[0]:.2f} m {hi[1]}"),
     ]
     import make_dismount as md
@@ -58,7 +62,8 @@ def main(argv):
             tiles.append(ca.caption(img, f"{s.times[k]:.2f}S {label}"))
     md.save_png(out, md.sheet(tiles, 4))
     print(json.dumps({"deepest_m": low[0], "deepest_time_s": float(s.times[low[1]]), "deepest_piece": low[3],
-                      "fastest_deg_s": speed.value, "fastest_time_s": float(s.times[speed.frame]),
+                      "fastest_deg_s": turn.value, "fastest_time_s": float(s.times[turn.frame]),
+                      "first_motion_s": float(s.times[release]), "busiest_s": float(s.times[busiest]),
                       "highest_rest_m": hi[0], "highest_piece": hi[1], "sheet": out}, indent=1))
     return 0
 
