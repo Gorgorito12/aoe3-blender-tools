@@ -944,12 +944,15 @@ def to_file_frame(m):
     return out
 
 
-def game_files(out, name, obj, pieces, mats, attach, fps, duration):
-    """The death model and clip (bytes written to `out`); returns their paths and the bone names."""
-    positions, normals, uvs, tris = blender_io.game_mesh(obj)
-    source = gr2_write.static_model(name, positions, normals, uvs, tris,
-                                    texture=f"buildings\\destruction\\{name.lower()}",
-                                    bump="shared\\flat_normal", bones=attach)
+def game_files(out, name, obj, pieces, mats, attach, fps, duration, source=None, files=None):
+    """The death model and clip (bytes written to `out`); returns their paths and the bone names.
+    `source`: a model (bytes) whose material the pieces take (a bundle's building); `files`: the
+    two file names (model, clip)."""
+    if source is None:
+        positions, normals, uvs, tris = blender_io.game_mesh(obj)
+        source = gr2_write.static_model(name, positions, normals, uvs, tris,
+                                        texture=f"buildings\\destruction\\{name.lower()}",
+                                        bump="shared\\flat_normal", bones=attach)
     material = gr2_parts.mesh_parts(source)[0]["materials"][0]
     bones = [("bone_main", -1, np.eye(4))]
     parts = []
@@ -993,8 +996,9 @@ def game_files(out, name, obj, pieces, mats, attach, fps, duration):
         fr = [world[k][f] @ np.linalg.inv(rest[k]) @ w0 for f in range(len(times))]
         tracks.append((aname, times, np.array([w[:3, 3] for w in fr]), np.array([matrix_quat(w[:3, :3]) for w in fr])))
     clip = animation_file(f"{name}_death", duration, "bone_main", tracks, accumulation=0, timestep=1.0 / fps)
-    mpath = os.path.join(out, f"{name.lower()}_death_model.gr2")
-    cpath = os.path.join(out, f"{name.lower()}_death.gr2")
+    mname, cname = files or (f"{name.lower()}_death_model.gr2", f"{name.lower()}_death.gr2")
+    mpath = os.path.join(out, mname)
+    cpath = os.path.join(out, cname)
     with open(mpath, "wb") as f:
         f.write(model)
     with open(cpath, "wb") as f:

@@ -579,6 +579,9 @@ compiled (`.xml.xmb`, plain `X1`, inside the art archives); mods ship plain XML.
 
 - Paths: backslashes, any case, relative to `art\`; models and textures **without** extension;
   particle, XML and damage template files with theirs.
+- Line endings: CRLF. **In game** (2026-12-01, Wars of Liberty): the same anim file saved with LF
+  only drew none of its models (only the ground decal), and the building died straight into rubble;
+  saved with CRLF it drew and died as written.
 - A building (the stock houses and the mod's buildings): `definebone` for the bones used;
   submodels for construction stages 1 to 3 that reuse the stock models
   `buildings\constructions\<NxN>_stage<k>` (N from 2 to 6) with the stock construction decal;
@@ -778,6 +781,15 @@ How the stock buildings die, as `scripts/destruction.py` makes it:
   `bone_main`, a track per piece bone. Every piece goes down through the ground: of its 38 meshes,
   33 are still above the ground at 2.0 s, 16 at 2.5 s, none at 3.0 s; at the end the highest point is
   2.9 m under the ground, and the rubble of the proto replaces the building.
+- **In game** (2026-12-01, Wars of Liberty, `prototypes/destruction_b1_ingame.py`): a generated
+  house given a death model of 24 pieces from `scripts/destruction.py` (base band staying, the rest
+  sinking) in this layout, written with this repository's writer, killed by a trigger beside a stock
+  House. The intact model gives way to the death model without a jump; the collapse smoke and the
+  base smoke stand on the house; the pieces sink out of sight and none comes back; the base stays
+  standing until the rubble (`BuildingRubble2x2`) takes the place about 11 s after the kill, the
+  base fading out as the smaller rubble fades in (the stock house leaves nothing above the ground,
+  so its change shows nothing). The base's inside faces, drawn from the darkest area of the
+  texture, show light grey-blue in game.
 
 ### Borrowed templates and animations (`tools/fit_borrowed.py`)
 
