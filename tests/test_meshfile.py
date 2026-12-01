@@ -242,6 +242,78 @@ class Gltf(unittest.TestCase):
             glbio.read_gltf(b"glTF\x01\x00\x00\x00\x0c\x00\x00\x00")
 
 
+def box(x0, y0, z0, x1, y1, z1):
+    """(positions, triangles) of a box wound outwards (counter-clockwise seen from outside, Z up)."""
+    p = [(x, y, z) for z in (z0, z1) for y in (y0, y1) for x in (x0, x1)]
+    quads = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]
+    return p, [t for a, b, c, d in quads for t in ((a, b, c), (a, c, d))]
+
+
+def joined(*parts):
+    verts, tris = [], []
+    for p, t in parts:
+        tris += [tuple(k + len(verts) for k in tri) for tri in t]
+        verts += p
+    return verts, tris
+
+
+class Surface(unittest.TestCase):
+    """core/checks.surface: the three checks of a mesh made elsewhere, each on a sound mesh and a
+    broken one."""
+
+    def found(self, verts, tris):
+        from core import checks
+        return " | ".join(m for _lv, m in checks.surface(verts, tris))
+
+    def test_a_sound_box_and_a_two_sided_sheet_pass(self):
+        self.assertEqual(self.found(*box(0, 0, 0, 1, 1, 1)), "")
+        sheet = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)]
+        tris = [(0, 1, 2), (0, 2, 3)]
+        self.assertEqual(self.found(sheet, tris + [t[::-1] for t in tris]), "")     # two-sided on purpose
+        # the same box with its corners split per face (as meshprep splits them) is welded first
+        p, t = box(0, 0, 0, 1, 1, 1)
+        split_p, split_t = [], []
+        for tri in t:
+            split_t.append(tuple(range(len(split_p), len(split_p) + 3)))
+            split_p += [p[k] for k in tri]
+        self.assertEqual(self.found(split_p, split_t), "")
+
+    def test_faces_back_to_back(self):
+        # a smaller box set on a bigger one: its bottom and the big box's top hide each other
+        found = self.found(*joined(box(0, 0, 0, 2, 2, 1), box(0.5, 0.5, 1, 1.5, 1.5, 2)))
+        self.assertIn("back to back", found)
+        self.assertIn("1.00 m2 in all", found)
+        self.assertNotIn("inside out", found)
+        # lifted 10 cm off it, nothing touches
+        self.assertEqual(self.found(*joined(box(0, 0, 0, 2, 2, 1), box(0.5, 0.5, 1.1, 1.5, 1.5, 2))), "")
+
+    def test_a_part_inside_out(self):
+        p, t = box(0, 0, 0, 1, 1, 1)
+        found = self.found(*joined((p, t), box(3, 0, 0, 4, 1, 1)[:1] + ([tri[::-1] for tri in t],)))
+        self.assertIn("1 closed parts are inside out", found)
+        self.assertNotIn("wound opposite", found)
+
+    def test_faces_wound_against_their_neighbours(self):
+        p, t = box(0, 0, 0, 1, 1, 1)
+        mixed = [tri[::-1] if i in (0, 1) else tri for i, tri in enumerate(t)]   # the bottom turned over
+        found = self.found(p, mixed)
+        self.assertIn("4 edges join faces wound opposite ways", found)
+        self.assertNotIn("inside out", found)                 # not a consistent part: its volume says nothing
+
+    def test_the_checks_reach_an_imported_model(self):
+        from core import checks
+        mesh = objio.read_obj(CUBE, {"cube.mtl": MTL})
+        prep = meshprep.prepare(mesh, scale=0.01)
+        found = [m for _lv, m in checks.check(meshprep.check_mesh(prep, (64, 64)))]
+        self.assertFalse([m for m in found if "inside out" in m or "wound" in m or "back to back" in m], found)
+        flipped = "\n".join(line if not line.startswith("f ") else
+                            "f " + " ".join(reversed(line[2:].split())) for line in CUBE.splitlines())
+        prep = meshprep.prepare(objio.read_obj(flipped, {"cube.mtl": MTL}), scale=0.01)
+        found = [(lv, m) for lv, m in checks.check(meshprep.check_mesh(prep, (64, 64)))]
+        self.assertIn((checks.WARNING, "1 closed parts are inside out (their faces point inward); the largest has "
+                                       "12 triangles."), found)
+
+
 class Script(unittest.TestCase):
     def test_a_model_becomes_a_bundle_that_reads_back(self):
         sys.path.insert(0, os.path.join(ROOT, "aoe3_blender_tools"))

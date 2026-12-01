@@ -321,6 +321,17 @@ class Server(unittest.TestCase):
             self.assertEqual(len(r["mesh"]["indices"]), 36)
             self.assertTrue(r["texture"].startswith("data:image/png;base64,"))
             self.assertTrue(any(c["level"] == "INFO" for c in r["checks"]))
+            self.assertFalse([c for c in r["checks"] if "inside out" in c["message"]])
+            # the checks of a mesh made elsewhere reach the screen: the same cube turned inside out
+            flipped = "\n".join(line if not line.startswith("f ") else "f " + " ".join(reversed(line[2:].split()))
+                                for line in tm.CUBE.splitlines())
+            inside_out = os.path.join(tmp, "inside_out.obj")
+            with open(inside_out, "w", encoding="utf-8") as fh:
+                fh.write(flipped)
+            status, f = self.call("/api/mesh/load", {"path": inside_out, "fit_units": 4})
+            self.assertEqual(status, 200, f)
+            self.assertTrue([c for c in f["checks"] if c["level"] == "WARNING" and "inside out" in c["message"]],
+                            f["checks"])
             status, z = self.call("/api/mesh/load", {"path": obj, "fit_units": 4, "turn": 90, "up": "z"})
             self.assertEqual(status, 200, z)
             # a picture it cannot read goes back to the page, which returns it as a PNG
@@ -1233,6 +1244,16 @@ class Forms(unittest.TestCase):
             self.assertIn("fonttools", catalog.BY_ID["game_fonts_stage"].needs)
             with self.assertRaises(catalog.ToolError):
                 catalog.command(st, "game_fonts_stage", {"game": "copy"})                   # the word is needed
+            # the skin and skeleton check reads only; a model and a folder are both positional
+            cmd, *_ = catalog.command(st, "check_skin", {"paths": ["a.gr2", "b.gr2"], "folder": "units",
+                                                         "kind": "units", "quiet": True})
+            script = next(i for i, x in enumerate(cmd) if x.endswith("check_skin.py"))
+            self.assertEqual(cmd[script + 1:script + 4], ["a.gr2", "b.gr2", "units"])
+            self.assertEqual(cmd[cmd.index("--kind") + 1], "units")
+            self.assertIn("--quiet", cmd)
+            self.assertEqual(catalog.BY_ID["check_skin"].area, "art")
+            r = subprocess.run(cmd[:script + 1] + [os.path.join(tmp, "none")], capture_output=True, text=True, cwd=ROOT)
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)          # nothing there: no model read
             cmd, *_ = catalog.command(st, "gr2_check", {"model": "unit.gr2", "granny_install": "game", "rewrite": True})
             self.assertEqual(cmd[cmd.index("--helper") + 1], built)
             self.assertIn("--rewrite", cmd)

@@ -138,7 +138,8 @@ def check_mesh(prep, texture_shape):
     h, w = texture_shape[:2]
     return {"verts": prep["positions"], "polys": prep["triangles"],
             "uvs": [[prep["uvs"][i] for i in t] for t in prep["triangles"]], "uv_layers": 1, "materials": 1,
-            "images": [("imported_diffuse", int(w), int(h))], "footprint": prep["footprint"], "transform_ok": True}
+            "images": [("imported_diffuse", int(w), int(h))], "footprint": prep["footprint"], "transform_ok": True,
+            "surface": True}
 
 
 def texture_rgba(mesh, rgba=None):
