@@ -90,6 +90,7 @@ venv/bin/python -I tests/test_retexture.py        # uv_atlas, retexture, skin an
 python -I tools/fix_hitpointbar_tags.py <anim file or folder> [--proto <protoy.xml>] [--out <dir>] --dry-run
 venv/bin/python -m studio [--no-window] [--port N]      # AoE3 Mod Studio: every tool in one window
 venv/bin/python -I tests/test_studio.py                # the studio: API, safety, forms, languages (about 50 s)
+venv/bin/python -I tests/test_destruction.py           # scripts/destruction.py: cut, bones, weights, sinking, seed, FBX round trip
 venv/bin/python -I tests/test_studio_ui.py             # every screen in a headless browser, both languages (Node 22+)
 venv/bin/python scripts/check.py --preset WHITE_HOUSE  # the add-on's game-ready checks, headless (--params, --json)
 python -I tools/build_app.py --zip                     # the studio as a program (a Python with pyinstaller and numpy)

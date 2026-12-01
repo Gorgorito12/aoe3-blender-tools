@@ -420,7 +420,8 @@ class Job:
 
     `spec` keys: "actors" {name: {"model": path or Model, "rig": "human" | {...}, "attach":
     {"to", "bone", "from_bone"}, "parts": "meshes" (the death check judges each mesh alone: on the
-    ground, or touching the surface of a mesh that rests)}}, "clips" {name: {"anims": {actor: path or Clip}, "duration",
+    ground, or touching the surface of a mesh that rests)}}; a death clip's "sink": true lets a part
+    end wholly under the ground (never half in it), "clips" {name: {"anims": {actor: path or Clip}, "duration",
     "loop", "death", "ground_speed", "routes", "allow_jumps"}}, "fps", "ground" (None: no ground),
     "limits", "points", "grips", "holds", "flashes", "ahead", "sizes", "mounts", "capsules", "props", "places",
     "penetration_points", "removed", "speed_exempt"."""
@@ -1807,7 +1808,13 @@ def check_death(job, s):
         p, scale = _prop_track(job, s, prop)
         if _hidden(job, s, prop, p, scale, caps)[k]:
             hidden.add(f"prop {pname}")
-    supported = {n for n, p in parts.items() if n in hidden or p[:, 1].min() - g <= tol}
+    # a clip's "sink": the stock way, where the pieces go down through the ground before the rubble
+    # shows: a part may also end wholly under the ground, but never half in it
+    sink = bool(clip.get("sink"))
+    buried = {n for n, p in parts.items() if sink and p[:, 1].max() < g}
+    sunk_in = {n for n, p in parts.items() if sink and n not in buried and p[:, 1].min() < g - tol}
+    supported = {n for n, p in parts.items() if n in hidden or n in buried or
+                 (n not in sunk_in and p[:, 1].min() - g <= tol)}
     changed = True
     while changed:
         changed = False
@@ -1829,6 +1836,17 @@ def check_death(job, s):
     for n, p in parts.items():
         h = float(p[:, 1].min() - g)
         lowest = p[np.argmin(p[:, 1])]
+        if n in buried:
+            out.append(Result(s.name, "death", f"{n} under the ground", PASS, 0.0, tol, " m", k, float(s.times[k]),
+                              f"its highest point {float(g - p[:, 1].max()) * 100:.0f} cm under the ground"))
+            continue
+        if n in sunk_in:
+            top = p[np.argmax(p[:, 1])]
+            out.append(Result(s.name, "death", f"{n} rests", FAIL, float(p[:, 1].max() - g), 0.0, " m", k,
+                              float(s.times[k]), f"half in the ground: {float(g - p[:, 1].min()) * 100:.0f} cm under it "
+                              f"and {float(p[:, 1].max() - g) * 100:.0f} cm above it",
+                              [(k, float(s.times[k]), float(p[:, 1].max() - g), f"{n} half in the ground", [top])]))
+            continue
         ok = n in supported
         out.append(Result(s.name, "death", f"{n} rests", PASS if ok else FAIL, max(h, 0.0), tol, " m", k,
                           float(s.times[k]), "" if ok else f"its lowest point floats {h * 100:.0f} cm up, on nothing",

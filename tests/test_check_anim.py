@@ -632,14 +632,31 @@ class DeathPieces(unittest.TestCase):
             f.write(animation_file("death", 1.0, "bone_main", tracks, accumulation=0))
         return path
 
-    def job(self, second_up, per_mesh, end=None):
+    def job(self, second_up, per_mesh, end=None, sink=False):
         d = tempfile.mkdtemp()
         actor = {"model": self.model(d), "rig": "bare"}
         if per_mesh:
             actor["parts"] = "meshes"
-        return ac.Job({"ground": 0.0, "actors": {"building": actor},
-                       "clips": {"death": {"anims": {"building": self.clip(d, second_up, end)}, "death": True,
-                                           "duration": 1.0, "loop": False}}})
+        clip = {"anims": {"building": self.clip(d, second_up, end)}, "death": True, "duration": 1.0, "loop": False}
+        if sink:
+            clip["sink"] = True
+        return ac.Job({"ground": 0.0, "actors": {"building": actor}, "clips": {"death": clip}})
+
+    def test_sink_a_piece_wholly_under_the_ground_passes(self):
+        # the stock way (sinking before the rubble): the first piece rests, the second ends 1.5 m down
+        rep = ac.check(self.job(second_up=False, per_mesh=True, end=[(-2.0, 0.0), (2.0, -1.5)], sink=True))
+        self.assertEqual(status(rep, "death", "debris_00"), ac.PASS, rep.text())
+        self.assertEqual(status(rep, "death", "debris_01"), ac.PASS, rep.text())
+        self.assertIn("under the ground", results(rep, "death", "debris_01")[0].item)
+
+    def test_sink_a_piece_half_in_the_ground_fails(self):
+        rep = ac.check(self.job(second_up=False, per_mesh=True, end=[(-2.0, 0.0), (2.0, -0.5)], sink=True))
+        self.assertEqual(status(rep, "death", "debris_01"), ac.FAIL, rep.text())
+        self.assertIn("half in the ground", results(rep, "death", "debris_01")[0].detail)
+
+    def test_sink_still_fails_a_piece_in_the_air(self):
+        rep = ac.check(self.job(second_up=True, per_mesh=True, sink=True))
+        self.assertEqual(status(rep, "death", "debris_01"), ac.FAIL, rep.text())
 
     def test_a_piece_in_the_air_fails_when_judged_alone(self):
         rep = ac.check(self.job(second_up=True, per_mesh=True))

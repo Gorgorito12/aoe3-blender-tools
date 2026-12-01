@@ -113,6 +113,8 @@ JSON = (("JSON", "*.json"),)
 XML = (("XML", "*.xml *.xmb"),)
 GR2 = (("Granny model", "*.gr2"),)
 TTF = (("TrueType font", "*.ttf"),)
+BLEND = (("Blender file", "*.blend"),)
+FBX = (("FBX", "*.fbx"),)
 
 
 def out_dir(required=True, key="out", flag="--out", label=None, help=None):
@@ -278,6 +280,54 @@ TOOLS = [
               default=6000),
           Arg("no_profile", "--no-profile", "bool", L("Without the measured budget", "Sin el presupuesto medido"))],
          engine="blender", needs=("blender",), writes="nothing"),
+    Tool("destruction", "scripts/destruction.py", "buildings",
+         L("Cut a building to fall (death animation)", "Romper un edificio para su muerte (animación)"),
+         L("A building's death as the game's own buildings die: its mesh cut into pieces, one bone_debris_NN bone a "
+           "piece under bone_main on its armature, and a Death action baked on every frame: the base stays on the "
+           "ground, the rest falls and sinks through it. Saves the .blend and, if you like, an FBX with the settings "
+           "the converter needs. The same script runs from Blender's Scripting tab.",
+           "La muerte de un edificio como la de los edificios del juego: su malla cortada en piezas, un hueso "
+           "bone_debris_NN por pieza bajo bone_main en su armature, y una acción Death horneada en cada cuadro: la "
+           "base se queda en el suelo, el resto cae y se hunde en él. Guarda el .blend y, si quieres, un FBX con los "
+           "ajustes que necesita el conversor. El mismo script funciona desde la pestaña Scripting de Blender."),
+         [Arg("blend", "--blend", "file", L("Blender file", "Archivo de Blender"),
+              L("The .blend with the building's armature (with bone_main) and its mesh; it is only read.",
+                "El .blend con el armature del edificio (con bone_main) y su malla; solo se lee."),
+              required=True, filters=BLEND),
+          Arg("armature", "--armature", "text", L("Armature", "Armature"),
+              L("The armature object's name. Empty: the one selected in the file.",
+                "El nombre del objeto armature. Vacío: el seleccionado en el archivo.")),
+          Arg("mesh", "--mesh", "text", L("Building mesh", "Malla del edificio"),
+              L("The building mesh object's name. Empty: the meshes selected in the file.",
+                "El nombre del objeto de malla del edificio. Vacío: las mallas seleccionadas en el archivo.")),
+          Arg("pieces", "--pieces", "int", L("Pieces", "Piezas"),
+              L("How many pieces, 2 to 32 (the game's buildings have up to 32 bones).",
+                "Cuántas piezas, de 2 a 32 (los edificios del juego tienen hasta 32 huesos)."), default=12),
+          Arg("seed", "--seed", "int", L("Seed", "Semilla"),
+              L("The same seed gives the same cut and the same fall.", "La misma semilla da el mismo corte y la misma caída."),
+              default=4),
+          Arg("duration", "--duration", "float", L("Length (seconds)", "Duración (segundos)"),
+              L("The Death clip's length; the game's last about 3.3 to 4.2 s.",
+                "La duración del clip Death; los del juego duran unos 3,3 a 4,2 s."), default=4.0),
+          Arg("fps", "--fps", "int", L("Frames a second", "Cuadros por segundo"),
+              L("Keys a second (the game's death clips are sampled at 60).",
+                "Claves por segundo (los clips de muerte del juego van a 60)."), default=60),
+          Arg("base", "--base", "float", L("Base that stays", "Base que se queda"),
+              L("The share of the building's height, from the ground, whose pieces stay standing (0.2: the lowest fifth).",
+                "La fracción de la altura del edificio, desde el suelo, cuyas piezas se quedan en pie (0.2: el quinto más bajo)."),
+              default=0.2),
+          Arg("split", "--split", "bool", L("One object a piece", "Un objeto por pieza"),
+              L("One mesh object per piece instead of one mesh with a vertex group per piece.",
+                "Un objeto de malla por pieza en lugar de una malla con un grupo de vértices por pieza.")),
+          Arg("out", "--out", "save", L("Result (.blend)", "Resultado (.blend)"),
+              L("The .blend with the cut, the bones and the Death action. Empty: in the work folder.",
+                "El .blend con el corte, los huesos y la acción Death. Vacío: en la carpeta de trabajo."),
+              filters=BLEND, work="destruction.blend"),
+          Arg("fbx", "--fbx", "save", L("FBX for the converter", "FBX para el conversor"),
+              L("Also the armature and the cut mesh as FBX, baked animation, no leaf bones. Empty: no FBX.",
+                "También el armature y la malla cortada en FBX, animación horneada, sin huesos hoja. Vacío: sin FBX."),
+              filters=FBX)],
+         engine="blender", needs=("blender",), outputs=("out", "fbx")),
     Tool("deploy", "tools/game_deploy.py", "buildings",
          L("Deploy bundles to the test copy", "Desplegar paquetes en la copia de prueba"),
          L("Installs one or more game bundles into a test copy of the game. Undo takes them out again.",

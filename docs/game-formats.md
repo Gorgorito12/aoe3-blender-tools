@@ -756,6 +756,29 @@ if it comes back: a hollow building shows the ground through its holes, so it ne
 and a part that rests on another one stays in the air when the lower one goes. Check that every part a
 template names exists in its model: real mods ship templates whose models are empty, and nothing breaks.
 
+### A building's death (measured 2026-12-01, read only from a game copy's archives)
+
+How the stock buildings die, as `scripts/destruction.py` makes it:
+- **Its own model.** The anim file gives the finished building a second component, the death model
+  (`<name>_deathModel`, with the low-poly model as its LowPoly branch), and an `<anim>Death` that
+  names the death animation (`<name>_deathAnim`, a GrannyAnim), shows that component and attaches the
+  collapse smoke and the base smoke (particle sets on `ATTACHPOINT`). The intact model and its damage
+  are separate: the Idle anim's `<simskeleton>` names the `_damaged` model and the `.dmg` template,
+  and a `Destruction` logic swaps `_damaged` (p1) and the intact model (p99). Seen in the blockhouse
+  (`buildings\blockhouse\blockhouse.xml`, one death model and animation per age) and the houses of
+  `buildings\asian_civs\house_indian\house_indian.xml` (the Mediterranean house models: per type,
+  `med_house_age2a_deathModel` and `_deathAnim`).
+- **The death model** (blockhouse age 1: 77 bones, 38 meshes, 1,666 triangles; Indian house age 1:
+  35 bones, 32 meshes, 1,049 triangles against the intact model's 334): root `bone_main` (or
+  `BONE_MAIN`), every other bone one level under it; one mesh per piece, bound whole to a bone of its
+  own (`bone_Object12` holds `Object12`), beside the helper bones (hit point bar, garrison flag).
+  The `bone_debris_*` names belong to the `_damaged` model of the damage template, not to the
+  death model.
+- **The death animation** (blockhouse age 1): 3.33 s, keys at 60 a second, one track group named
+  `bone_main`, a track per piece bone. Every piece goes down through the ground: of its 38 meshes,
+  33 are still above the ground at 2.0 s, 16 at 2.5 s, none at 3.0 s; at the end the highest point is
+  2.9 m under the ground, and the rubble of the proto replaces the building.
+
 ### Borrowed templates and animations (`tools/fit_borrowed.py`)
 
 A mod building often keeps a stock building's `.dmg` template and death animation (the anim file names

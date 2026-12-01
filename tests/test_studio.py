@@ -1151,6 +1151,20 @@ class Forms(unittest.TestCase):
             self.assertEqual(cmd[-2:], ["m.gr2", "--types"])
             cmd, *_ = catalog.command(st, "gallery", {"out": os.path.join(tmp, "g.jpg"), "presets": "CAPITOL"})
             self.assertEqual(cmd[0], "blender")
+            # a building's death: run by Blender on the .blend given, the result in the work folder, no FBX unasked
+            cmd, *_ = catalog.command(st, "destruction", {"blend": "house.blend", "pieces": 24, "seed": 7})
+            self.assertEqual(cmd[0], "blender")
+            self.assertTrue(os.path.normpath(cmd[1]).endswith(os.path.join("scripts", "destruction.py")))
+            self.assertEqual(cmd[cmd.index("--blend") + 1], "house.blend")
+            self.assertEqual(cmd[cmd.index("--pieces") + 1], "24")
+            self.assertEqual(cmd[cmd.index("--out") + 1], os.path.join(tmp, "destruction", "destruction.blend"))
+            self.assertNotIn("--fbx", cmd)
+            cmd, *_ = catalog.command(st, "destruction", {"blend": "house.blend", "fbx": os.path.join(tmp, "d.fbx"),
+                                                          "split": True})
+            self.assertEqual(cmd[cmd.index("--fbx") + 1], os.path.join(tmp, "d.fbx"))
+            self.assertIn("--split", cmd)
+            with self.assertRaises(catalog.ToolError):
+                catalog.command(st, "destruction", {})                # the .blend is needed
             cmd, *_ = catalog.command(st, "make_bar", {"colour": "#11aa22"})
             self.assertEqual(cmd[cmd.index("--colour") + 1], "11AA22")
             # an output left empty goes to the work folder, never the tool's default in this program

@@ -89,9 +89,11 @@ def bounds(job, s, frames):
     pts = []
     for k in frames:
         for name in job.order:
-            pts.append(s.worlds[name][k][:, :3, 3])
             if job.actors[name].spec.get("parts") == "meshes":     # rigid pieces reach far past their bones
-                pts += ac.mesh_points(job, s, name, k)
+                for m in ac.mesh_points(job, s, name, k):          # (not what has sunk out of sight)
+                    pts.append(m if job.ground is None else m[m[:, 1] > float(job.ground) - 0.5])
+            else:
+                pts.append(s.worlds[name][k][:, :3, 3])
     p = np.concatenate(pts)
     if job.ground is not None:
         p = np.vstack([p, [[p[:, 0].mean(), float(job.ground), p[:, 2].mean()]]])
@@ -125,7 +127,12 @@ def render(job, s, k, azimuth, elevation, size, centre, span, marks=(), pairs=()
                          ((c[0] - 3, g, c[2] + t), (c[0] + 3, g, c[2] + t))):
                 _line(canvas, proj(np.array([a, b]))[0], (205, 205, 205))
     tris, lines = scene(job, s, k)
+    sunk = job.ground is not None and job.clips[s.name].get("sink")
     for p, t, colour in tris:
+        if sunk:                                         # what has gone under the ground is out of sight, as in game
+            t = t[(p[t][:, :, 1] > float(job.ground) - 0.01).any(axis=1)]
+            if not len(t):
+                continue
         p2, depth = proj(p)
         n = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
         n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
