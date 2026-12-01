@@ -8,8 +8,10 @@ gr2_write.static_model. Pure Python with numpy; core/gr2_import.py makes the obj
     model["skeletons"]                  gr2_skin.skeletons: every bone's frames, in the file's axes
 
 A file says how its axes lie (ArtToolInfo: right, up, back, units per metre) and those are
-followed: x = p.right, y = -p.back, z = p.up, over the units per metre. V is stored from the top
-row, so v = 1 - V. Compressed files are refused (gr2.Compressed): they need the bridge first.
+followed: x = p.right, y = -p.back, z = p.up, over the units per metre. The triangles are turned
+over only when that mirrors the file (the stock basis does, a raw 3ds Max export does not:
+`mirrors`). V is stored from the top row, so v = 1 - V. Compressed files are refused
+(gr2.Compressed): they need the bridge first.
 
 What it reads: meshes with a plain Position, and meshes whose vertices are in the game's packed
 stream (a single one-byte member named FD; more than half of the units, see "Packed vertices"
@@ -202,11 +204,21 @@ def to_blender(points, right, up, back, upm):
     return np.stack([p @ r, -(p @ b), p @ u], axis=1) / upm
 
 
+def mirrors(right, up, back, upm=1.0):
+    """True when taking a file's axes to Blender's mirrors them (the stock basis, right -X: yes;
+    a raw 3ds Max export, right +X, up +Z, back -Y: no), so its triangles must be turned over to keep
+    facing out. Every file winds its closed parts counter-clockwise seen from outside in its own
+    axes; the game keeps that when it converts a file to its basis (GrannyTransformFile with
+    GrannyReorderTriangleIndices, docs/game-formats.md, "Winding")."""
+    return bool(np.linalg.det(_to_blender_matrix((right, up, back, upm))[:3, :3]) < 0)
+
+
 def read(data):
     """{"meshes": [...], "bones": [...], "textures": [...], "skipped": [...], "units_per_meter"}."""
     doc = gr2.load(data)
     root = doc.root()
     right, up, back, upm = basis(root)
+    turn = mirrors(right, up, back, upm)
     meshes, skipped = [], []
     textures = root.get("Textures") or []
     texture_at = {t.at: i for i, t in enumerate(textures) if t is not None}
@@ -244,7 +256,7 @@ def read(data):
             "positions": to_blender(pos, right, up, back, upm),
             "normals": None if nor is None else to_blender(nor, right, up, back, 1.0),
             "uvs": uv,
-            "triangles": tris[:, ::-1].copy(),             # the mirror in x turns the winding
+            "triangles": (tris[:, ::-1] if turn else tris).copy(),   # only a mirror turns the winding
             "face_textures": faces,                         # index in "textures", or -1
             "bound_to": [b.get("BoneName") for b in (m.get("BoneBindings") or []) if b is not None],
             # the skin: per vertex two indices into skin_names (the bone bindings, in order) and

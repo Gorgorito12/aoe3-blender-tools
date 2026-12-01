@@ -162,6 +162,32 @@ lance on four WoL units, seen in game in a test copy):
   numbers like the inch-written ones) would come out a hundredth of its size; how the engine
   treats it is not known, so such accessories were avoided.
 
+### Winding
+
+Every file winds its closed parts counter-clockwise seen from outside **in its own axes**, whatever
+its basis (**measured** 2026-12-01 on a mod's copy, the stock archives included: in 2,184 raw 3ds
+Max exports, 12,410 closed parts face out that way and 699 do not; in 12,146 `ESPostExport` files,
+55,403 and 792; the ones that do not are faults of 364 single files). Only two bases occur:
+`ESPostExport` (right -X, up +Y, back +Z, 0.615 units a metre) and the raw `3D Studio MAX` one
+(right +X, up +Z, back -Y, inches).
+
+How the game keeps it (**measured**: age3y.exe and granny2.dll 2.5.0.10 disassembled): after
+loading a model, the game compares `ArtToolInfo.FromArtToolName` with `ESPostExport` (0x46D8DC,
+and 0x43B81A on a second load path); any other file is converted to the stock axes
+(`GrannyComputeBasisConversion` with right (-1, 0, 0), up (0, 1, 0), back (0, 0, 1)) and
+`GrannyTransformFile` with flags 2 (the call at 0x46E8B7). In granny2.dll that flag
+(`GrannyReorderTriangleIndices`, tested at 0x5000BB24) turns every triangle of a mesh over when
+the conversion's determinant is negative, which it is from a raw Max export. Run through
+granny2.dll (the bridge's `rebake --convert`), a mod's castle, the stock shelter and a stock
+cuirassier rider came out with every triangle turned over and every closed part still facing
+out. So the game draws both bases facing out.
+
+`gr2_mesh.read` therefore turns the triangles over only when the change to Blender's axes mirrors
+(`gr2_mesh.mirrors`: the stock basis does, a raw Max export does not). Until 2026-12-01 it turned
+every file over, and raw Max exports (over a third of a mod's own models, the stock game's riders,
+hats and a few buildings) came into Blender and the studio's viewer inside out. Pictures drawn
+without culling (Workbench, the numpy previews) looked the same either way.
+
 ### A model's own texture path
 
 A unit copy usually shows its new texture through `<replacetexture>` in its anim file. **Observed**

@@ -6,6 +6,14 @@ three together).
 
 ## Unreleased
 
+- Fix: Import a Game Model, the studio's model viewer and every tool reading a model with `gr2_mesh.read`
+  brought raw 3ds Max exports (`ArtToolInfo` "3D Studio MAX": right +X, up +Z, back -Y; over a third of a mod's own
+  models, and the stock game's riders, hats and a few buildings) in inside out. The reader turned every file's
+  triangles over; it now does so only when the change to Blender's axes mirrors (`gr2_mesh.mirrors`), which
+  is what the game does: granny2.dll's `GrannyTransformFile` with `GrannyReorderTriangleIndices`, measured in
+  age3y.exe and granny2.dll (`docs/game-formats.md`, "Winding"). `ESPostExport` files read as before, and the
+  numpy previews and Workbench sheets, which draw both sides, look the same. Test:
+  `tests/test_game_formats.py` (a mirrored and a non-mirrored file).
 - `tools/make_ui_templates.py` (two forms in Art utilities): Photoshop templates of the in-game interface's
   textures, for artists to restyle the interface per culture, and the way back. `templates` writes one `.psd` per
   texture of 65 px or more (`--all`: the small ones too; the README lists those left out) (the original hidden and locked; one layer per piece named in plain words with its number and gadget; a
