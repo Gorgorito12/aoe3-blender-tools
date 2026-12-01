@@ -90,6 +90,8 @@ def bounds(job, s, frames):
     for k in frames:
         for name in job.order:
             pts.append(s.worlds[name][k][:, :3, 3])
+            if job.actors[name].spec.get("parts") == "meshes":     # rigid pieces reach far past their bones
+                pts += ac.mesh_points(job, s, name, k)
     p = np.concatenate(pts)
     if job.ground is not None:
         p = np.vstack([p, [[p[:, 0].mean(), float(job.ground), p[:, 2].mean()]]])

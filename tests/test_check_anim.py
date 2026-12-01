@@ -586,6 +586,86 @@ class Death(unittest.TestCase):
         self.assertEqual(status(rep, "death"), ac.PASS, rep.text())
 
 
+
+class DeathPieces(unittest.TestCase):
+    """A building's collapse: rigid pieces, one mesh a bone, in one model. With "parts": "meshes" each
+    piece must rest by itself; without it the whole model counts as one part and a piece left in the
+    air passes as long as another one touches the ground."""
+
+    def model(self, folder):
+        from aoe3game import gr2, gr2_parts, gr2_write
+        src = gr2_write.static_model("src", [(0, 0, 0), (1, 0, 0), (0, 1, 0)], [(0, 0, 1)] * 3,
+                                     [(0, 0), (1, 0), (0, 1)], [(0, 1, 2)], texture="t", bump="b")
+        mat = gr2_parts.mesh_parts(src)[0]["materials"][0]
+        upm = gr2_write.STOCK_BASIS["units_per_meter"]
+        corners = np.array([[x, y, z] for x in (-0.5, 0.5) for y in (0.0, 1.0) for z in (-0.5, 0.5)]) * upm
+        quads = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
+        tris = [(q[0], q[1], q[2]) for q in quads] + [(q[0], q[2], q[3]) for q in quads]
+        bones = [("bone_main", -1, np.eye(4))]
+        parts = []
+        for i, x in enumerate((-2.0, 2.0)):
+            w = np.eye(4)
+            w[0, 3] = x * upm
+            bones.append((f"bone_debris_{i:02d}", 0, w))
+            p = corners + [x * upm, 0, 0]
+            parts.append({"name": f"debris_{i:02d}", "bone": f"bone_debris_{i:02d}", "positions": p,
+                          "normals": np.tile([0.0, 1.0, 0.0], (8, 1)), "uvs": np.zeros((8, 2)),
+                          "triangles": tris, "materials": [mat] * len(tris)})
+        path = os.path.join(folder, "pieces.gr2")
+        with open(path, "wb") as f:
+            f.write(gr2_parts.rigid_model(src, "bone_main", bones, parts))
+        return path
+
+    def clip(self, folder, second_up, end=None):
+        """second_up: the second piece 3 m up; end: [(x, y)] the pieces' last places (metres)."""
+        upm = STOCK.upm
+        times = np.linspace(0.0, 1.0, 31)
+        tracks = []
+        for i, x in enumerate((-2.0, 2.0)):
+            y = np.full(len(times), 3.0 * upm if (i == 1 and second_up) else 0.0)
+            pos = np.stack([np.full(len(times), x * upm), y, np.zeros(len(times))], 1)
+            if end is not None:
+                pos[-1] = [end[i][0] * upm, end[i][1] * upm, 0.0]
+            tracks.append((f"bone_debris_{i:02d}", times, pos, np.tile(IDQ, (len(times), 1))))
+        path = os.path.join(folder, "death.gr2")
+        with open(path, "wb") as f:
+            f.write(animation_file("death", 1.0, "bone_main", tracks, accumulation=0))
+        return path
+
+    def job(self, second_up, per_mesh, end=None):
+        d = tempfile.mkdtemp()
+        actor = {"model": self.model(d), "rig": "bare"}
+        if per_mesh:
+            actor["parts"] = "meshes"
+        return ac.Job({"ground": 0.0, "actors": {"building": actor},
+                       "clips": {"death": {"anims": {"building": self.clip(d, second_up, end)}, "death": True,
+                                           "duration": 1.0, "loop": False}}})
+
+    def test_a_piece_in_the_air_fails_when_judged_alone(self):
+        rep = ac.check(self.job(second_up=True, per_mesh=True))
+        self.assertEqual(status(rep, "death", "debris_00"), ac.PASS, rep.text())
+        self.assertEqual(status(rep, "death", "debris_01"), ac.FAIL, rep.text())
+
+    def test_every_piece_down_passes(self):
+        rep = ac.check(self.job(second_up=False, per_mesh=True))
+        self.assertEqual(status(rep, "death"), ac.PASS, rep.text())
+        self.assertEqual(len(results(rep, "death")), 2)
+
+    def test_a_piece_lying_on_another_passes(self):
+        # the second cube (1 m) on top of the first, shifted 0.3 m: its corners are on the lower one's
+        # top face, far from any of that face's corners
+        rep = ac.check(self.job(second_up=False, per_mesh=True, end=[(-2.0, 0.0), (-1.7, 1.0)]))
+        self.assertEqual(status(rep, "death"), ac.PASS, rep.text())
+
+    def test_a_piece_just_above_another_fails(self):
+        rep = ac.check(self.job(second_up=False, per_mesh=True, end=[(-2.0, 0.0), (-1.7, 1.2)]))
+        self.assertEqual(status(rep, "death", "debris_01"), ac.FAIL, rep.text())
+
+    def test_one_part_by_default(self):
+        rep = ac.check(self.job(second_up=True, per_mesh=False))
+        self.assertEqual(len(results(rep, "death")), 1)
+        self.assertEqual(status(rep, "death"), ac.PASS, rep.text())
+
 class Lying(unittest.TestCase):
     """The kush (2026-11-26): a camel lying with its body propped on its folded legs, 0.3 m up, its
     knees up and its hind feet splayed out, was shown to the user; a lying animal must lie on its belly

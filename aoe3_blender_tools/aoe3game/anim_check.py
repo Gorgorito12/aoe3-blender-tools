@@ -419,7 +419,8 @@ class Job:
     """What to check: actors, clips and rules (see docs/animation-rules.md, "The job file").
 
     `spec` keys: "actors" {name: {"model": path or Model, "rig": "human" | {...}, "attach":
-    {"to", "bone", "from_bone"}}}, "clips" {name: {"anims": {actor: path or Clip}, "duration",
+    {"to", "bone", "from_bone"}, "parts": "meshes" (the death check judges each mesh alone: on the
+    ground, or touching the surface of a mesh that rests)}}, "clips" {name: {"anims": {actor: path or Clip}, "duration",
     "loop", "death", "ground_speed", "routes", "allow_jumps"}}, "fps", "ground" (None: no ground),
     "limits", "points", "grips", "holds", "flashes", "ahead", "sizes", "mounts", "capsules", "props", "places",
     "penetration_points", "removed", "speed_exempt"."""
@@ -1720,8 +1721,47 @@ def _seam_speed(rots, pos, fps, L):
     return out
 
 
-def _part_points(job, s, k):
-    """{part name: points N x 3} at frame k: each actor (its mesh, else its bones) and each prop."""
+def _point_triangle_distances(points, tris):
+    """The distance of each point (N x 3) to the nearest of the triangles (M x 3 x 3)."""
+    p = np.asarray(points, np.float64)[:, None, :]
+    a, b, c = (np.asarray(tris, np.float64)[None, :, i, :] for i in range(3))
+    n = np.cross(b - a, c - a)
+    area2 = np.linalg.norm(n, axis=2, keepdims=True)
+    n = n / np.maximum(area2, 1e-12)
+    h = np.einsum("nmi,nmi->nm", p - a, n)
+    q = p - h[..., None] * n                                  # the point on the triangle's plane
+    inside = np.ones(h.shape, bool)
+    for u, v in ((a, b), (b, c), (c, a)):
+        inside &= np.einsum("nmi,nmi->nm", np.cross(v - u, q - u), n) >= -1e-9
+    best = np.where(inside & (area2[..., 0] > 1e-12), np.abs(h), np.inf)
+    for u, v in ((a, b), (b, c), (c, a)):
+        e = v - u
+        t = np.clip(np.einsum("nmi,nmi->nm", p - u, e) / np.maximum(np.einsum("nmi,nmi->nm", e, e), 1e-12), 0.0, 1.0)
+        best = np.minimum(best, np.linalg.norm(p - (u + t[..., None] * e), axis=2))
+    return best.min(axis=1)
+
+
+def _touch(a, b, tol):
+    """Two mesh parts ((points, triangles) each) within `tol` of each other: a corner of one on the
+    other's surface (a face resting on a face, an edge on a face, a corner on either)."""
+    pa, ta = a
+    pb, tb = b
+    if np.any(pa.min(0) - tol > pb.max(0)) or np.any(pb.min(0) - tol > pa.max(0)):
+        return False
+    lo, hi = np.maximum(pa.min(0), pb.min(0)) - tol, np.minimum(pa.max(0), pb.max(0)) + tol
+    for pts, tris in ((pa, tb), (pb, ta)):
+        near = pts[np.all((pts >= lo) & (pts <= hi), axis=1)]
+        if len(near) and len(tris):
+            for i in range(0, len(near), 256):
+                if _point_triangle_distances(near[i:i + 256], tris).min() <= tol:
+                    return True
+    return False
+
+
+def _part_points(job, s, k, surfaces=None):
+    """{part name: points N x 3} at frame k: each actor (its mesh, else its bones) and each prop.
+    With `surfaces` (a dict), the triangles (T x 3 x 3) of the parts that are meshes of their own
+    (an actor's "parts": "meshes") are put in it by part name."""
     parts = {}
     props = job.spec.get("props") or {}
     prop_bones = {}
@@ -1730,7 +1770,14 @@ def _part_points(job, s, k):
         prop_bones.setdefault(a, set()).add(b)
     for name in job.order:
         mesh = mesh_points(job, s, name, k)
-        if mesh:
+        if mesh and job.actors[name].spec.get("parts") == "meshes":
+            # each mesh a part of its own: the rigid pieces of a building's collapse, one mesh a bone,
+            # must each rest on the ground or on a piece that does
+            for m, p in zip(job.actors[name].model.meshes, mesh):
+                parts[f"{name}/{m['name']}"] = p
+                if surfaces is not None:
+                    surfaces[f"{name}/{m['name']}"] = p[np.asarray(m["triangles"], np.int64)]
+        elif mesh:
             parts[name] = np.concatenate(mesh)
         else:
             a = job.actors[name]
@@ -1750,7 +1797,8 @@ def check_death(job, s):
         return [Result(s.name, "death", "parts on the ground", SKIP, detail="no ground in this job")]
     g = float(job.ground)
     k = len(s.times) - 1
-    parts = _part_points(job, s, k)
+    surfaces = {}
+    parts = _part_points(job, s, k, surfaces)
     tol = s.limits["death_float"]
     props = job.spec.get("props") or {}
     caps = _capsules(job, s)
@@ -1768,7 +1816,12 @@ def check_death(job, s):
                 continue
             low = p[np.argmin(p[:, 1])]
             for m in list(supported):
-                if np.min(np.linalg.norm(parts[m] - low, axis=1)) <= tol + float(props.get(n[5:], {}).get("size", 0.0)):
+                if n in surfaces and m in surfaces:      # two pieces: one resting on the other's surface
+                    touching = _touch((p, surfaces[n]), (parts[m], surfaces[m]), tol)
+                else:
+                    touching = np.min(np.linalg.norm(parts[m] - low, axis=1)) <= tol + float(
+                        props.get(n[5:], {}).get("size", 0.0))
+                if touching:
                     supported.add(n)
                     changed = True
                     break
