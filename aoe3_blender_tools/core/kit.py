@@ -207,6 +207,7 @@ class Builder:
         self.texture_size = texture_size
         self.medium = medium
         self.poly = 1.0 if poly is None else float(poly)
+        self.turn_tops = False      # lay a long flat top along its region's longer side (see face_auto)
         self.regions = []
         self.atlas = None
         self.faces = []
@@ -255,6 +256,11 @@ class Builder:
         r = self.atlas[region]
         eu, ev = max(c[0] for c in loc), max(c[1] for c in loc)
         k = min(1.0, r.world_w / eu if eu > r.world_w else 1.0, r.world_h / ev if ev > r.world_h else 1.0)
+        if self.turn_tops and abs(n[2]) > 0.999 and anchor is None:
+            kt = min(1.0, r.world_w / ev if ev > r.world_w else 1.0, r.world_h / eu if eu > r.world_h else 1.0)
+            if kt > k + 1e-9:                                 # a long top crosses its region the other way
+                loc = [(v, eu - u) for u, v in loc]
+                k = kt
         self.faces.append(Face(list(pts), region, [(u * k, v * k) for u, v in loc], smooth))
 
     def box(self, x0, x1, y0, y1, z0, z1, side, top, skip=()):

@@ -91,6 +91,7 @@ def build(p, params):
     medium = p.detail == "MEDIUM"
     layout = layouts.layout(p, sizes.side_m(p.building_type), medium)
     b = Builder(p.texture_size, medium, p.poly)
+    b.turn_tops = any(pc.get("djenne") for pc in layout)     # its long parapet tops and roofs keep their density
     facades = parts.declare(b, layout, medium)
     b.pack()
     b._african_facades = facades
@@ -489,3 +490,4 @@ def paint(pr, model):
         stains("crop_head", rh2.world_w, rh2.world_h, 6, 0.3, 0.15)
     if djenne_finish:                                         # each of its other parts in its own way
         djenne.extras(pr, pr.p.seed)
+        djenne.small_things(pr, pr.p.seed, BAND)

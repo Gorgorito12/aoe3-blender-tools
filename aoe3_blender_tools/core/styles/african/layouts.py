@@ -112,16 +112,30 @@ def earth_wall(points, h, crenels=False, material="trim"):
     return {"kind": "fence", "points": points, "h": h, "stone": True, "crenels": crenels, "material": material}
 
 
+def _cut(points, step):
+    """A polyline with every segment longer than `step` cut into equal parts."""
+    import math
+    out = [points[0]]
+    for (ax, ay), (bx, by) in zip(points, points[1:]):
+        n = max(1, math.ceil(math.hypot(bx - ax, by - ay) / step))
+        out += [(ax + (bx - ax) * k / n, ay + (by - ay) * k / n) for k in range(1, n + 1)]
+    return out
+
+
 def yard(**kw):
     """Where the props of this building stay (inside a wall)."""
     return {"kind": "yard", **kw}
 
 
-def court(P, back, gate, h=1.5, kind="earth", width=2.0, material="trim"):
+def court(P, back, gate, h=1.5, kind="earth", width=2.0, material="trim", step=None):
     """The wall of a compound from a building at y = back, round the front of the plot at P, with
-    a gate of `width` centred on x = gate. `material`: the region an earth wall is painted with."""
+    a gate of `width` centred on x = gate. `material`: the region an earth wall is painted with;
+    `step`: the longest panel in metres (a long run is cut into panels, each keeping the texture's
+    density)."""
     a = [(-P, back), (-P, -P), (gate - width / 2, -P)]
     c = [(gate + width / 2, -P), (P, -P), (P, back)]
+    if step:
+        a, c = _cut(a, step), _cut(c, step)
     if kind == "earth":
         return [earth_wall(a, h, material=material), earth_wall(c, h, material=material)]
     return [{"kind": "fence", "points": a, "h": h, "type": kind}, {"kind": "fence", "points": c, "h": h, "type": kind}]
@@ -271,7 +285,7 @@ def armory(p, P, medium):
             {"kind": "banner", "x": door_x - 0.4, "y": -0.02, "w": 0.8, "z1": 4.55, "h": 1.3},
             # a palm ladder from the right wing's roof up the gate tower's side
             {"kind": "ladder", "x": gx1 + 0.75, "y": 2.2, "z": 3.3 * sizes.TALL, "h": 0.9 * sizes.TALL + 0.3, "to": (-0.6, 0.0)}] + \
-        court(P, 0.3, door_x, 1.5, width=2.0, material="court") + [yard(x0=-P + 0.3, y0=-P + 0.3, x1=P - 0.3, y1=0.25)]
+        court(P, 0.3, door_x, 1.5, width=2.0, material="court", step=2.2) + [yard(x0=-P + 0.3, y0=-P + 0.3, x1=P - 0.3, y1=0.25)]
 
 
 def depot(p, P, medium):

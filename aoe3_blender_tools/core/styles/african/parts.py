@@ -177,6 +177,11 @@ def declare(b, layout, medium):
                 want(name, w, h)
         elif k == "plinth":
             want("plinth", max(piece["x1"] - piece["x0"], piece["y1"] - piece["y0"]) + 0.2, 1.0)
+    if any(piece.get("djenne") for piece in layout):       # a Djenne building's gun and hearth keep their density
+        want("iron", 1.5, 1.2)
+        want("wood", 2.8, 3.4)
+        want("ember", 0.9, 0.6)
+        want("trim", 3.4, 3.0)
     for piece in layout:                                   # a round wall's toron are palm wood too
         if piece["kind"] in ("hut", "granary", "tower") and piece.get("djenne") and piece.get("beams"):
             want("palm", 1.2, 1.6)

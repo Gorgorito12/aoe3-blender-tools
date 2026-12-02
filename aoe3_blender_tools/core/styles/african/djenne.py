@@ -88,31 +88,31 @@ def hand_plaster(pr, region, seed, k=0.1, fingers=0.1, straw=1.0, tilt=0.35):
     `fingers` sets how many smears; `tilt` how much they lean."""
     sl, u, v = _grid(pr, region)
     rng = _rng(seed, region, "hand")
-    n = (0.45 * _noise(rng, u, v, 0.38, 0.32) + 0.42 * _noise(rng, u, v, 0.14, 0.12)
-         + 0.22 * _noise(rng, u, v, 0.06, 0.06))
+    n = (0.3 * _noise(rng, u, v, 0.38, 0.32) + 0.4 * _noise(rng, u, v, 0.14, 0.12)
+         + 0.3 * _noise(rng, u, v, 0.06, 0.06))
     d = max(1, int(round(0.03 * pr.px_per_m)))                  # each lump lit from the upper left
     lit = n - np.roll(np.roll(n, d, 0), d, 1)
     broad = _noise(rng, u, v, 1.3, 1.0)
-    f = 1.0 + k * 1.3 * n + k * 4.8 * lit + 0.07 * broad
+    f = 1.0 + k * 1.3 * n + k * 3.2 * lit + 0.07 * broad
     tint = np.stack([f, f * (1 - 0.02 * broad), f * (1 - 0.05 * broad)], axis=2)  # redder where darker
     _apply(pr, region, sl, tint, n, 0.012)
     r = pr.at[region]
     rr = random.Random(zlib.crc32(f"{seed}/{region}/smears".encode()))
     w, h = r.world_w, r.world_h
-    for _ in range(int(w * h * 18 * fingers / 0.1)):           # palm smears: flat facets, a lit edge
+    for _ in range(int(w * h * 40 * fingers / 0.1)):           # palm smears: flat facets, a lit edge
         cu, cv = rr.uniform(0, w), rr.uniform(0, h)
         L, W = rr.uniform(0.12, 0.35), rr.uniform(0.05, 0.12)
         ang = rr.uniform(-1.0, 1.0) * tilt + (1.57 if rr.random() < 0.6 else 0.0)
         ca, sa = np.cos(ang), np.sin(ang)
         pts = [(cu - ca * L / 2, cv - sa * L / 2), (cu + ca * L / 2 - sa * W, cv + sa * L / 2 + ca * W),
                (cu + ca * L / 2, cv + sa * L / 2)]
-        pr.facet(region, [(min(w, max(0.0, x)), min(h, max(0.0, y))) for x, y in pts], rr.choice((0.93, 0.95, 1.05, 1.07)))
+        pr.facet(region, [(min(w, max(0.0, x)), min(h, max(0.0, y))) for x, y in pts], rr.choice((0.84, 0.9, 1.1, 1.16)))
     for _ in range(int(w * h * 10)):                            # pores where air left the mud
         cu, cv = rr.uniform(0, w), rr.uniform(0, h)
         s_ = rr.uniform(0.015, 0.03)
         pr.tone(region, cu, cv, min(w, cu + s_), min(h, cv + s_), 0.8)
     if straw:
-        for _ in range(int(w * h * 14 * straw)):                # rice husk and straw in the banco
+        for _ in range(int(w * h * 24 * straw)):                # rice husk and straw in the banco
             a_, b_ = rr.uniform(0, w), rr.uniform(0, h)
             ln = rr.uniform(0.04, 0.11)
             pr.tone(region, a_, b_, min(w, a_ + ln), min(h, b_ + 0.022), rr.choice((1.18, 1.25, 0.82)))
@@ -355,15 +355,6 @@ def extras(pr, seed):
         for j in range(n):
             t = j / n
             pr.tone("trim", 0.0, r.world_h * (0.35 + 0.65 * t), r.world_w, r.world_h * (0.35 + 0.65 * (t + 1 / n)), 1 - 0.45 * t)
-    if "palm" in at:                                            # toron: split palm trunks, fibrous, grey
-        r = at["palm"]
-        sl, u, v = _grid(pr, "palm")
-        rng = _rng(seed, "palm", "fibre")
-        pr.base("palm", PALM)
-        fib = _noise(rng, u, v, 0.012, 0.35)
-        f = 1.0 + 0.22 * fib + 0.1 * _noise(rng, u, v, 0.15, 0.6)
-        _apply(pr, "palm", sl, f, fib, 0.003)
-        pr.tone("palm", 0.0, 0.0, r.world_w, 0.08, 0.7)
     if "roof_flat" in at:                                       # trodden earth, cracks, the paths of feet
         r = at["roof_flat"]
         pr.base("roof_flat", ROOF)
@@ -389,7 +380,7 @@ def extras(pr, seed):
         clods = np.clip(_noise(rg, u, v, 0.16, 0.14) * 1.4, -1.0, 1.0)      # and clods of earth among it
         d = max(1, int(round(0.025 * pr.px_per_m)))
         lit = grit - np.roll(grit, d, 0) + 0.8 * (clods - np.roll(clods, 2 * d, 0))
-        _apply(pr, "yard", sl, 1.0 + 0.14 * grit + 0.1 * clods + 0.3 * lit, grit + clods, 0.008)
+        _apply(pr, "yard", sl, 1.0 + 0.18 * grit + 0.12 * clods + 0.4 * lit, grit + clods, 0.008)
         rr = random.Random(zlib.crc32(f"{seed}/yard/stones".encode()))
         for _ in range(int(r.world_w * r.world_h * 3)):
             a, b = rr.uniform(0, r.world_w), rr.uniform(0, r.world_h)
@@ -420,6 +411,154 @@ def extras(pr, seed):
         pr.base("pot", (150, 86, 56))
         f = 1.0 + 0.1 * _noise(rng, u, v, 0.08, 0.08) + 0.12 * _noise(rng, u, v, 0.5, 0.5)
         _apply(pr, "pot", sl, f)
-        for vb in (0.3, 0.55):
-            pr.rect("pot", 0.0, vb, r.world_w, vb + 0.035, (96, 56, 40))
+        for vb in (0.3, 0.55):                                  # incised bands with a zigzag between
+            pr.rect("pot", 0.0, vb, r.world_w, vb + 0.025, (92, 52, 36))
+        u0 = 0.0
+        while u0 < r.world_w:
+            (x0, y0), (x1, y1) = pr.P("pot", u0, 0.36), pr.P("pot", u0 + 0.08, 0.5)
+            pr.cv.line(x0, y0, (x0 + x1) / 2, y1, (98, 56, 38), pr.lw)
+            pr.cv.line((x0 + x1) / 2, y1, x1, y0, (98, 56, 38), pr.lw)
+            u0 += 0.08
+        rr = random.Random(zlib.crc32(f"{seed}/pot/slip".encode()))
+        for _ in range(int(r.world_w * 3)):                     # a pale slip worn off in patches
+            a, b = rr.uniform(0, r.world_w), rr.uniform(0.0, 0.3)
+            pr.tone("pot", a, b, min(r.world_w, a + rr.uniform(0.1, 0.3)), b + rr.uniform(0.05, 0.15), 1.16)
         pr.tone("pot", 0.0, 0.62, r.world_w, r.world_h, 1.18)
+        pr.tone("pot", 0.0, r.world_h - 0.06, r.world_w, r.world_h, 0.7)      # the rim's lip, in shade
+
+
+# --------------------------------------------------------------------------------------------------
+# the small things, each in its own material
+
+def small_things(pr, seed, band):
+    """Wood, palm, iron, leather, cloth, the cloth over the door, embers, stone: painted for what
+    they are, not a photo swatch laid on them."""
+    at = pr.at
+    if "wood" in at:                                            # acacia, greyed by sun: grain, knots, checks
+        r = at["wood"]
+        sl, u, v = _grid(pr, "wood")
+        rng = _rng(seed, "wood", "grain")
+        pr.base("wood", (118, 90, 62))
+        warp = _noise(rng, u, v, 0.3, 0.9) * 0.05
+        grain = _noise(rng, u + warp, v, 0.016, 0.7)
+        lines = np.clip(1.0 - np.abs(_noise(rng, u + warp, v, 0.035, 1.2)) / 0.08, 0.0, 1.0)
+        fine = np.clip(1.0 - np.abs(_noise(rng, u + warp, v, 0.012, 0.9)) / 0.1, 0.0, 1.0)
+        grey = np.clip(_noise(rng, u, v, 0.5, 0.8) * 0.6 + 0.15, 0.0, 1.0)           # where the sun greyed it
+        f = 1.0 + 0.14 * grain - 0.34 * lines - 0.12 * fine
+        _apply(pr, "wood", sl, f, grain - lines, 0.004)
+        a = pr.cv.a[sl]
+        g = a.mean(axis=2, keepdims=True)
+        a[:] = a * (1 - 0.35 * grey[:, :, None]) + (g * np.array([1.02, 1.0, 0.96]) * 1.06) * 0.35 * grey[:, :, None]
+        rr = random.Random(zlib.crc32(f"{seed}/wood/knots".encode()))
+        for _ in range(int(r.world_w * r.world_h * 0.6)):       # a few knots, a dark eye in a paler ring
+            cu, cv = rr.uniform(0, r.world_w), rr.uniform(0, r.world_h)
+            s = rr.uniform(0.025, 0.05)
+            cx, cy = pr.P("wood", cu, cv)
+            pr.cv.ellipse(cx, cy, s * 1.4 * pr.px_per_m, s * 2.2 * pr.px_per_m, (128, 104, 80))
+            pr.cv.ellipse(cx, cy, s * 0.7 * pr.px_per_m, s * 1.2 * pr.px_per_m, (52, 38, 28))
+        for _ in range(int(r.world_w * 6)):                     # checks: long thin splits along the grain
+            cu, cv = rr.uniform(0, r.world_w), rr.uniform(0, r.world_h)
+            ln = rr.uniform(0.2, 0.7)
+            pr.tone("wood", cu, cv, min(r.world_w, cu + 0.012), min(r.world_h, cv + ln), 0.55)
+    if "palm" in at:                                            # toron: split palm, coarse fibres, frayed ends
+        r = at["palm"]
+        sl, u, v = _grid(pr, "palm")
+        rng = _rng(seed, "palm", "fibre2")
+        pr.base("palm", PALM)
+        fib = _noise(rng, u, v, 0.009, 0.25) + 0.6 * _noise(rng, u, v, 0.02, 0.6)
+        f = 1.0 + 0.2 * fib + 0.08 * _noise(rng, u, v, 0.2, 0.4)
+        _apply(pr, "palm", sl, f, fib, 0.004)
+        pr.tone("palm", 0.0, 0.0, r.world_w, 0.06, 0.62)        # the cut ends, dark
+    if "iron" in at:                                            # cast iron: near black, rust, a dull shine
+        sl, u, v = _grid(pr, "iron")
+        rng = _rng(seed, "iron", "rust")
+        pr.base("iron", (46, 45, 48))
+        rust = np.clip(_noise(rng, u, v, 0.12, 0.12) * 1.8 - 0.4, 0.0, 1.0) * \
+            np.clip(_noise(rng, u, v, 0.03, 0.03) + 0.7, 0.0, 1.0)
+        shine = np.clip(1.0 - np.abs(np.mod(u, 0.22) - 0.07) / 0.03, 0.0, 1.0) * 0.5
+        a = pr.cv.a[sl]
+        a[:] = a * (1 - rust[:, :, None]) + np.array([112.0, 62.0, 36.0]) * rust[:, :, None]
+        a *= (1.0 + 0.45 * shine + 0.1 * _noise(rng, u, v, 0.02, 0.02))[:, :, None]
+        pr.relief_mask("iron", rust, 0.003)
+    if "hide" in at:                                            # leather shields: tooled rings, a boss, a cross
+        sl, u, v = _grid(pr, "hide")
+        rng = _rng(seed, "hide", "leather")
+        pr.base("hide", (146, 104, 64))
+        _apply(pr, "hide", sl, 1.0 + 0.08 * _noise(rng, u, v, 0.05, 0.05) + 0.1 * _noise(rng, u, v, 0.25, 0.25))
+        cu = cv = 0.34                                          # where each shield lies in the region
+        d = np.hypot(u - cu, v - cv)
+        a = pr.cv.a[sl]
+        for r0, r1, k in ((0.3, 0.335, 0.62), (0.22, 0.24, 0.7), (0.12, 0.14, 0.7)):
+            ring = (d > r0) & (d < r1)
+            a[ring] *= k
+        cross = ((np.abs(u - cu) < 0.02) | (np.abs(v - cv) < 0.02)) & (d < 0.22)
+        a[cross] = a[cross] * 0.55
+        a[d < 0.06] = np.array([74.0, 54.0, 38.0])
+        dots = (np.abs(d - 0.27) < 0.012) & (np.mod(np.arctan2(v - cv, u - cu) * 8 / np.pi, 1.0) < 0.35)
+        a[dots] = np.array([214.0, 196.0, 160.0])
+        pr.relief_mask("hide", (d < 0.06).astype(np.float32) + ((d > 0.3) & (d < 0.335)) * 0.5, 0.01)
+    if "cloth" in at:                                           # lifidi: quilted cotton, stitched, faded panels
+        r = at["cloth"]
+        sl, u, v = _grid(pr, "cloth")
+        rng = _rng(seed, "cloth", "quilt")
+        pr.base("cloth", (212, 196, 164))
+        cols = [(178, 52, 40), (212, 196, 164), (60, 58, 92), (196, 150, 64)]
+        x, k = 0.0, 0
+        while x < r.world_w:                                    # panels sewn side by side, one in the owner's colour
+            wdt = 0.22 + 0.08 * ((k * 7) % 3)
+            pr.rect("cloth", x, 0.0, min(r.world_w, x + wdt), r.world_h, band if k % 4 == 0 else cols[k % len(cols)])
+            if k % 4 == 0:
+                pr.mark("cloth", x, 0.0, min(r.world_w, x + wdt), r.world_h)
+            x += wdt
+            k += 1
+        diag = np.minimum(np.abs(np.mod(u + v, 0.09) - 0.045), np.abs(np.mod(u - v, 0.09) - 0.045))
+        stitch = np.clip(1.0 - diag / 0.007, 0.0, 1.0)
+        puff = np.clip(diag / 0.045, 0.0, 1.0)                  # each diamond of padding swells
+        f = (0.86 + 0.16 * puff - 0.12 * stitch) * (1.0 + 0.08 * _noise(rng, u, v, 0.3, 0.3))
+        _apply(pr, "cloth", sl, f, puff, 0.006)
+    if "banner" in at:                                          # the owner's cloth: a woven border of triangles
+        r = at["banner"]
+        w, h = r.world_w, r.world_h
+        pr.fill("banner", band)
+        pr.mark("banner", 0.0, 0.16, w, h)
+        cream, dark = (222, 208, 176), (40, 34, 30)
+        for v0 in (0.2, h - 0.18):                              # a band of triangles at top and bottom
+            pr.rect("banner", 0.0, v0, w, v0 + 0.1, cream)
+            u0 = 0.0
+            while u0 < w:
+                (x0, y0), (x1, y1) = pr.P("banner", u0, v0), pr.P("banner", u0 + 0.1, v0 + 0.1)
+                pr.cv.triangle([(x0, y0), (x1, y0), ((x0 + x1) / 2, y1)], dark)
+                u0 += 0.1
+        cu, cv = w / 2, h * 0.58                                # and a lozenge in the middle
+        (x0, y0), (x1, y1) = pr.P("banner", cu - 0.16, cv - 0.24), pr.P("banner", cu + 0.16, cv + 0.24)
+        xm, ym = (x0 + x1) / 2, (y0 + y1) / 2
+        pr.cv.triangle([(x0, ym), (xm, y0), (x1, ym)], cream)
+        pr.cv.triangle([(x0, ym), (xm, y1), (x1, ym)], cream)
+        for j in range(int(h / 0.25)):                          # folds down the fall
+            pr.tone("banner", 0.0, j * 0.25, w, j * 0.25 + 0.08, 0.86)
+        k = 0
+        while k * 0.06 < w:                                     # the fringe
+            pr.rect("banner", k * 0.06, 0.0, min(w, k * 0.06 + 0.03), 0.16, cream)
+            k += 1
+    if "reveal" in at:                                          # inside the openings: earth in shade
+        r = at["reveal"]
+        pr.base("reveal", _shade(FRESH, 0.62))
+        hand_plaster(pr, "reveal", seed + 8, k=0.12, fingers=0.03, straw=0.4)
+        n = 5
+        for j in range(n):                                      # darker deeper in
+            t = j / n
+            pr.tone("reveal", 0.0, r.world_h * t, r.world_w, r.world_h * (t + 1 / n), 0.95 - 0.08 * t)
+    if "ember" in at:                                           # coals: black lumps, glowing cracks between
+        sl, u, v = _grid(pr, "ember")
+        rng = _rng(seed, "ember", "coals")
+        pr.base("ember", (34, 26, 22))
+        glow = np.clip(1.0 - np.abs(_noise(rng, u, v, 0.04, 0.04)) / 0.15, 0.0, 1.0)
+        a = pr.cv.a[sl]
+        a[:] = a * (1 - glow[:, :, None]) + np.array([236.0, 118.0, 36.0]) * glow[:, :, None]
+    if "stone" in at:                                           # laterite: red-brown, pitted
+        sl, u, v = _grid(pr, "stone")
+        rng = _rng(seed, "stone", "laterite")
+        pr.base("stone", (128, 78, 54))
+        pits = np.clip(_noise(rng, u, v, 0.03, 0.03) * 2.2 - 1.2, 0.0, 1.0)
+        _apply(pr, "stone", sl, 1.0 + 0.14 * _noise(rng, u, v, 0.15, 0.12) - 0.4 * pits, -pits, 0.008)
+        pr.cracks("stone", 0.25, 0.3, keep=0.5)

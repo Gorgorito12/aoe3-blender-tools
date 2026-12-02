@@ -24,23 +24,23 @@ One game unit is 1.626 m in Blender.
 
 | Model | Count |
 |---|---|
-| Medium detail | 2,028 |
-| Low detail, the game's low-poly model | 380 |
-| Faces at medium detail | 1,046 |
+| Medium detail | 2,006 |
+| Low detail, the game's low-poly model | 440 |
+| Faces at medium detail | 1,039 |
 | Target and accepted range | 2,000 (1,800 to 2,200) |
 
 Where they go, at medium detail:
 
 | Part | Triangles | Share |
 |---|---|---|
-| pot | 430 | 21 % |
 | wood | 416 | 21 % |
+| pot | 348 | 17 % |
 | coping | 196 | 10 % |
 | palm | 168 | 8 % |
+| court | 160 | 8 % |
 | thatch | 150 | 7 % |
 | dome | 132 | 7 % |
 | rib | 110 | 5 % |
-| court | 100 | 5 % |
 | hide | 80 | 4 % |
 | iron | 70 | 3 % |
 | walls | 52 | 3 % |
@@ -61,7 +61,7 @@ Where they go, at medium detail:
 | Painted at | 1024 x 1024 |
 | Bump map | 512 x 512 |
 | All its textures | 2.17 MB |
-| Texels per game unit | 48 |
+| Texels per game unit | 47 |
 | Swatches under the paint | yes |
 
 ## Collision and footprint
@@ -88,9 +88,9 @@ Where they go, at medium detail:
 | Share in its largest part | 1.0 | 0.979 | 0.999 | 1.0 |
 | Share of the edge lined | 0.918 | 0.28 | 0.661 | 0.851 |
 | Flat levels | 7 | 2.0 | 3.0 | 6.5 |
-| Triangles in the lower third | 0.615 | 0.334 | 0.477 | 0.622 |
-| Triangles in the middle third | 0.209 | 0.207 | 0.349 | 0.466 |
-| Triangles in the upper third | 0.177 | 0.085 | 0.156 | 0.215 |
+| Triangles in the lower third | 0.652 | 0.334 | 0.477 | 0.622 |
+| Triangles in the middle third | 0.211 | 0.207 | 0.349 | 0.466 |
+| Triangles in the upper third | 0.138 | 0.085 | 0.156 | 0.215 |
 
 ## Attach points
 

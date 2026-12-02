@@ -7,7 +7,7 @@ Sizes are game units.
 
 | Building | Triangles | Low | Width | Depth | Height | Obstruction |
 |---|---|---|---|---|---|---|
-| [AfricanArmorySahel](AfricanArmorySahel.md) | 1,642 | 276 | 8.94 | 9.10 | 6.92 | 8 x 8 |
+| [AfricanArmorySahel](AfricanArmorySahel.md) | 2,006 | 440 | 8.94 | 9.10 | 7.80 | 8 x 8 |
 | [AfricanArmorySubSaharan](AfricanArmorySubSaharan.md) | 1,645 | 154 | 8.99 | 8.99 | 6.38 | 8 x 8 |
 | [AfricanCustomsSahel](AfricanCustomsSahel.md) | 1,699 | 160 | 8.94 | 9.10 | 7.41 | 8 x 8 |
 | [AfricanCustomsSubSaharan](AfricanCustomsSubSaharan.md) | 1,397 | 230 | 8.94 | 8.99 | 7.08 | 8 x 8 |
