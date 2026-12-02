@@ -75,6 +75,9 @@ venv/bin/python -I tests/test_make_fanning.py      # make_fanning: shot times, t
 venv/bin/python -I tests/test_gun_camel.py         # gr2_parts (normals, components, cut, rigid parts) and make_gun_camel
 venv/bin/python -I tests/test_make_zamburak.py     # make_zamburak: the barrel's press, the swivel's solids, colour patches
 venv/bin/python -I tools/make_zamburak.py --game <copy> --out <dir> [--sheet <png>] [--sizes <png>] [--limber-options <png>]
+venv/bin/python -I tests/test_leather_cannon.py    # make_leather_cannon: barrel, straps, board wheels, axle, rammer, hats
+venv/bin/python -I tools/make_leather_cannon.py --game <copy> --out <dir> [--detail high|low|game]
+venv/bin/python -I tools/leather_cannon_unit.py --game <copy> --out <dir> [--clips] [--pack] [--sheet] [--stop0]
 venv/bin/python -I tools/make_pray.py --game <copy> --out <dir> [--preview <png>] [--gifs <dir>]   # villager praying
 venv/bin/python -I tools/make_fanning.py --game <copy> --out <dir> [--sheet <png> --reference <png>] [--risks <png>]   # hammer fanning
 python -I tools/check_anim.py <job.json> [--baseline <old job.json>] --risk-sheet <png>   # before any animation preview (docs/animation-rules.md)

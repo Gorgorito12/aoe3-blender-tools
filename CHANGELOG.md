@@ -6,6 +6,12 @@ three together).
 
 ## Unreleased
 
+- `tools/make_leather_cannon.py` and `tools/leather_cannon_unit.py` (forms in Art utilities): a leather
+  cannon (wooden bore wrapped in rawhide strips, makeshift flat wooden board wheels with a protruding wooden
+  axle, lashed light carriage and rear handspike) as look-dev previews and as a complete game unit adapted
+  to the falconet's skeleton (limber haul by the handspike, upright one-hand `bombard_walk` with rammer in
+  the left hand, bore-aligned `reload`, `unlimber`/`limber` transitions, and breaking deaths). Test:
+  `tests/test_leather_cannon.py`.
 - Fix: Import a Game Model, the studio's model viewer and every tool reading a model with `gr2_mesh.read`
   brought raw 3ds Max exports (`ArtToolInfo` "3D Studio MAX": right +X, up +Z, back -Y; over a third of a mod's own
   models, and the stock game's riders, hats and a few buildings) in inside out. The reader turned every file's
