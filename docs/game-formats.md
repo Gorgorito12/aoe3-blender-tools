@@ -788,8 +788,11 @@ How the stock buildings die, as `scripts/destruction.py` makes it:
   base smoke stand on the house; the pieces sink out of sight and none comes back; the base stays
   standing until the rubble (`BuildingRubble2x2`) takes the place about 11 s after the kill, the
   base fading out as the smaller rubble fades in (the stock house leaves nothing above the ground,
-  so its change shows nothing). The base's inside faces, drawn from the darkest area of the
-  texture, show light grey-blue in game.
+  so its change shows nothing). The base's inside faces first showed light grey-blue: the darkest
+  spot of the texture they were drawn from was a window's glass painted on the back wall (RGB 46,
+  54, 60 in the game's .ddt as in Blender; same material, no flag of its own), bright on a flat,
+  sunlit face. Drawn from the darkest even, warm or grey patch instead (the door's wood, RGB 84,
+  58, 37), they show dark brown in game.
 
 ### Borrowed templates and animations (`tools/fit_borrowed.py`)
 
