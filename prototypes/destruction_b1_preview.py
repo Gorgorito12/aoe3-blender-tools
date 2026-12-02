@@ -121,6 +121,83 @@ def render_row(objs, frames, offset, out_png, ortho=30.0):
     return paths
 
 
+def insides_still(arm, death, out_png):
+    """The death mesh with its own texture, lit by a sun from above as the game lights it (EEVEE),
+    on a ground: the pieces pushed apart from the middle at rest (the insides of every piece
+    show), the collapse at 40 %, and the end (the base and its inside faces)."""
+    from PIL import Image, ImageDraw
+    sc = bpy.context.scene
+    sc.render.engine = "BLENDER_EEVEE"
+    sc.render.resolution_x, sc.render.resolution_y = 560, 420
+    sc.render.image_settings.media_type = "IMAGE"
+    sc.render.image_settings.file_format = "PNG"
+    sc.world = sc.world or bpy.data.worlds.new("World")
+    sc.world.color = (0.35, 0.38, 0.42)
+    sun = bpy.data.objects.new("PreviewSun", bpy.data.lights.new("PreviewSun", "SUN"))
+    sun.data.energy = 3.5
+    sun.rotation_euler = (0.55, 0.15, 0.8)
+    sc.collection.objects.link(sun)
+    gm = bpy.data.meshes.new("PreviewGround")
+    gm.from_pydata([(-40, -40, 0), (40, -40, 0), (40, 40, 0), (-40, 40, 0)], [], [(0, 1, 2, 3)])
+    gmat = bpy.data.materials.new("PreviewGround")
+    next(n for n in gmat.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value =         (0.18, 0.24, 0.12, 1.0)
+    gm.materials.append(gmat)
+    ground = bpy.data.objects.new("PreviewGround", gm)
+    sc.collection.objects.link(ground)
+    cam = bpy.data.objects.new("PreviewCam", bpy.data.cameras.new("PreviewCam"))
+    sc.collection.objects.link(cam)
+    cam.data.type = "ORTHO"
+    target = Vector((0.0, 0.0, 2.0))
+    eye = target + Vector((18.0, -30.0, 22.0))
+    cam.location = eye
+    cam.rotation_euler = (target - eye).to_track_quat("-Z", "Y").to_euler()
+    sc.camera = cam
+    keep = {death.name, ground.name, cam.name, sun.name}
+    for o in bpy.data.objects:
+        o.hide_render = o.name not in keep
+    tiles, labels = [], []
+    n = sc.frame_end - sc.frame_start + 1
+    act = arm.animation_data.action
+    # 1: pushed apart at rest
+    arm.animation_data.action = None
+    sc.frame_set(sc.frame_start)
+    A = np.array(arm.matrix_world)
+    heads = {pb.name: np.array(arm.data.bones[pb.name].head_local) for pb in arm.pose.bones
+             if pb.name.startswith("bone_debris_")}
+    mid = np.mean(list(heads.values()), axis=0)
+    for name, h in heads.items():
+        d = h - mid
+        d[2] *= 0.6
+        arm.pose.bones[name].location = (0.0, 0.0, 0.0)
+        arm.pose.bones[name].location = tuple(0.7 * d)       # rest frame is a translation: armature axes
+    cam.data.ortho_scale = 34.0
+    for label, frame, ortho, apart in (("PIECES PUSHED APART (AT REST)", None, 34.0, True),
+                                        ("THE COLLAPSE AT 40 %", int(0.4 * (n - 1)), 26.0, False),
+                                        ("THE END: THE BASE AND ITS INSIDE", n - 1, 26.0, False)):
+        if not apart:
+            for name in heads:
+                arm.pose.bones[name].location = (0.0, 0.0, 0.0)
+            arm.animation_data.action = act
+            sc.frame_set(sc.frame_start + frame)
+        cam.data.ortho_scale = ortho
+        p = out_png.replace(".png", f"_{len(tiles)}.png")
+        sc.render.filepath = p
+        bpy.ops.render.render(write_still=True)
+        tiles.append(Image.open(p).convert("RGB"))
+        labels.append(label)
+        os.remove(p)
+    w, h = tiles[0].size
+    sheet = Image.new("RGB", (w * len(tiles), h + 22), (30, 30, 30))
+    d = ImageDraw.Draw(sheet)
+    for i, (t, label) in enumerate(zip(tiles, labels)):
+        sheet.paste(t, (i * w, 22))
+        d.text((i * w + 6, 5), label, fill=(235, 235, 235))
+    sheet.save(out_png)
+    for o in (cam, sun, ground):
+        bpy.data.objects.remove(o)
+    return out_png
+
+
 def main(argv):
     blend, fbx, out = argv[0], argv[1], argv[2]
     os.makedirs(out, exist_ok=True)
@@ -129,6 +206,9 @@ def main(argv):
     fps = sc.render.fps
     arm, death, pieces, mats = scene_parts()
     duration = (mats.shape[1] - 1) / fps
+    if "--insides" in argv:
+        print(insides_still(arm, death, os.path.join(out, "insides.png")))
+        return 0
     name = death.name.replace("_death", "")
     mpath, cpath, bones = b0.game_files(out, name, death, pieces, mats, [], fps, duration)
     job = {"fps": fps, "ground": 0.0,

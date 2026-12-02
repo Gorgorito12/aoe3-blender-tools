@@ -76,6 +76,8 @@ DRIFT = 0.8           # metres at most a piece moves outward as it falls
 SINK_MAX = 3.0        # metres a second at most a piece sinks once it reaches the ground
 END_MARGIN = 0.2      # seconds before the clip's end by which every falling piece is wholly under
 BURY = 0.05           # metres under the ground the highest point of a buried piece ends
+CORE_PATCH = 0.01     # UV half-size of the patch of texture the insides are drawn from
+CORE_EVEN = 0.03      # the most its brightness may vary (0 to 1) to count as even
 MAX_PIECES = 32
 BONE_PREFIX = "bone_debris_"
 MAIN_BONE = "bone_main"
@@ -261,11 +263,15 @@ def building_bmesh(meshes):
 
 
 def core_uv(bm, materials):
-    """(material index, UV) of the darkest even spot of the building's own texture, where the
-    pieces' broken insides are drawn from; without a readable texture, the first material and the
-    middle of the UVs."""
+    """(material index, UV) of the spot of the building's own texture the pieces' broken insides
+    are drawn from: the darkest even patch (as big as the insides' patch, CORE_PATCH; its brightness
+    varying at most CORE_EVEN) of a warm or grey colour (wood, earth, stone), taken at the middle of
+    the building's faces. A cool, bluish patch, or one crossing an edge, is left out: that is a
+    window's glass or frame painted on a wall, which on the flat, sunlit insides read light
+    grey-blue in game. With no such patch the darkest one; without a readable texture, the
+    first material and the middle of the UVs."""
     uv = bm.loops.layers.uv.active
-    best = None
+    best, any_best = None, None
     images = []
     for m in materials:
         img = None
@@ -287,13 +293,23 @@ def core_uv(bm, materials):
             pix[img.name] = a.reshape(h, w, 4)
         a = pix[img.name]
         h, w = a.shape[:2]
+        r = max(2, int(round(CORE_PATCH * min(w, h))))
         c = np.mean([np.array(lp[uv].uv) for lp in f.loops], axis=0)
         x, y = int((c[0] % 1.0) * (w - 1)), int((c[1] % 1.0) * (h - 1))
-        blk = a[max(0, y - 2):y + 3, max(0, x - 2):x + 3, :3].reshape(-1, 3)
+        if x < r or y < r or x + r >= w or y + r >= h:
+            continue
+        blk = a[y - r:y + r + 1, x - r:x + r + 1, :3].reshape(-1, 3)
         lum = blk @ np.array([0.299, 0.587, 0.114])
         score = float(lum.mean() + 2.0 * lum.std())
-        if best is None or score < best[0]:
-            best = (score, f.material_index, c)
+        mean = blk.mean(0)
+        cool = mean[2] > mean[0] + 0.02                     # blue above red: glass, a painted detail
+        even = float(lum.std()) <= CORE_EVEN                # no edge of a window or a beam in it
+        cand = (score, f.material_index, c)
+        if any_best is None or score < any_best[0]:
+            any_best = cand
+        if not cool and even and (best is None or score < best[0]):
+            best = cand
+    best = best or any_best
     if best is not None:
         return best[1], best[2]
     allv = [np.array(lp[uv].uv) for f in bm.faces for lp in f.loops] or [np.array([0.5, 0.5])]
@@ -444,8 +460,9 @@ def cut(bm, materials, pieces, seed, base_share):
     return out, ground
 
 
-def _core_patch(p, uv0, size=0.01):
+def _core_patch(p, uv0, size=None):
     """UVs of an inside face: a small patch round the dark spot, laid by the face's own plane."""
+    size = CORE_PATCH if size is None else size
     n = np.cross(p[1] - p[0], p[2] - p[0])
     n = n / (np.linalg.norm(n) or 1.0)
     e1 = np.cross(n, [0.0, 0.0, 1.0])

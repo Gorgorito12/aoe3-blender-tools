@@ -161,6 +161,29 @@ class Destruction(unittest.TestCase):
         type(self).setUpClass()
 
 
+class Insides(unittest.TestCase):
+    def test_the_insides_take_a_dark_warm_even_patch_not_a_window(self):
+        """In game the insides once took a window painted on a wall (grey-blue glass) and read
+        light grey-blue; they must take an even, warm or grey, dark patch of the texture."""
+        for preset in ("COLONIAL_HOUSE", "MANSION"):
+            arm, mesh = house_scene(preset)
+            bm, mats = ds.building_bmesh([mesh])
+            mi, uv = ds.core_uv(bm, mats)
+            bm.free()
+            img = next(n.image for n in mats[mi].node_tree.nodes if n.type == "TEX_IMAGE")
+            w, h = img.size
+            a = np.empty(w * h * 4, np.float32)
+            img.pixels.foreach_get(a)
+            a = a.reshape(h, w, 4)
+            x, y, r = int(uv[0] * (w - 1)), int(uv[1] * (h - 1)), int(ds.CORE_PATCH * min(w, h))
+            blk = a[y - r:y + r + 1, x - r:x + r + 1, :3].reshape(-1, 3)
+            lum = blk @ np.array([0.299, 0.587, 0.114])
+            mean = blk.mean(0)
+            self.assertLessEqual(mean[2], mean[0] + 0.02, preset)        # not bluish
+            self.assertLessEqual(float(lum.std()), ds.CORE_EVEN + 1e-6, preset)
+            self.assertLess(float(lum.mean()), 0.4, preset)              # dark
+
+
 class MovedArmature(unittest.TestCase):
     def test_an_armature_turned_moved_and_scaled(self):
         """The pieces go where the collapse says whatever the armature's own place, turn and scale."""
