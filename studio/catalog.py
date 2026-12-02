@@ -1562,6 +1562,116 @@ TOOLS = [
           Arg("sheets", "--sheets", "bool", L("Contact sheets", "Hojas de contacto")),
           Arg("fps", "--fps", "float", L("Samples a second", "Muestras por segundo"))],
          needs=("game",), outputs=("out",), minutes=2),
+    Tool("make_leather_cannon", "tools/make_leather_cannon.py", "art",
+         L("Leather cannon previews", "Vistas previas del cañón de cuero"),
+         L("A leather cannon (a wooden bore wrapped in rawhide strips, 1.17 m, a 70 mm bore) with a texture drawn "
+           "from code, on four mounts to compare: the falconet's carriage, the same with a rustic texture, a light "
+           "carriage made for it, and no carriage. Pictures only, to decide its look: the barrel, the four mounts "
+           "from four sides and the game's camera, real size against the game's, the texture, turning GIFs and a "
+           "page to turn them in 3D. Nothing is written into the game.",
+           "Un cañón de cuero (un ánima de madera forrada con tiras de cuero crudo, 1,17 m, calibre 70 mm) con una "
+           "textura dibujada por código, sobre cuatro montajes para comparar: la cureña del falconete, la misma con "
+           "una textura rústica, una cureña ligera hecha para él, y sin cureña. Solo imágenes, para decidir su "
+           "aspecto: el tubo, los cuatro montajes por cuatro lados y desde la cámara del juego, el tamaño real "
+           "frente al del juego, la textura, GIF que giran y una página para girarlos en 3D. No escribe nada en el "
+           "juego."),
+         [game_dir(),
+          out_dir(help=L("Where the pictures go. Never a Steam library.",
+                         "Dónde van las imágenes. Nunca una biblioteca de Steam.")),
+          Arg("granny_helper", "--granny-helper", "file", L("Helper program", "Programa auxiliar"),
+              L("The game's Granny runtime helper that expands the falconet's compressed model "
+                "(tools/recompress_models.py --build-helper makes it).",
+                "El auxiliar del runtime Granny del juego que expande el modelo comprimido del falconete "
+                "(tools/recompress_models.py --build-helper lo crea)."),
+              filters=(("Program", "*.exe"),), work=os.path.join("..", "recompress_helper", "granny_recompress.exe")),
+          Arg("rustic", "--rustic", "text", L("Rustic carriage (model)", "Cureña rústica (modelo)"),
+              L("The model of the second mount, in the copy's art folder; empty: a mod's artisanal cannon, the "
+                "falconet's carriage retextured.",
+                "El modelo del segundo montaje, en la carpeta de arte de la copia; vacío: el cañón artesanal de un "
+                "mod, la cureña del falconete con otra textura.")),
+          Arg("scale", "--scale", "float", L("Game size (units a metre)", "Tamaño en el juego (unidades por metro)"),
+              L("The size of the whole cannon in game units a metre: 1.2 is life size beside the game's soldiers, "
+                "1.96 makes the barrel as long as the falconet's. Empty: 1.5.",
+                "El tamaño de todo el cañón en unidades del juego por metro: 1,2 es el tamaño real junto a los "
+                "soldados del juego, 1,96 hace el tubo tan largo como el del falconete. Vacío: 1,5.")),
+          Arg("style", "--style", "choice", L("Over the wrapping", "Sobre el forro"),
+              L("patches: pieces of other leather sewn on; strips: strips along the barrel woven through the "
+                "turns, over one and under the next, as the surviving piece shows. Empty: patches.",
+                "patches: pedazos de otro cuero cosidos encima; strips: tiras a lo largo del tubo tejidas con "
+                "las vueltas, por encima de una y por debajo de la siguiente, como muestra la pieza original. "
+                "Vacío: patches."), choices=("patches", "strips")),
+          Arg("detail", "--detail", "choice", L("Detail", "Detalle"),
+              L("high: the turns step out of each other in the outline, loose ends and knots (about 820 "
+                "triangles for the barrel at 10 sides); low: smooth lumpy rings (about 420); game: as few as "
+                "reads at the game's distance (about 200 at 8 sides). Empty: high.",
+                "high: las vueltas se montan unas sobre otras en el perfil, puntas sueltas y nudos (unos 820 "
+                "triángulos el tubo con 10 lados); low: anillos lisos abultados (unos 420); game: los mínimos que "
+                "se leen a la distancia del juego (unos 200 con 8 lados). Vacío: high."),
+              choices=("high", "low", "game")),
+          Arg("sides", "--sides", "int", L("Sides round the barrel", "Lados alrededor del tubo"),
+              L("How many sides round the barrel and its lashings: 8 or 6 for a small piece in the game. "
+                "Empty: 10.",
+                "Cuántos lados alrededor del tubo y sus amarres: 8 o 6 para una pieza pequeña en el juego. "
+                "Vacío: 10.")),
+          Arg("no_gifs", "--no-gifs", "bool", L("No turning GIFs", "Sin GIF que giran"),
+              L("Skips the four GIFs (about a minute and a half).", "Omite los cuatro GIF (un minuto y medio).")),
+          Arg("no_viewer", "--no-viewer", "bool", L("No 3D page", "Sin página 3D"),
+              L("Skips viewer.html, the page that shows the four mounts in 3D (three.js inlined, about 2 MB).",
+                "Omite viewer.html, la página que muestra los cuatro montajes en 3D (three.js incluido, unos 2 MB)."))],
+         needs=("game",), outputs=("out",), minutes=3),
+    Tool("leather_cannon_unit", "tools/leather_cannon_unit.py", "art",
+         L("Leather cannon unit and clips", "Unidad y animaciones del cañón de cuero"),
+         L("Builds the Cuban leather cannon as a playable unit on the falconet's skeleton: the smaller wooden-wheel "
+           "carriage with a handspike, man-hauled clips (walk, idle, cheer, 3.5 s unlimber, 4.5 s limber, upright "
+           "one-hand bombard_walk, breaking gun deaths), bore-aligned reload with real entry/exit steps, gunner "
+           "outfits, textures, icon, portrait, small cannonball, tactics and check_anim jobs. Reads a game copy; "
+           "writes only into the output folder.",
+           "Construye el cañón de cuero cubano como unidad jugable sobre el esqueleto del falconete: la cureña "
+           "pequeña con ruedas artesanales de tablas y barra trasera, clips empujados a mano (walk, idle, cheer, "
+           "unlimber de 3,5 s, limber de 4,5 s, bombard_walk erguido a una mano, muertes rompiéndose), recarga "
+           "alineada al ánima con pasos reales de entrada y salida, uniformes del artillero, texturas, icono, "
+           "retrato, bala pequeña, táctica y trabajos de check_anim. Solo lee la copia; escribe únicamente en la "
+           "carpeta de salida."),
+         [game_dir(),
+          out_dir(help=L("Where the unit's art, check jobs, sheets and optional data files go. Never a Steam library.",
+                         "Dónde van el arte de la unidad, los trabajos de comprobación, hojas y archivos de datos. "
+                         "Nunca una biblioteca de Steam.")),
+          Arg("granny_helper", "--granny-helper", "file", L("Helper program", "Programa auxiliar"),
+              L("The game's Granny runtime helper (tools/recompress_models.py --build-helper makes it).",
+                "El auxiliar del runtime Granny del juego (tools/recompress_models.py --build-helper lo crea)."),
+              filters=(("Program", "*.exe"),), work=os.path.join("..", "recompress_helper", "granny_recompress.exe")),
+          Arg("moments", "--moments", "int", L("Moments per clip", "Instantes por clip"),
+              L("How many frames per clip to draw on Stop 0 or adapted sheets. Empty: 4.",
+                "Cuántos fotogramas por clip dibujar en las hojas Stop 0 o adaptadas. Vacío: 4.")),
+          Arg("stop0", "--stop0", "bool", L("Stop 0 sketch only", "Solo boceto Stop 0"),
+              L("Writes stop0.png and stop0-contacts.txt comparing the falconet's motion against the smaller cannon.",
+                "Escribe stop0.png y stop0-contacts.txt comparando el movimiento del falconete con el cañón pequeño.")),
+          Arg("only", "--only", "text", L("Only these clips", "Solo estos clips"),
+              L("Comma-separated clip names (e.g. reload,bombard_walk). Empty: all clips.",
+                "Nombres de clip separados por comas (p. ej. reload,bombard_walk). Vacío: todos los clips.")),
+          Arg("sheet", "--sheet", "bool", L("Adapted comparison sheet", "Hoja comparativa adaptada"),
+              L("Writes adapted.png showing the falconet beside the adapted leather cannon.",
+                "Escribe adapted.png mostrando el falconete junto al cañón de cuero adaptado.")),
+          Arg("clips", "--clips", "bool", L("Write models, clips and checks", "Escribir modelos, clips y comprobaciones"),
+              L("Writes the .gr2 models, animations, .precomp tag files and check_anim job files under art/ and check/.",
+                "Escribe los modelos .gr2, animaciones, etiquetas .precomp y trabajos de check_anim en art/ y check/.")),
+          Arg("no_verify", "--no-verify", "bool", L("Skip runtime verification", "Omitir verificación del motor"),
+              L("Skips verifying each written .gr2 with the game's granny2.dll.",
+                "Omite comprobar cada .gr2 escrito con el granny2.dll del juego.")),
+          Arg("models", "--models", "bool", L("Models only", "Solo modelos"),
+              L("Writes only the outfitted .gr2 models without adapting clips.",
+                "Escribe solo los modelos .gr2 con uniformes sin adaptar clips.")),
+          Arg("pack", "--pack", "bool", L("Write textures, icons, anim XML and tactics",
+                                          "Escribir texturas, iconos, anim XML y táctica"),
+              L("Writes the .ddt textures, icon, portrait, anim XML, small cannonball and leather_cannon.tactics.",
+                "Escribe las texturas .ddt, icono, retrato, anim XML, bala pequeña y leather_cannon.tactics.")),
+          Arg("unit_data", "--unit-data", "folder", L("Copy for protoy/stringtable edits",
+                                                      "Copia para protoy/stringtable"),
+              L("A test copy to read protoy.xml and stringtabley.xml from, writing updated copies with LeatherCannon "
+                "into the output folder's data/ (never modifies the copy).",
+                "Una copia de prueba de donde leer protoy.xml y stringtabley.xml, escribiendo copias actualizadas con "
+                "LeatherCannon en data/ de la salida (nunca modifica la copia)."))],
+         needs=("game",), outputs=("out",), minutes=4),
     Tool("gr2_check", "tools/gr2_check.py", "art",
          L("Check models with the game's runtime", "Comprobar modelos con el motor del juego"),
          L("What the game's own granny2.dll reads in a model (meshes, vertices, bone bindings, skeletons), beside "
