@@ -579,6 +579,9 @@ compiled (`.xml.xmb`, plain `X1`, inside the art archives); mods ship plain XML.
 
 - Paths: backslashes, any case, relative to `art\`; models and textures **without** extension;
   particle, XML and damage template files with theirs.
+- Line endings: CRLF. **In game** (2026-12-01, Wars of Liberty): the same anim file saved with LF
+  only drew none of its models (only the ground decal), and the building died straight into rubble;
+  saved with CRLF it drew and died as written.
 - A building (the stock houses and the mod's buildings): `definebone` for the bones used;
   submodels for construction stages 1 to 3 that reuse the stock models
   `buildings\constructions\<NxN>_stage<k>` (N from 2 to 6) with the stock construction decal;
@@ -755,6 +758,41 @@ with their UVs, 22 parts) and went from 1,610 to 3,214. It was dropped for that 
 if it comes back: a hollow building shows the ground through its holes, so it needs a dark core inside;
 and a part that rests on another one stays in the air when the lower one goes. Check that every part a
 template names exists in its model: real mods ship templates whose models are empty, and nothing breaks.
+
+### A building's death (measured 2026-12-01, read only from a game copy's archives)
+
+How the stock buildings die, as `scripts/destruction.py` makes it:
+- **Its own model.** The anim file gives the finished building a second component, the death model
+  (`<name>_deathModel`, with the low-poly model as its LowPoly branch), and an `<anim>Death` that
+  names the death animation (`<name>_deathAnim`, a GrannyAnim), shows that component and attaches the
+  collapse smoke and the base smoke (particle sets on `ATTACHPOINT`). The intact model and its damage
+  are separate: the Idle anim's `<simskeleton>` names the `_damaged` model and the `.dmg` template,
+  and a `Destruction` logic swaps `_damaged` (p1) and the intact model (p99). Seen in the blockhouse
+  (`buildings\blockhouse\blockhouse.xml`, one death model and animation per age) and the houses of
+  `buildings\asian_civs\house_indian\house_indian.xml` (the Mediterranean house models: per type,
+  `med_house_age2a_deathModel` and `_deathAnim`).
+- **The death model** (blockhouse age 1: 77 bones, 38 meshes, 1,666 triangles; Indian house age 1:
+  35 bones, 32 meshes, 1,049 triangles against the intact model's 334): root `bone_main` (or
+  `BONE_MAIN`), every other bone one level under it; one mesh per piece, bound whole to a bone of its
+  own (`bone_Object12` holds `Object12`), beside the helper bones (hit point bar, garrison flag).
+  The `bone_debris_*` names belong to the `_damaged` model of the damage template, not to the
+  death model.
+- **The death animation** (blockhouse age 1): 3.33 s, keys at 60 a second, one track group named
+  `bone_main`, a track per piece bone. Every piece goes down through the ground: of its 38 meshes,
+  33 are still above the ground at 2.0 s, 16 at 2.5 s, none at 3.0 s; at the end the highest point is
+  2.9 m under the ground, and the rubble of the proto replaces the building.
+- **In game** (2026-12-01, Wars of Liberty, `prototypes/destruction_b1_ingame.py`): a generated
+  house given a death model of 24 pieces from `scripts/destruction.py` (base band staying, the rest
+  sinking) in this layout, written with this repository's writer, killed by a trigger beside a stock
+  House. The intact model gives way to the death model without a jump; the collapse smoke and the
+  base smoke stand on the house; the pieces sink out of sight and none comes back; the base stays
+  standing until the rubble (`BuildingRubble2x2`) takes the place about 11 s after the kill, the
+  base fading out as the smaller rubble fades in (the stock house leaves nothing above the ground,
+  so its change shows nothing). The base's inside faces first showed light grey-blue: the darkest
+  spot of the texture they were drawn from was a window's glass painted on the back wall (RGB 46,
+  54, 60 in the game's .ddt as in Blender; same material, no flag of its own), bright on a flat,
+  sunlit face. Drawn from the darkest even, warm or grey patch instead (the door's wood, RGB 84,
+  58, 37), they show dark brown in game.
 
 ### Borrowed templates and animations (`tools/fit_borrowed.py`)
 

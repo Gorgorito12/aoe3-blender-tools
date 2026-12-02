@@ -138,7 +138,7 @@ the first actor (set `ground` to `null` for a lone rider whose space has no grou
 | `duration` | The clip's length against the tactics' value; every actor's clip as long as the others | 1 ms |
 | `loop` | The seam of a loop (last pose to first) for every bone, against the largest step between two frames inside the clip | 1.5 x that step, at least 3 deg and 2 cm |
 | `loop` (speed) | The seam's speed: a loop can close on its first pose and still hitch. A **kink**: a bone's velocity (angular and linear) changes across the seam (the clip's last step against its first, as the game plays the last frame as the first again) more than anywhere inside the clip. A **dip**: going on the same way, the steps either side of the seam slow far below the steps a frame further out (an ease out and in, the mark of a loop closed by keying the first pose on the last frame). The idea is blender-skills' `loop_check` (MIT); the code is ours. Judged only on tracks whose curves are of degree 0 or 1 (ours, and most of the mod's own): near a clip's ends this reader clamps a curve of degree 2 or more (the stock clips'), while the runtime pads it, so the speed there is not known (SKIP, or named in the detail) | kink: 2 x the largest change inside, at least 120 deg/s and 0.6 m/s; dip: below 0.25 of the speed a frame out, and 60 deg/s or 0.3 m/s below it |
-| `death` | At the end of a death clip each part (an actor's mesh, else its bones, and each prop) rests on the ground or on a part that does | 5 cm |
+| `death` | At the end of a death clip each part (an actor's mesh, else its bones, and each prop) rests on the ground or on a part that does; with the actor's `"parts": "meshes"` (a building's rigid pieces) each mesh is a part, resting when a corner of it lies on the surface of a resting one; with the clip's `"sink": true` (a building's death that sinks through the ground, as the game's do) a part may also end wholly under the ground, never half in it | 5 cm |
 | `inventory` | With `--baseline`: every clip of the version before is there, and every motion of it (a human's pelvis and feet; every bone of other actors) that travelled 0.3 m still travels half as far, unless `removed` names it | as listed |
 
 Measured on stock clips (2026-11-24), so a limit is not read as a law: the game's own seated rider
@@ -198,6 +198,8 @@ A JSON file beside the outputs (paths relative to it). Only `actors` and `clips`
   elbows, knees, feet, hands and torso named; override any key) or `"bare"` (nothing named; add
   `feet`, `look`, `hinges` as needed). `attach`: the actor hangs by its root (or `from_bone`) on
   the parent's `bone`, that bone's scale taken out, as the anim file's `<attach>` does.
+  `"parts": "meshes"`: each mesh of the model is judged alone at death (and the pictures are framed
+  on the meshes): the rigid pieces of a building's collapse, one mesh a bone.
 - **Points** are `"actor:bone"`, `{"bone": "actor:bone", "offset": [x, y, z]}` (metres in the
   bone's frame) or `{"bone": ..., "at": <point>}`: the point fixed in that bone where `<point>` is
   at the clip's first frame. `at` makes the contact of the first frame the reference: a mount
