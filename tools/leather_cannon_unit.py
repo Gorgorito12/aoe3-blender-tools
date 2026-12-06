@@ -1963,8 +1963,7 @@ GRIP_H = 1.00         # the handspike held this high: where his arms, hanging ne
                       # as he leans into the push (the owner, 2026-12-01: a comfortable height)
 HAUL_LEAN = 12.0      # degrees he leans into the push
 HAUL_KNEES = 0.04     # his knees a little bent as he pushes (the knee's hinge fixed: no flip)
-COUNTER = -6.0        # degrees he leans back, arms straight, as he lifts or lowers the trail (his weight
-                      # against the gun's)
+TRAIL_LOAD_DIP = 0.065  # keep a little more bend halfway through the lift
 GRASP = 0.015         # a palm this near its place holds it
 STEP_LIFT = 0.10      # a foot lifted this high as it steps
 STOW_SIDE = 0.28      # the rammer laid this far to the side of the trail's middle (the barrel is narrower)
@@ -1976,11 +1975,11 @@ X_AXIS = np.array([1.0, 0.0, 0.0])
 # (the owner, 2026-12-01: he steps up to the rammer to take it or lay it down, rather than bending far
 # from his place; at the stock clips' lengths the trail went up and down too fast: the clips are longer,
 # and so are the leather cannon's own tactics' transitions, which time them)
-HAUL_DURATION = {"unlimber": 3.5, "limber": 4.5}
-UNLIMBER_BEATS = dict(lower=(0.00, 0.90), release=(0.90, 1.20), walk=(1.20, 2.20), reach=(2.20, 2.70),
-                      settle=(2.70, 3.50))
-LIMBER_BEATS = dict(hold=(0.00, 0.40), lay=(0.40, 1.30), release=(1.30, 1.60), walk=(1.60, 2.60),
-                    crouch=(2.60, 3.30), grip=(2.90, 3.30), lift=(3.30, 4.10), settle=(4.10, 4.50))
+HAUL_DURATION = {"unlimber": 2.9, "limber": 3.2}
+UNLIMBER_BEATS = dict(lower=(0.00, 0.83), release=(0.83, 1.04), approach=(1.04, 2.01),
+                      settle=(2.01, 2.90), look=(1.16, 1.73), look_up=(2.13, 2.75))
+LIMBER_BEATS = dict(hold=(0.00, 0.16), lay=(0.16, 1.00), release=(1.00, 1.15), approach=(1.15, 2.10),
+                    lift=(2.10, 2.95), look=(0.18, 0.76), look_up=(1.00, 1.24))
 # moving the deployed gun (the owner, 2026-12-02: stooping 50 deg to push the low wheel looked odd):
 # he walks upright behind the trail, lifting and pushing the handspike with his free hand at waist
 # height (GRIP_H, HAUL_LEAN), while carrying the rammer upright in his other hand
@@ -1993,6 +1992,7 @@ BOMBARD_RAMMER_LIFT = 0.16            # rammer carried this much higher while wa
 # walk in the middle), and ease the shot's end back into his stance
 RELOAD_PAD = 0.40
 ATTACK_EASE = 0.40
+RAMMER_REACH_PHASE = 1.94  # the planted idle pose used to fit the grip beside the trail
 REACH_DIST = 0.42     # his pelvis this far from where he takes the rammer, beside it
 STAND_MAX = 0.22      # he pushes from no farther than this behind the handspike: elbows a little bent
 HIPS_BACK = 0.35      # as he squats his hips go back this share of how far they go down
@@ -2159,28 +2159,15 @@ class Haul:
         """The handspike's height with the trail on the ground."""
         return float(self.bar_world(self.F_dep)[1])
 
-    def lift_body(self, v, lean_g, drop_g):
-        """(lean, knees) as the handspike goes from the ground (v = 0) to his hips (v = 1): he rises
-        out of his crouch on his legs, leaning back against the gun's weight (COUNTER) as it comes up,
-        then into the push."""
-        if v <= 0.75:
-            w = smooth01(v / 0.75)
-            return lean_g + (COUNTER - lean_g) * w, drop_g * (1 - w)
-        w = smooth01((v - 0.75) / 0.25)
-        return COUNTER + (HAUL_LEAN - COUNTER) * w, 0.0
-
-    def reach_bar(self, Q, F, lean, drop):
-        """Q crouched (from lean, drop, deeper as he must) until his hands close on the handspike."""
-        best = None
-        for extra_d in np.arange(0.0, 0.31, 0.05):
-            for extra_l in np.arange(0.0, 21.0, 5.0):
-                R = self.grip(self.crouch(Q, min(lean + extra_l, 70.0), min(drop + extra_d, 0.9)), F)
-                m = self.miss(R, F)
-                if best is None or m < best[1]:
-                    best = (R, m)
-                if m < GRASP:
-                    return R
-        return best[0]
+    def trail_pose(self, held, v, ground_lean, ground_drop):
+        """Raise or lower the trail with one continuous crouch and fixed footholds."""
+        end = 1.0 - v
+        height = end * self.bar_ground() + v * GRIP_H
+        F = self.held_bar(height)
+        base = self.compose(held, F, self.stowed(F))
+        lean = ground_lean * end ** 2 + HAUL_LEAN * v ** 2
+        drop = ground_drop * end + HAUL_KNEES * v + 4.0 * TRAIL_LOAD_DIP * v * end
+        return self.grip(self.crouch(base, lean, drop), F)
 
     def rammer_grip(self, plunger):
         """Where he takes the rammer laid on the trail: where on its pole he holds it standing by the
@@ -2234,7 +2221,7 @@ class Haul:
         return self.mp.two_bone_ik(R, self.rig, th, ca, fo, pos, unit(face + UP * 0.1), self.body.hinge[th],
                                    self.body.hinge[ca], end_frame=rot, bend_normal=self._bend[sd])
 
-    def crouch(self, Q, lean, drop, way=FWD, back=None):
+    def crouch(self, Q, lean, drop, way=FWD, back=None, *, plant_feet=False):
         """Q lowered `drop` with his hips going back half as far (`back`), as one squats with a
         straight back, his torso tilted `lean` degrees toward `way` from the hips (negative: leaning
         back, his weight against the gun), his feet kept flat where they were."""
@@ -2248,7 +2235,7 @@ class Haul:
             axis = np.cross(UP, unit(way))
             R = self.mp.transform_branch(R, self.rig, "bip01 spine",
                                          self.mp.about(R["bip01 spine"][:3, 3], axis_rot(axis, math.radians(lean))))
-        if moved:
+        if moved or plant_feet:
             for sd in ("l", "r"):
                 fo = f"bip01 {sd} foot"
                 R = self.leg(R, sd, Q[fo][:3, 3], Q[fo][:3, :3], face)
@@ -2264,7 +2251,8 @@ class Haul:
             self._rp = (p + d * REACH_DIST, np.array([-d[0], 0.0, -d[1]]))
         return self._rp
 
-    def feet_between(self, R, A, B, t, t0, t1, first=None):
+    def feet_between(self, R, A, B, t, t0, t1, first=None, *,
+                     spans=((0.0, 0.55), (0.45, 1.0)), heights=(STEP_LIFT, STEP_LIFT)):
         """R with its feet stepping from where they stand in A to where they stand in B over [t0, t1],
         one foot then the other (`first`, or the one behind the way he goes), each lifted as it goes."""
         face = self.facing(R)
@@ -2272,13 +2260,12 @@ class Haul:
         feet = sorted(("l", "r"), key=lambda sd: -float((A[f"bip01 {sd} foot"][:3, 3] * [1, 0, 1]) @ way))
         if first is not None:
             feet = [first, "r" if first == "l" else "l"]
-        mid = t0 + 0.5 * (t1 - t0)
-        windows = {feet[0]: (t0, mid + 0.05 * (t1 - t0)), feet[1]: (mid - 0.05 * (t1 - t0), t1)}
-        for sd, (w0, w1) in windows.items():
-            v = ramp(t, w0, w1)
+        for sd, (start, end), height in zip(feet, spans, heights):
+            v = ramp(t, t0 + start * (t1 - t0), t0 + end * (t1 - t0))
             fo = f"bip01 {sd} foot"
             fa, fb = A[fo], B[fo]
-            lift = STEP_LIFT * math.sin(math.pi * v) if np.linalg.norm((fb[:3, 3] - fa[:3, 3]) * [1, 0, 1]) > 0.03 else 0.0
+            travels = np.linalg.norm((fb[:3, 3] - fa[:3, 3]) * [1, 0, 1]) > 0.03
+            lift = height * math.sin(math.pi * v) if travels else 0.0
             pos = (1 - v) * fa[:3, 3] + v * fb[:3, 3] + UP * lift
             R = self.leg(R, sd, pos, slerp_rot(rigid(fa)[:3, :3], rigid(fb)[:3, :3], v), face)
         return R
@@ -2401,34 +2388,6 @@ class Haul:
         R = self.crouch(Q, lean, knees)
         return self.grip(R, F, sides), F
 
-    def stepping(self, t, t0, t1, a, b):
-        """The stock idle's gunner walked from place a to place b ((pelvis x, z), facing) over
-        [t0, t1]: his pelvis and facing carried smoothly, one foot then the other lifted and set down
-        where it stands at b, his arms swinging a little."""
-        u = ramp(t, t0, t1)
-        ya, yb = heading(a[1]), heading(b[1])
-        dy = (yb - ya + math.pi) % (2 * math.pi) - math.pi
-        y = ya + dy * u
-        face = np.array([math.sin(y), 0.0, math.cos(y)])
-        xz = (1 - u) * np.asarray(a[0]) + u * np.asarray(b[0])
-        G = self.idle_at(t, (xz, face))
-        Ga, Gb = self.idle_at(t0, a), self.idle_at(t1, b)
-        way = np.r_[np.asarray(b[0]) - np.asarray(a[0]), 0.0][[0, 2, 1]]
-        feet = sorted(("l", "r"), key=lambda sd: -float((Ga[f"bip01 {sd} foot"][:3, 3] * [1, 0, 1]) @ way))
-        mid = t0 + 0.5 * (t1 - t0)
-        windows = {feet[0]: (t0, mid + 0.05 * (t1 - t0)), feet[1]: (mid - 0.05 * (t1 - t0), t1)}
-        Q = self.compose(G, self.F_dep, self.stowed(self.F_dep))
-        for sd, (w0, w1) in windows.items():
-            v = ramp(t, w0, w1)
-            fo = f"bip01 {sd} foot"
-            fa, fb = Ga[fo], Gb[fo]
-            pos = (1 - v) * fa[:3, 3] + v * fb[:3, 3] + UP * STEP_LIFT * math.sin(math.pi * v)
-            rot = slerp_rot(fa[:3, :3], fb[:3, :3], v)
-            Q = self.leg(Q, sd, pos, rot, face)
-        swing = 0.06 * math.sin(2 * math.pi * (t - t0) / max(t1 - t0, 1e-6)) * (1 if feet[0] == "r" else -1)
-        Q = self.free_arms(Q, face, swing * (0.0 < u < 1.0))
-        return {k: Q[k] for k in self.gunner}
-
     def fit(self, base, F, way, palms):
         """(lean, knees) the fewest that let the hands of `palms` ({side: point}, or None: the
         handspike) reach from `base` (a full pose)."""
@@ -2518,7 +2477,7 @@ class Haul:
         if "reach" not in self.report:
             Sf = self.stowed(self.F_dep)
             p = self.rammer_grip(Sf)
-            base = self.compose(self.idle_at(UNLIMBER_BEATS["walk"][1], self.reach_place()), self.F_dep, Sf)
+            base = self.compose(self.idle_at(RAMMER_REACH_PHASE, self.reach_place()), self.F_dep, Sf)
             way = unit((p - base["bip01 spine"][:3, 3]) * [1, 0, 1])
             lean, drop, m = self.fit(base, self.F_dep, way, {self.rammer_side: p})
             self.report["reach"] = (lean, drop, m, way)
@@ -2530,48 +2489,81 @@ class Haul:
         Sf = self.stowed(self.F_dep)
         rp = self.reach_place()
         base = self.compose(self.idle_at(t_base, rp), self.F_dep, Sf)
-        R = self.crouch(base, lean * w, drop * w, way)
+        R = self.crouch(base, lean * w, drop * w, way, plant_feet=True)
         R = self.free_arms(R, rp[1])
         sd = self.rammer_side
-        R, _m = self.g._hand(R, self.rig, self.body, sd, w, self.rammer_grip(Sf), R[ARMS[sd][2]][:3, :3], {}, {})
+        # Look and lean into the reach before the hand closes over the pole.
+        reach = smooth01((w - 0.12) / 0.88)
+        R, _m = self.g._hand(R, self.rig, self.body, sd, reach, self.rammer_grip(Sf), R[ARMS[sd][2]][:3, :3], {}, {})
         return R
+
+    def watch_rammer(self, pose, t, beats):
+        weight = ramp(t, *beats["look"]) * (1.0 - ramp(t, *beats["look_up"]))
+        if weight <= 0.0:
+            return pose
+        head = pose["bip01 head"]
+        # The insurgent mesh faces -Z in its head bone. Lead with the eyes
+        # while the feet move, then look up as the rammer clears the trail.
+        eyes = apply(head, [[-0.10, 0.0, -0.07]])[0]
+        face = unit(-head[:3, 2])
+        toward = unit(self.rammer_grip(self.stowed(self.F_dep)) - eyes)
+        axis = np.cross(face, toward)
+        if np.linalg.norm(axis) < 1e-6:
+            return pose
+        angle = math.acos(np.clip(face @ toward, -1.0, 1.0))
+        turn = axis_rot(unit(axis), min(angle, math.radians(33.0)) * weight)
+        return self.mp.transform_branch(pose, self.rig, "bip01 head", self.mp.about(head[:3, 3], turn))
+
+    def release_trail(self, held, stowed, lean, drop, progress):
+        """Let go with his weight still low, ready to step into the reach."""
+        weight = 1.0 - 0.55 * progress
+        base = self.compose(held, self.F_dep, stowed)
+        crouched = self.crouch(base, lean * weight, drop * weight, plant_feet=True)
+        free = self.free_arms(crouched, FWD)
+        grip = self.grip(crouched, self.F_dep)
+        return self.blend(free, grip, self.arm["r"] + self.arm["l"], 1.0 - progress)
+
+    def low_diagonal_step(self, t, start, end, first, target):
+        """Shift the weight over the lead foot and begin reaching as the feet gather."""
+        u = ramp(t, start, end)
+        pose = self.blend(first, target, self.gunner, u)
+        # Stay below the upright idle stance while moving between the two grips.
+        shift = 0.14 * math.sin(math.pi * u) ** 2
+        pose = self.mp.translate(pose, self.rig, "bip01", UP * shift)
+        return self.feet_between(pose, first, target, t, start, end,
+                                 spans=((0.04, 0.63), (0.50, 0.94)), heights=(0.065, 0.038))
 
     def _unlimber(self, times):
         b = UNLIMBER_BEATS
         H = self.hold_place("idle")
+        held = self.idle_at(0.0, H)
         lean_g, drop_g, _m = self._ground()
         Sf = self.stowed(self.F_dep)
-        grab = self._reaching(b["reach"][1], 1.0, b["walk"][1])
+        grab = self._reaching(b["approach"][1], 1.0, RAMMER_REACH_PHASE)
+        released = self.release_trail(held, Sf, lean_g, drop_g, 1.0)
         rel_grab = np.linalg.inv(rigid(grab[ARMS[self.rammer_side][2]])) @ Sf
         out = []
         for t in times:
             if t <= b["lower"][1]:
                 u = ramp(t, *b["lower"])
-                F = self.held_bar(GRIP_H + (self.bar_ground() - GRIP_H) * u)
-                Q = self.compose(self.idle_at(t, H), F, self.stowed(F))
-                R = self.reach_bar(Q, F, *self.lift_body(1 - u, lean_g, drop_g))
+                R = self.trail_pose(held, 1.0 - u, lean_g, drop_g)
             elif t <= b["release"][1]:
                 u = ramp(t, *b["release"])
-                Q = self.compose(self.idle_at(t, H), self.F_dep, Sf)
-                lean, drop = lean_g * (1 - u), drop_g * (1 - u)
-                R_free = self.free_arms(self.crouch(Q, lean, drop), FWD)
-                R_grip = self.grip(self.crouch(Q, lean, drop), self.F_dep)
-                R = self.blend(R_free, R_grip, self.arm["r"] + self.arm["l"], 1 - u)
-            elif t <= b["walk"][1]:
-                R = self.compose(self.stepping(t, b["walk"][0], b["walk"][1], H, self.reach_place()), self.F_dep, Sf)
-            elif t <= b["reach"][1]:
-                R = self._reaching(t, ramp(t, *b["reach"]), b["walk"][1])
+                R = self.release_trail(held, Sf, lean_g, drop_g, u)
+            elif t <= b["approach"][1]:
+                R = self.low_diagonal_step(t, *b["approach"], released, grab)
             else:
-                # up with the rammer and a step back to his place by the gun
-                u = ramp(t, *b["settle"])
+                # Pull the pole clear before taking the short step back into position.
+                start, end = b["settle"]
+                u = ramp(t, start, end)
                 R = self.feet_between(self.blend(grab, self.combat, self.gunner, u), grab, self.combat, t,
-                                      *b["settle"])
+                                      start + 0.10, end)
                 hand = rigid(R[ARMS[self.rammer_side][2]])
                 R["bone_plunger"] = hand @ self.turn_in_hand(rel_grab, self.rel_combat, u)
                 R = self._gun(R, self.F_dep)
-            out.append(R)
+            out.append(self.watch_rammer(R, t, b))
         return out, {"bar": {"r": [(0.0, b["lower"][1])], "l": [(0.0, b["lower"][1])]},
-                     "rammer": {self.rammer_side: [(b["reach"][1], float(times[-1]))]},
+                     "rammer": {self.rammer_side: [(b["approach"][1], float(times[-1]))]},
                      "ground": self.report["ground"], "reach": self.report["reach"][:3]}
 
     def _gun(self, R, F):
@@ -2586,11 +2578,18 @@ class Haul:
     def _limber(self, times):
         b = LIMBER_BEATS
         H = self.hold_place("idle")
+        held = self.idle_at(0.0, H)
         lean_g, drop_g, _m = self._ground()
         Sf = self.stowed(self.F_dep)
         lay = self._reaching(b["lay"][1], 1.0, b["lay"][1])
         rel_lay = np.linalg.inv(rigid(lay[ARMS[self.rammer_side][2]])) @ Sf
-        end, end_F = self.pushing("idle", 0.0)
+        end = self.trail_pose(held, 1.0, lean_g, drop_g)
+        lift_start = self.trail_pose(held, 0.0, lean_g, drop_g)
+        reach_lean, reach_drop, _m, way = self._reach()
+        rp = self.reach_place()
+        beside = self.compose(self.idle_at(b["lay"][1], rp), self.F_dep, Sf)
+        low = self.crouch(beside, 0.55 * reach_lean, 0.72 * reach_drop, way)
+        released = self.free_arms(low, rp[1])
         out = []
         for t in times:
             if t <= b["hold"][1]:
@@ -2603,34 +2602,17 @@ class Haul:
                 R = self._gun(R, self.F_dep)
             elif t <= b["release"][1]:
                 u = ramp(t, *b["release"])
-                rp = self.reach_place()
-                up = self.compose(self.free_arms(self.compose(self.idle_at(t, rp), self.F_dep, Sf), rp[1]),
-                                  self.F_dep, Sf)
-                R = self.plant(self.blend(lay, up, self.gunner, u), lay, up, u)
+                R = self.plant(self.blend(lay, released, self.gunner, u), lay, released, u)
                 R["bone_plunger"] = Sf
-            elif t <= b["walk"][1]:
-                R = self.compose(self.stepping(t, b["walk"][0], b["walk"][1], self.reach_place(), H), self.F_dep, Sf)
-            elif t <= b["lift"][0]:
-                u = ramp(t, b["crouch"][0], b["crouch"][1] - 0.2)
-                Q = self.compose(self.idle_at(t, H), self.F_dep, Sf)
-                R0 = self.crouch(Q, lean_g * u, drop_g * u)
-                R = self.blend(self.free_arms(R0, FWD), self.grip(R0, self.F_dep), self.arm["r"] + self.arm["l"],
-                               ramp(t, *b["grip"]))
+            elif t <= b["approach"][1]:
+                R = self.low_diagonal_step(t, *b["approach"], released, lift_start)
             elif t <= b["lift"][1]:
                 u = ramp(t, *b["lift"])
-                F = self.held_bar(self.bar_ground() + (GRIP_H - self.bar_ground()) * u)
-                Q = self.compose(self.idle_at(t, H), F, self.stowed(F))
-                R = self.reach_bar(Q, F, *self.lift_body(u, lean_g, drop_g))
+                R = self.trail_pose(held, u, lean_g, drop_g)
             else:
-                u = ramp(t, *b["settle"])
-                F = self.held_bar(GRIP_H)
-                Q = self.compose(self.idle_at(t, H), F, self.stowed(F))
-                R0 = self.grip(self.crouch(Q, HAUL_LEAN, HAUL_KNEES), F)
-                R = self.plant(self.blend(R0, end, self.gunner, u), R0, end, u)
-                R = self.grip(R, end_F) if u > 0.999 else self.grip(R, F)
-                R["bone_plunger"] = self.stowed(F)
-            out.append(R)
-        return out, {"bar": {"r": [(b["grip"][1], float(times[-1]))], "l": [(b["grip"][1], float(times[-1]))]},
+                R = end
+            out.append(self.watch_rammer(R, t, b))
+        return out, {"bar": {"r": [(b["lift"][0], float(times[-1]))], "l": [(b["lift"][0], float(times[-1]))]},
                      "rammer": {self.rammer_side: [(0.0, b["lay"][1])]},
                      "ground": self.report["ground"], "reach": self.report["reach"][:3]}
 
@@ -3068,6 +3050,34 @@ def haul_all(stock, car, gun, combat, only=None, fps=30.0):
     return out
 
 
+def balance_axle_reference(bones, deployed_q):
+    """Keep the beam on the short arc when Granny blends deployed clips.
+
+    The game uses the skeleton's local rest quaternion to choose the sign
+    of each sample. The falconet rest axis is almost 180 degrees from the
+    adapted gun, putting walk and idle on opposite sides of that reference.
+    Move it halfway toward the adapted pose and counter-transform its
+    immediate children so their rest-space placement and inverse binds stay valid.
+    """
+    from aoe3game.gr2_anim import frame, matrix_quat, slerp
+
+    axis = next(i for i, bone in enumerate(bones) if bone.values["Name"].lower() == AXLE)
+    axle = bones[axis]
+    bind = axle.values["Transform"]
+    old = frame(bind[1:4], bind[4:8])
+    halfway = slerp(np.asarray(bind[4:8]), deployed_q, 0.5)
+    new = frame(bind[1:4], halfway)
+    axle.values["Transform"] = (bind[0] | 2, *bind[1:4], *halfway, *bind[8:])
+    compensate = np.linalg.solve(new, old)
+    for child in bones:
+        if child.values["ParentIndex"] != axis:
+            continue
+        t = child.values["Transform"]
+        local = compensate @ frame(t[1:4], t[4:8])
+        q = matrix_quat(local[:3, :3])
+        child.values["Transform"] = (t[0] | 3, *local[:3, 3], *q, *t[8:])
+
+
 class Pack:
     """The leather cannon's two models (the falconet's, with and without the horse, its cannon mesh
     taken out, the leather cannon's pieces put in on the same bones, those bones' rest moved to the
@@ -3122,6 +3132,12 @@ class Pack:
             local = rigid(np.linalg.inv(pw) @ ours[name])
             bw.values["Transform"] = _transform(local)
             bw.values["InverseWorldTransform"] = _iwt(ours[name])
+        if model == "stripped":
+            from aoe3game.gr2_anim import matrix_quat
+
+            deployed = self.c.frames(s.pose(REF, 0.0))["axle"]
+            local = rigid(np.linalg.solve(worlds["bone_mastercannon"], deployed))
+            balance_axle_reference(root.values["Skeletons"][0].values["Bones"], matrix_quat(local[:3, :3]))
         # 3. the leather cannon's pieces, rigid on those bones, with the falconet's material on the
         # leather cannon's textures
         mat = next(q for q in gr2_parts.mesh_parts(data) if q["name"] == "falconet")["materials"][MATERIAL]
