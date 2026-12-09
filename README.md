@@ -51,6 +51,8 @@ and tipped at random by the seed:
 
 ![Props and treasures](examples/props_gallery.jpg)
 
+The [straw hat](assets/straw-hat/README.md) is a reusable unit attachment with game-ready art and fitting instructions.
+
 **Sahel palace in the game** (preset `AFRICAN_PALACE_SAHEL`): 1,610 triangles, painted at 2048 and
 exported at 1024, 2.5 MB of textures, 10 piers on its corners, its own ground and collision boxes. Every building has a technical sheet,
 this one in [docs/specs/AfricanPalaceSahel.md](docs/specs/AfricanPalaceSahel.md). Filmed at the game's
