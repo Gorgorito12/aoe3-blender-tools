@@ -38,6 +38,8 @@ worst frames as risk frames):
 - `prop`: a prop never appears or vanishes in the open from one frame to the next.
 - `route`: a prop starts and ends where the clip's script says (the reload that put the same
   magazine back).
+- `stretch`: no small piece of a human figure's skin torn away from the rest (a vertex bound to the
+  wrong bone; skin_stretch.py says what is measured and why).
 - `penetration`: named points not below the ground and not inside named capsules.
 - `duration` and `loop`: the clip's length is the tactics' value, every actor's clip is as long,
   and a loop closes, on its first pose and at the same speed (no kink or dip across the seam; the
@@ -54,7 +56,7 @@ import re
 
 import numpy as np
 
-from . import gr2
+from . import gr2, skin_stretch
 from .gr2_anim import Basis, Curve, convert_frame, frame, matrix_quat
 from .gr2_skin import quat_matrix
 from .gr2_write import STOCK_BASIS
@@ -87,6 +89,10 @@ LIMITS = {
     "prop_scale": 0.05,            # a prop scaled below this share of its rest size is gone
     "swap": 0.03,                  # twin props trade places within this distance
     "penetration": 0.02,           # how deep a point may go into a capsule or below the ground
+    # skin torn away (skin_stretch.py). Measured on the stock human units, 12 of their own clips each
+    # (2026-12-18): 95 in 100 of them stay under it; docs/animation-rules.md has the figures.
+    "stretch": 0.40,               # a piece of at most 12 places this far from the rest of the skin, in a clip
+    "stretch_poses": 0.20,         # ... and in the test poses (tools/check_skin.py --poses)
     "duration": 0.001,             # seconds a clip's length may differ from the tactics'
     "loop_angle": 3.0,             # a loop's seam (last pose to first), every bone's rotation ...
     "loop_position": 0.02,         # ... and position, beyond 1.5 times its largest step inside the clip
@@ -606,6 +612,13 @@ def mesh_points(job, sampled, actor, k):
         p = s * (p @ c.T)
         out.append(p @ place[:3, :3].T + place[:3, 3])
     return out
+
+
+def skins(actor):
+    """The actor's meshes ready for the stretch check (skin_stretch.Skin), made once."""
+    if getattr(actor, "_skins", None) is None:
+        actor._skins = [skin_stretch.Skin(m, *actor.to_metres) for m in actor.model.meshes]
+    return actor._skins
 
 
 def skinned(job, sampled, actor, picks):
@@ -1922,6 +1935,61 @@ def check_inventory(job, baseline, samples, base_samples):
     return out
 
 
+def check_stretch(job, s):
+    """No small piece of a human figure's skin torn away from the rest of it."""
+    out = []
+    for name in job.order:
+        a = job.actors[name]
+        if not a.rig or not a.rig.get("pelvis") or not a.model.has(a.rig["pelvis"]) or a.model.skeleton is None:
+            continue
+        own = skins(a)
+        if not any(len(sk.edges) for sk in own):
+            continue
+        values, details, points = [], [], []
+        for k in range(len(s.times)):
+            worst, what, pts = 0.0, "", []
+            for sk, p in zip(own, mesh_points(job, s, name, k)):
+                metres, piece, body, n = sk.torn(p)
+                if metres > worst:
+                    worst, pts = metres, [p[piece], p[body]]
+                    what = (f"{n} point{'s' if n > 1 else ''} of {sk.mesh['name']} on {sk.bone(piece)} "
+                            f"torn {metres:.2f} m from {sk.bone(body)}")
+            values.append(worst)
+            details.append(what)
+            points.append(pts)
+        out.append(_result(s, "stretch", f"{name} skin", values, s.limits["stretch"], " m", details, points,
+                           n=int(s.limits["risk_frames"])))
+    return out
+
+
+def pose_test(model):
+    """(job, sampled, result) of a human model held in the test poses (skin_stretch.test_poses), each a
+    frame of a clip named "poses"; `sampled.labels` names them. Raises JobError when it cannot be
+    judged: no Bip01 skeleton, no skin. (tools/check_skin.py --poses)"""
+    if not model.has(HUMAN["pelvis"]):
+        raise JobError("not a human skeleton (no Bip01 Pelvis)")
+    if not model.meshes or model.skeleton is None:
+        raise JobError("no mesh this reader can pose")
+    job = Job({"ground": None, "fps": 1, "actors": {"unit": {"model": model, "rig": "human"}}})
+    job.clips["poses"] = {"anims": {}, "limits": {"stretch": job.limits["stretch_poses"]}}
+    a = job.actors["unit"]
+    low = [n.lower() for n in model.names]
+    if len(set(low)) != len(low):
+        raise JobError("two bones of one name")
+    rest = dict(zip(low, pose(model, None, 0.0)))
+    poses = skin_stretch.test_poses(model, rest, a.to_metres[0])
+    raw = np.array([[p[n] for n in low] for p in poses.values()])
+    worlds = np.array([[_to_metres(w, a) for w in fr] for fr in raw])
+    s = Sampled(job, "poses", np.arange(len(poses), dtype=float), {"unit": worlds},
+                {"unit": np.repeat(np.eye(4)[None], len(poses), 0)},
+                {"unit": np.array([_to_metres(rest[n], a) for n in low])}, {"unit": raw})
+    s.labels = list(poses)
+    found = check_stretch(job, s)
+    if not found:
+        raise JobError("no skin on the figure's bones")
+    return job, s, found[0]
+
+
 # --------------------------------------------------------------------------------------------------
 # Running
 
@@ -1930,7 +1998,8 @@ LOWER_LIMITS = ("ahead",)      # checks whose limit is a least value (fail below
 
 CHECKS = (check_lengths, check_look, check_hinges, check_speed, check_feet, check_cross, check_grips, check_holds,
           check_flashes, check_ahead,
-          check_sizes, check_lying, check_mounts, check_props, check_routes, check_penetration, check_death)
+          check_sizes, check_lying, check_mounts, check_props, check_routes, check_penetration, check_stretch,
+          check_death)
 
 
 class Report:

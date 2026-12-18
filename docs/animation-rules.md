@@ -135,6 +135,7 @@ the first actor (set `ground` to `null` for a lone rider whose space has no grou
 | `prop` | A prop that jumps (faster than 20 m/s, 0.67 m a frame at 30) or scales to nothing in sight; out of sight is inside a hiding capsule, under the ground by its size, or scaled away; twin props trading places in one frame are not seen | none allowed |
 | `route` | Each object of the script starts and ends where it says (`hidden`, `ground` or a named place), followed through swaps | as the script |
 | `penetration` | Hands, feet, props and named points below the ground or inside a capsule (a mount's body; every human's torso, pelvis to neck, 0.12 m) | 2 cm |
+| `stretch` | A small piece (up to 12 points) of a human figure's skin torn away from the rest: a vertex bound to the wrong bone. See [Torn skin](#torn-skin) | 0.40 m in a clip, 0.20 m in the test poses |
 | `duration` | The clip's length against the tactics' value; every actor's clip as long as the others | 1 ms |
 | `loop` | The seam of a loop (last pose to first) for every bone, against the largest step between two frames inside the clip | 1.5 x that step, at least 3 deg and 2 cm |
 | `loop` (speed) | The seam's speed: a loop can close on its first pose and still hitch. A **kink**: a bone's velocity (angular and linear) changes across the seam (the clip's last step against its first, as the game plays the last frame as the first again) more than anywhere inside the clip. A **dip**: going on the same way, the steps either side of the seam slow far below the steps a frame further out (an ease out and in, the mark of a loop closed by keying the first pose on the last frame). The idea is blender-skills' `loop_check` (MIT); the code is ours. Judged only on tracks whose curves are of degree 0 or 1 (ours, and most of the mod's own): near a clip's ends this reader clamps a curve of degree 2 or more (the stock clips'), while the runtime pads it, so the speed there is not known (SKIP, or named in the detail) | kink: 2 x the largest change inside, at least 120 deg/s and 0.6 m/s; dip: below 0.25 of the speed a frame out, and 60 deg/s or 0.3 m/s below it |
@@ -153,6 +154,40 @@ caught (3 kinks, 4 dips; walks and runs of vehicles and animals). A clip that ne
 script and raises the limit in its job (`"limits"` of the clip). A foot that slides faster than
 0.3 m/s reads as a step, not a slide: give a walk its `ground_speed` (or leave `auto`, the default
 for walk, jog, run and the like).
+
+### Torn skin
+
+A vertex bound to the wrong bone looks right at rest and flies off, or stays behind, when the figure
+moves. `stretch` (`aoe3game/skin_stretch.py`) compares every edge of the mesh with its length at rest and
+asks how far a small piece hangs from the body: the growth of the edge that holds it best.
+
+Run it **before there is a clip** too, on the model alone, in eight test poses (arms hanging, out,
+forward and overhead, head turned and bowed, each leg lifted):
+
+```
+python -I tools/check_skin.py <model.gr2> --poses --sheet torn.png
+```
+
+Measured on a Wars of Liberty copy on 2026-12-18: the human model each proto shows standing, on the clips its
+anim file names (expanded by the game's own runtime), sampled at 15 frames a second:
+
+| | Models | Above 0.20 m in the poses | Clips | Above 0.40 m | Half / 95 in 100 of the clips under |
+|---|---|---|---|---|---|
+| Original game | 299 | 14 | 8,311 | 158 (1.9%), of 17 models | 0.03 / 0.23 m |
+| The mod's own | 102 | 0 | 3,918 | 25 (0.6%), of 4 models | 0.00 / 0.20 m |
+
+So a failure says "look at this frame", and the risk sheet marks the piece. Of the models above the
+limit that were looked at, some are torn for real (a flap of a samurai's armour follows his head) and some
+wear a long sleeve or a skirt that the clip pulls far: raise the limit in that job and say why in the script.
+
+A pass is not a proof either. With one vertex, or one and its neighbours, put on a far bone of 275 stock
+figures on purpose (988 and 1,000 faults), the poses catch 72% and 61%, a dozen of the unit's clips 88% and
+77%, both together 90% and 80%. A piece on a bone that moves much like the right one is missed, and so are a
+seam that opens, a fault larger than 12 points, and a weapon (its `Prop` bones are not judged).
+
+The share an edge grows by, the usual measure, does not work on these figures: they have some 230
+triangles, the edge that closes an elbow is about 1 cm long, and in half of the stock clips one grows
+nearly 8 times.
 
 ### The job file
 
