@@ -525,6 +525,14 @@ def write_normal_map(rgba, *, mips=False):
     return pack(6, 0, DXT5, w, h, [compress_dxt5(lv) for lv in levels])
 
 
+def pack_normals(rgb):
+    """An ordinary tangent-space normal map (R its X, G its Y up, B its Z, 128 for 0) in the channels
+    `write_normal_map` expects, with no specular."""
+    np = _np()
+    a = np.asarray(rgb).astype(np.uint8)
+    return np.dstack([np.zeros(a.shape[:2], np.uint8), a[..., 1], a[..., 2], a[..., 0]])
+
+
 def normal_from_texture(rgba, strength=6.0, blur=1):
     """A bump map from the diffuse texture: its brightness taken as height (joints, frames and
     openings are darker, so they come out sunk), packed as `write_normal_map` expects."""

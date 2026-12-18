@@ -66,7 +66,7 @@ def write(out, *, name, prefix, positions, normals, uvs, triangles, texture_rgba
           template="House", v_flip=True, player_colour=None, chimney_bone=None, profile=None,
           texture_format="DXT3", variants=None, death_animation=None, relief=True, obstruction=None,
           ground_rgba=None, collision_boxes=None, rubble=None, texture_max=None, bump_max=None,
-          kind="BUILDING", folder=None):
+          kind="BUILDING", folder=None, bump_rgba=None):
     """Writes the bundle into `out` and returns the bundle description.
 
     variants: {"lowpoly": {...}, "damaged": {...}}, each with positions, normals, uvs and
@@ -86,6 +86,7 @@ def write(out, *, name, prefix, positions, normals, uvs, triangles, texture_rgba
 
     relief: also write a bump map for each texture (`<texture>_b.ddt`, DXT5 as the game's own),
     made from the texture's brightness; without it the models use the stock flat normal map.
+    bump_rgba: the main texture's own bump map instead (as ddt.write_normal_map takes it: a baked one).
 
     player_colour: None decides from the texture: an alpha below 255 anywhere means the
     player-colour shader (the low alpha shows the owner's colour). texture_format: "DXT3" (the
@@ -119,7 +120,7 @@ def write(out, *, name, prefix, positions, normals, uvs, triangles, texture_rgba
         with open(os.path.join(art_dir, base + ".gr2"), "wb") as f:
             f.write(model)
 
-    def texture_file(base, pixels):
+    def texture_file(base, pixels, normals=None):
         """Writes the texture and, with `relief`, its bump map; returns both stored names.
         `texture_max`, `bump_max`: the largest side of each, reached by halving the painting."""
         pixels = np.asarray(pixels)
@@ -128,11 +129,13 @@ def write(out, *, name, prefix, positions, normals, uvs, triangles, texture_rgba
         bump = FLAT_BUMP_TEXTURE
         if relief:
             with open(os.path.join(art_dir, base + "_b.ddt"), "wb") as f:
-                f.write(ddt.write_normal_map(ddt.normal_from_texture(ddt.fitted(pixels, bump_max) if bump_max else pixels)))
+                if normals is None:
+                    normals = ddt.normal_from_texture(ddt.fitted(pixels, bump_max) if bump_max else pixels)
+                f.write(ddt.write_normal_map(normals))
             bump = f"C:\\aoe3bt\\art\\{rel_dir}\\{base}_b.ddt"
         return f"C:\\aoe3bt\\art\\{rel_dir}\\{base}.ddt", bump
 
-    main_textures = texture_file(low, rgba)
+    main_textures = texture_file(low, rgba, bump_rgba)
     model_file(low, {"positions": positions, "normals": normals, "uvs": uvs,
                      "triangles": triangles}, main_textures)
     refs = {}

@@ -5,7 +5,7 @@ texture and bump map, the anim file, icon and portrait, the proto and string ent
 
     python -I scripts/mesh_to_game.py --in <model> --out <dir> --name <Name>
         [--up y|z] [--scale F | --fit METRES | --fit-units N] [--turn 0|90|180|270] [--flat]
-        [--texture-png <file.png>] [--kind BUILDING|PROP] [--folder buildings]
+        [--texture-png <file.png>] [--normal-png <file.png>] [--kind BUILDING|PROP] [--folder buildings]
         [--template House] [--prefix mod] [--display "Shown name"] [--texture DXT3|DXT1|BGRA]
         [--no-icons] [--no-profile] [--check-only]
 
@@ -14,7 +14,9 @@ texture and bump map, the anim file, icon and portrait, the proto and string ent
 --fit-units that many game units (a building of the game's 4x4 class: 4; its obstruction is a
 little smaller, as the stock buildings' are).
 --turn faces it another way. --texture-png replaces the model's picture (a JPEG one must be
-converted, or given here as PNG). --check-only prints the checks and writes nothing.
+converted, or given here as PNG). --normal-png is its relief (an ordinary normal map, Y up, as
+scripts/bake_detail.py writes one); without it the bump map is made from the picture's brightness.
+--check-only prints the checks and writes nothing.
 
 Refused, with the reason: no texture coordinates, two pictures (the game takes one per model),
 Draco or meshopt compression, a skin (a unit with bones). An imported model has no low-poly or
@@ -28,7 +30,7 @@ sys.path.insert(0, os.path.join(ROOT, "aoe3_blender_tools"))
 
 import numpy as np  # noqa: E402
 
-from aoe3game import bundle  # noqa: E402
+from aoe3game import bundle, ddt  # noqa: E402
 from core import checks, meshprep, pngio, softrender  # noqa: E402
 from core import profile as calibration  # noqa: E402
 from core.objio import MeshError  # noqa: E402
@@ -52,6 +54,13 @@ def main(argv):
             with open(opt("--texture-png"), "rb") as fh:
                 rgba = np.asarray(pngio.read_png(fh.read()))
         texture = meshprep.texture_rgba(mesh, rgba)
+        bump = None
+        if opt("--normal-png"):
+            with open(opt("--normal-png"), "rb") as fh:
+                normals = np.asarray(pngio.read_png(fh.read()))
+            if normals.ndim != 3 or normals.shape[2] < 3 or any(n & (n - 1) for n in normals.shape[:2]):
+                raise MeshError("--normal-png: a colour PNG with sides that are powers of two")
+            bump = ddt.pack_normals(normals)
         prep = meshprep.prepare(mesh, up=opt("--up", "y"), scale=float(opt("--scale", "1")),
                                 fit=float(opt("--fit")) if opt("--fit") else
                                 (float(opt("--fit-units")) / bundle.UNITS_PER_METER if opt("--fit-units") else None),
@@ -86,7 +95,7 @@ def main(argv):
         uvs=prep["uvs"], triangles=prep["triangles"], texture_rgba=texture, footprint_m=prep["footprint"],
         icon_rgba=icon, portrait_rgba=portrait, display_name=opt("--display"),
         template=opt("--template", "House"), kind=kind, folder=opt("--folder"),
-        texture_format=opt("--texture", "DXT3"), profile=prof)
+        texture_format=opt("--texture", "DXT3"), profile=prof, bump_rgba=bump)
     print(f"obstruction {desc['size']['radius']}, texture {desc['texture']['format']}, "
           f"player colour {desc['texture']['player_colour']}")
     for f in desc["files"]:

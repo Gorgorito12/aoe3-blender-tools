@@ -55,6 +55,45 @@ The guard compares the edges before and after and keeps the region as it was whe
 at several shifts, and the guard can read that as movement and keep the region; vary the drawing,
 or lower the strength.
 
+## The detail of a real object on a clean mesh
+
+A scan of a real cannon, rock or chest is a mesh of hundreds of thousands of triangles; the game's map objects
+have 30 to 350. Reducing a scan to that leaves wavy surfaces (measured: [building-guidelines.md](building-guidelines.md),
+"AI-generated meshes"). What is worth keeping is its colour and its relief, laid on a mesh modelled by hand:
+
+1. **Photograph it**: 40 to 100 pictures all round, overlapping, in even light (an overcast day), nothing
+   moving.
+2. **Make the detailed model** with [Meshroom](https://github.com/alicevision/Meshroom) (free, MPL-2.0, a
+   zip for Windows; its full pipeline needs an NVIDIA card) and save it as `.obj` or `.glb`. A sculpture
+   made in Blender serves as well.
+3. **Model the clean mesh** over it, inside the budget below, with texture coordinates inside 0..1 and no
+   two faces on the same pixels. `tools/reference_sheet.py` compares its outline with a picture.
+4. **Lay the detail on it**:
+
+   ```
+   venv\Scripts\python scripts\bake_detail.py --low clean.obj --high scan.obj --out out\chest --name chest --sheet out\chest\sheet.png
+   ```
+
+   The clean mesh is only read. The scan is moved and scaled onto it (`--as-placed` when they already fit);
+   a warning says when their proportions differ. Places the scan does not reach are filled from around
+   them, counted, and red in `chest-gaps.png`. A side lit by the sun of that day is evened out, since the
+   game lights the model itself: the output says how strong it was, and `--keep-light` keeps it (for an
+   object with one side of a paler material).
+5. **To the game**: `scripts/mesh_to_game.py --in clean.obj --texture-png chest.png --normal-png chest_normal.png ...`
+
+Not tried yet (2026-12-18): a scan of a real object through these steps, and the result in game.
+
+### Models made by an AI service
+
+Not used as a model of the game's: besides the wavy surfaces, the terms. Read on 2026-12-18 on each
+project's own pages (not legal advice; read them again before using one):
+
+| | Terms |
+|---|---|
+| [Hunyuan3D 2.0](https://github.com/Tencent-Hunyuan/Hunyuan3D-2/blob/main/LICENSE) and [2.1](https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1/blob/main/LICENSE) | The licence leaves out the European Union, the United Kingdom and South Korea, and its use policy forbids military purposes. Tencent claims no rights in what it makes |
+| [TRELLIS](https://github.com/microsoft/TRELLIS) | MIT for the models and most of the code; one part it uses (`diffoctreerast`) is for non-commercial use only. Tested on Linux; 16 GB of video memory |
+| Tripo | Its terms page could not be read: **to verify** who owns a model made on the free plan |
+
 ## Exporting it as a prop
 
 AoE3 sidebar > **Game Export** > **Kind: Prop**, then **Export for the Game**. A prop bundle is a building bundle without the
