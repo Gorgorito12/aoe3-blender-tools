@@ -1268,6 +1268,14 @@ class Forms(unittest.TestCase):
             self.assertEqual(catalog.BY_ID["check_skin"].area, "art")
             r = subprocess.run(cmd[:script + 1] + [os.path.join(tmp, "none")], capture_output=True, text=True, cwd=ROOT)
             self.assertEqual(r.returncode, 2, r.stdout + r.stderr)          # nothing there: no model read
+            # the detail bake runs in Blender; the reference sheet takes one picture or more
+            cmd, *_ = catalog.command(st, "bake_detail", {"low": "a.obj", "high": "b.glb", "out": tmp, "name": "x",
+                                                          "keep_light": True})
+            self.assertIn("--keep-light", cmd)
+            self.assertEqual(catalog.BY_ID["bake_detail"].engine, "blender")
+            cmd, *_ = catalog.command(st, "reference_sheet", {"model": "a.gr2", "front": "f.png"})
+            self.assertEqual(cmd[cmd.index("--front") + 1], "f.png")
+            self.assertNotIn("--back", cmd)
             cmd, *_ = catalog.command(st, "gr2_check", {"model": "unit.gr2", "granny_install": "game", "rewrite": True})
             self.assertEqual(cmd[cmd.index("--helper") + 1], built)
             self.assertIn("--rewrite", cmd)

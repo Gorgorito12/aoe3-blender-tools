@@ -58,6 +58,10 @@ venv/bin/python scripts/game_export.py --out out/wh --preset WHITE_HOUSE --detai
 venv/bin/python -I scripts/game_export_noblender.py --out out/wh_nb --preset WHITE_HOUSE --compare out/wh   # experimental
 venv/bin/python -I scripts/mesh_to_game.py --in <model.obj|.glb> --out <dir> --name <Name> --fit-units 4   # your own model
 venv/bin/python -I tests/test_meshfile.py          # OBJ / glTF reading, preparation, the bundle
+venv/bin/python scripts/bake_detail.py --low <clean.obj> --high <scan.obj|.glb> --out <dir> --name <name> [--sheet <png>]   # a detailed model's colour and relief on a clean mesh
+venv/bin/python -I tests/test_bake_detail.py       # the detail lands where it is; gaps and light
+venv/bin/python -I tools/reference_sheet.py --model <model> --front <png> [--side <png>] [--back <png>] --out <png>   # a model beside its reference, in numbers
+venv/bin/python -I tests/test_reference_sheet.py
 python -I -X utf8 tools/game_deploy.py --install <test copy> --bundle out/wh --validate   # --undo
 python -I tools/game_deploy.py --install <test copy> --files <folder laid out as the copy>   # the interface's edits
 python -I tools/gr2_tree.py <model.gr2> [--stats|--types|--shape]
@@ -83,6 +87,7 @@ venv/bin/python -I tools/make_fanning.py --game <copy> --out <dir> [--sheet <png
 python -I tools/check_anim.py <job.json> [--baseline <old job.json>] --risk-sheet <png>   # before any animation preview (docs/animation-rules.md)
 venv/bin/python -I tests/test_check_anim.py      # the animation checks on synthetic rigs and clips
 python -I tools/check_skin.py <model.gr2|folder> [--kind units] [--json <report>]   # skin and skeleton, before the game
+python -I tools/check_skin.py <model.gr2> --poses --sheet <png>   # a human figure in test poses: skin torn away, before it has a clip
 venv/bin/python -I tests/test_skin_check.py      # the skin and skeleton rules on synthetic models
 venv/bin/python -I tools/retarget_anims.py --game <copy> --out <dir> [--recipe skirmisher --recipe native] [--preview <png>]
 venv/bin/python -I tests/test_extend_font.py       # extend_font.py; optional fontTools: pip install -r requirements-fonts.txt
@@ -147,7 +152,8 @@ validators print emoji, and `-I` ignores PYTHONIOENCODING.
   (container, reader, tree dump in the format of the Granny runtime's dump), `gr2_skin.py` (a
   unit's skeleton with rotations followed, four weights a vertex, skinning to a pose), `skin_check.py`
   (the skin and skeleton rules of `tools/check_skin.py`: unweighted vertices, influences, byte sums,
-  bone budget, roots, bones of no size; ok, found or not checked), `gr2_edit.py`
+  bone budget, roots, bones of no size; ok, found or not checked), `skin_stretch.py` (a piece of skin torn
+  away by a pose, and the test poses: `check_anim`'s `stretch`, `check_skin.py --poses`), `gr2_edit.py`
   (a model's whole tree copied and written again: the start of a transplant), `gr2_fit.py` (a
   model fitted in place to a borrowed damage template or animation), `gr2_anim.py` (animations
   read, posed and written), `gr2_pose.py` (poses as world frames: branches turned, two-bone IK,

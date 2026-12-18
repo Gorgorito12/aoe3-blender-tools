@@ -6,6 +6,17 @@ three together).
 
 ## Unreleased
 
+- `check_anim`'s `stretch` (`aoe3game/skin_stretch.py`): a small piece of a human figure's skin torn away
+  from the rest, as a vertex on the wrong bone is; its limit is measured on 8,311 of the original game's
+  clips (`docs/animation-rules.md`, "Torn skin"). `tools/check_skin.py --poses [--sheet]` asks the same of a
+  model in eight test poses, before it has a clip. Tests: `tests/test_check_anim.py`.
+- `scripts/bake_detail.py` (`core/detail.py`, a form in Textures and units): the colour and the relief of a
+  scan or a sculpture laid on a clean low-poly mesh, which is only read; what is out of reach is counted and
+  marked, and the light of the photographs evened. `scripts/mesh_to_game.py --normal-png` takes the relief.
+  `docs/external-meshes.md` has the steps from photographs to the game. Test: `tests/test_bake_detail.py`.
+- `tools/reference_sheet.py` (a form in Art utilities): a model beside its reference pictures from the front,
+  the side and behind, the outlines laid on each other and the differences in numbers. Test:
+  `tests/test_reference_sheet.py`.
 - `tools/make_leather_cannon.py` and `tools/leather_cannon_unit.py` (forms in Art utilities): a leather
   cannon (wooden bore wrapped in rawhide strips, makeshift flat wooden board wheels with a protruding wooden
   axle, lashed light carriage and rear handspike) as look-dev previews and as a complete game unit adapted
