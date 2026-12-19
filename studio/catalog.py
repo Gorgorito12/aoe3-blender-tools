@@ -1835,6 +1835,47 @@ TOOLS = [
               L("How many frames of each clip the pictures show. Empty: 5.",
                 "Cuántos cuadros de cada clip muestran las imágenes. Vacío: 5."))],
          needs=("game",), outputs=("out",), minutes=1),
+    Tool("boomerang_unit", "tools/boomerang_unit.py", "art",
+         L("Returning boomerang: the projectile and the empty hand",
+           "Bumerán que vuelve: el proyectil y la mano vacía"),
+         L("For a thrower whose weapon is an attachment of one bone, in a game whose DLL throws a second "
+           "projectile back to the thrower: writes the projectile's model (the weapon's mesh centred and laid "
+           "flat), its spin, its anim file, and two clips of the weapon in the hand that take it away from the "
+           "release to the catch. The body's clips are not changed. Writes the job of the animation checks too.",
+           "Para un lanzador cuya arma es un accesorio de un solo hueso, en un juego cuya DLL lanza un segundo "
+           "proyectil de vuelta al lanzador: escribe el modelo del proyectil (la malla del arma centrada y "
+           "tumbada), su giro, su archivo de animación y dos clips del arma en la mano que la quitan desde que "
+           "se suelta hasta que se atrapa. Los clips del cuerpo no cambian. Escribe también el trabajo de las "
+           "comprobaciones de animación."),
+         [Arg("src", "--src", "folder", L("The unit's files", "Archivos de la unidad"),
+              L("The folder with, uncompressed: body.gr2 (the body's model), <name>.gr2 (the weapon's model), "
+                "throw.gr2 and reload.gr2 (the body's throw and reload clips).",
+                "La carpeta con, sin comprimir: body.gr2 (el modelo del cuerpo), <nombre>.gr2 (el modelo del "
+                "arma), throw.gr2 y reload.gr2 (los clips de lanzar y recargar del cuerpo)."), required=True),
+          out_dir(help=L("Where the model, the clips, the anim file and the check job go. Never a Steam library.",
+                         "Dónde van el modelo, los clips, el archivo de animación y el trabajo de comprobación. "
+                         "Nunca una biblioteca de Steam.")),
+          Arg("release", "--release", "float", L("Release (seconds)", "Suelta (segundos)"),
+              L("Seconds into the throw clip when the weapon leaves the hand (the clip's Attack tag times its "
+                "length).",
+                "Segundos del clip de lanzar en que el arma sale de la mano (la marca Attack del clip por su "
+                "duración)."), required=True),
+          Arg("catch", "--catch", "float", L("Catch (seconds)", "Atrapada (segundos)"),
+              L("Seconds into the reload clip when the weapon is in the hand again.",
+                "Segundos del clip de recarga en que el arma vuelve a estar en la mano."), required=True),
+          Arg("name", "--name", "text", L("File name start", "Inicio de los nombres"),
+              L("The start of the written files' names and the weapon's model name. Empty: boomerang.",
+                "El inicio de los nombres de los archivos y el nombre del modelo del arma. Vacío: boomerang.")),
+          Arg("turn", "--turn", "float", L("Seconds per turn", "Segundos por vuelta"),
+              L("How long one turn of the projectile takes. Empty: 0.3.",
+                "Cuánto tarda una vuelta del proyectil. Vacío: 0.3.")),
+          Arg("art_path", "--art-path", "text", L("Game folder of the files", "Carpeta del juego"),
+              L("The folder under art\\ where the files will go, for the names in the anim file.",
+                "La carpeta bajo art\\ donde irán los archivos, para los nombres del archivo de animación.")),
+          Arg("stop0", "--stop0", "bool", L("Stop 0 picture", "Imagen de la parada 0"),
+              L("Writes stop0.png: the throw and the reload at their key moments.",
+                "Escribe stop0.png: el lanzamiento y la recarga en sus momentos clave."))],
+         outputs=("out",), minutes=1),
     Tool("gr2_check", "tools/gr2_check.py", "art",
          L("Check models with the game's runtime", "Comprobar modelos con el motor del juego"),
          L("What the game's own granny2.dll reads in a model (meshes, vertices, bone bindings, skeletons), beside "
