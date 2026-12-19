@@ -17,6 +17,10 @@ three together).
 - `tools/reference_sheet.py` (a form in Art utilities): a model beside its reference pictures from the front,
   the side and behind, the outlines laid on each other and the differences in numbers. Test:
   `tests/test_reference_sheet.py`.
+- `tools/plasencia_unit.py` (a form in Art utilities): for a field gun on a flat rig (a gunner, a mule and a
+  gun whose bones all hang from the root), the stock falconet's death, bored and cheer carried onto it, each
+  body kept on the ground through the death, and the change of mode written again with the mule at its full
+  size. `gr2_anim.animation_file` takes a scale per key. Test: `tests/test_plasencia.py`.
 - `tools/make_leather_cannon.py` and `tools/leather_cannon_unit.py` (forms in Art utilities): a leather
   cannon (wooden bore wrapped in rawhide strips, makeshift flat wooden board wheels with a protruding wooden
   axle, lashed light carriage and rear handspike) as look-dev previews and as a complete game unit adapted

@@ -82,6 +82,8 @@ venv/bin/python -I tools/make_zamburak.py --game <copy> --out <dir> [--sheet <pn
 venv/bin/python -I tests/test_leather_cannon.py    # make_leather_cannon: barrel, straps, board wheels, axle, rammer, hats
 venv/bin/python -I tools/make_leather_cannon.py --game <copy> --out <dir> [--detail high|low|game]
 venv/bin/python -I tools/leather_cannon_unit.py --game <copy> --out <dir> [--clips] [--pack] [--sheet] [--stop0]
+venv/bin/python -I tests/test_plasencia.py         # plasencia_unit: the flat rig's names, the mirrored job, the upper body, a scale per key
+venv/bin/python -I tools/plasencia_unit.py --game <copy> --src <the unit's uncompressed files> --out <dir> [--only pm_die,...] [--sheet] [--stop0]
 venv/bin/python -I tools/make_pray.py --game <copy> --out <dir> [--preview <png>] [--gifs <dir>]   # villager praying
 venv/bin/python -I tools/make_fanning.py --game <copy> --out <dir> [--sheet <png> --reference <png>] [--risks <png>]   # hammer fanning
 python -I tools/check_anim.py <job.json> [--baseline <old job.json>] --risk-sheet <png>   # before any animation preview (docs/animation-rules.md)

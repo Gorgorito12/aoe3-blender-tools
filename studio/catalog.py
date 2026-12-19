@@ -1795,6 +1795,46 @@ TOOLS = [
                 "Una copia de prueba de donde leer protoy.xml y stringtabley.xml, escribiendo copias actualizadas con "
                 "LeatherCannon en data/ de la salida (nunca modifica la copia)."))],
          needs=("game",), outputs=("out",), minutes=4),
+    Tool("plasencia_unit", "tools/plasencia_unit.py", "art",
+         L("Plasencia cannon: deaths, rest, cheer and the mule at full size",
+           "Cañón Plasencia: muertes, reposo, festejo y la mula a tamaño real"),
+         L("For a field gun on a flat rig (one gunner, one mule, every bone a child of the root): carries the "
+           "stock falconet's death, bored and cheer onto its gunner, mule and gun (pm_die, pm_die_tow, pm_bored, "
+           "pm_cheer), keeps each body on the ground through the death, and rewrites the change of mode "
+           "(pm_limber, pm_unlimber) with the mule at its full size from the first frame. Writes the clips and "
+           "the jobs of the animation checks; reads the game copy and the unit's uncompressed files.",
+           "Para un cañón de campaña con esqueleto plano (un artillero, una mula, todos los huesos hijos de la "
+           "raíz): lleva la muerte, el reposo y el festejo del falconete original a su artillero, su mula y su "
+           "cañón (pm_die, pm_die_tow, pm_bored, pm_cheer), mantiene cada cuerpo sobre el suelo durante la "
+           "muerte y reescribe el cambio de modo (pm_limber, pm_unlimber) con la mula a tamaño real desde el "
+           "primer cuadro. Escribe los clips y los trabajos de las comprobaciones de animación; solo lee la "
+           "copia del juego y los archivos sin comprimir de la unidad."),
+         [game_dir(),
+          Arg("src", "--src", "folder", L("The unit's files", "Archivos de la unidad"),
+              L("The folder with the unit's uncompressed models and clips (p500_unit, p500_travel, pm_rest, "
+                "p500_harnessed, pm_limber, pm_unlimber).",
+                "La carpeta con los modelos y clips sin comprimir de la unidad (p500_unit, p500_travel, pm_rest, "
+                "p500_harnessed, pm_limber, pm_unlimber)."), required=True),
+          out_dir(help=L("Where the clips, the check jobs and the sheets go. Never a Steam library.",
+                         "Dónde van los clips, los trabajos de comprobación y las hojas. Nunca una biblioteca "
+                         "de Steam.")),
+          Arg("granny_helper", "--granny-helper", "file", L("Helper program", "Programa auxiliar"),
+              L("The game's Granny runtime helper (tools/recompress_models.py --build-helper makes it).",
+                "El auxiliar del runtime Granny del juego (tools/recompress_models.py --build-helper lo crea)."),
+              filters=(("Program", "*.exe"),), work=os.path.join("..", "recompress_helper", "granny_recompress.exe")),
+          Arg("only", "--only", "text", L("Only these clips", "Solo estos clips"),
+              L("Comma-separated clip names (e.g. pm_die,pm_cheer). Empty: all six.",
+                "Nombres de clip separados por comas (p. ej. pm_die,pm_cheer). Vacío: los seis.")),
+          Arg("sheet", "--sheet", "bool", L("A sheet per clip", "Una hoja por clip"),
+              L("Writes <clip>-sheet.png, the clip at a few moments.",
+                "Escribe <clip>-sheet.png, el clip en varios instantes.")),
+          Arg("stop0", "--stop0", "bool", L("Stop 0 picture", "Imagen de la parada 0"),
+              L("Writes stop0.png: every clip in a row, to approve the poses before anything else.",
+                "Escribe stop0.png: cada clip en una fila, para aprobar las poses antes que nada.")),
+          Arg("moments", "--moments", "int", L("Moments per clip", "Instantes por clip"),
+              L("How many frames of each clip the pictures show. Empty: 5.",
+                "Cuántos cuadros de cada clip muestran las imágenes. Vacío: 5."))],
+         needs=("game",), outputs=("out",), minutes=1),
     Tool("gr2_check", "tools/gr2_check.py", "art",
          L("Check models with the game's runtime", "Comprobar modelos con el motor del juego"),
          L("What the game's own granny2.dll reads in a model (meshes, vertices, bone bindings, skeletons), beside "
