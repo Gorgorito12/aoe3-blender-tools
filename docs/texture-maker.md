@@ -241,6 +241,14 @@ for it in words alone did not help, since it had never seen them. From words it 
 words say, which is not always the original's subject ("campfire" gave a ring of fire): for a
 given composition, repaint a sketch or a render. The frame is painted too and varies a little.
 
+Blind test of the icons (48 the owner had not seen: 24 of the game picked at random, 24 drawn from
+the captions of others, none of the same subject as an original): the six the owner took for made
+were all made, for a drawn arm holding a staff the wrong way, a subject that could not be read or a
+poorer design; the other 18 made ones passed for originals. 30 of 48 right (62.5 %), which guessing
+gives 6 times in 100: at the line. What tells them is the drawing (hands, what the thing is), not
+the paint. Show the sheets to someone who has never seen the pictures: an earlier set, made of the
+icons shown in the comparisons, was known by heart.
+
 ## Sizes
 
 A swatch is a **material at a distance**, not a close-up. The game shows about 21 pixels per unit
