@@ -212,7 +212,9 @@ originals kept apart, 0 being the same:
   surface` or `smooth surface`, `vivid colours` or `muted colours`, measured on the piece at the
   game's size (`lora_dataset.state`), in place of "flat even lighting" on every one. The units got
   closer (repaint 0.244 against 0.298, words 0.350 against 0.419) and the buildings did not
-  (words 0.348 against 0.298): use round 2 for buildings, round 3 for units. Asking a round-2
+  (words 0.348 against 0.298): use round 2 for buildings, round 3 for units. Shown 60 pieces of units,
+  half original and half repainted by round 3, the owner could not say which were which and gave
+  no answer: no percentage, but no tell either. Asking a round-2
   LoRA for "weathered" in words alone did not help: it had never seen the word.
 - **In the game the repaint of a building barely shows** at the camera's distance (the add-on's
   Timber Inn at strength 0.45, beside a stock house): its base paint, not the LoRA, decides how it
