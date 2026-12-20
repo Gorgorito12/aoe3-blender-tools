@@ -94,6 +94,9 @@ class AOE3_PG_ai(bpy.types.PropertyGroup):
     lora_crisp: FloatProperty(name="Sharpening", default=0.0, min=0.0, max=2.0,
                               description="How much the paint is sharpened afterwards. 1 brings a LoRA of the "
                                           "original game's hand to the grain of its textures")
+    lora_wear: FloatProperty(name="Wear", default=0.0, min=0.0, max=0.5,
+                             description="Grain added and colour taken away after the sharpening. 0.15 "
+                                         "made a LoRA of the original game's hand pass for it more often")
     # -- the texture maker (a tileable swatch, not a model's atlas) --
     tex_source: StringProperty(name="Reference", default="", subtype="FILE_PATH",
                                description="A picture to make the texture from (JPEG, PNG...); "
@@ -218,7 +221,7 @@ class AOE3_OT_ai_repaint(bpy.types.Operator):
         if (a.lora or "").strip():
             self._args["workflow_args"] = {"lora": a.lora.strip(), "lora_strength": a.lora_strength}
             self._args["extra"] = ", ".join(x for x in (a.extra, texmaker.TRIGGER) if x)
-            self._args.update(long=a.lora_size, sharpen=a.lora_crisp)
+            self._args.update(long=a.lora_size, sharpen=a.lora_crisp, wear=a.lora_wear)
         self._settings = {"strength": a.strength, "seed": a.seed, "extra": a.extra, "blend": a.blend,
                           "prompt": a.prompt}
         return None
@@ -375,6 +378,7 @@ class AOE3_PT_ai(bpy.types.Panel):
             row = lay.row(align=True)
             row.prop(a, "lora_size")
             row.prop(a, "lora_crisp")
+            row.prop(a, "lora_wear")
         col = lay.column(align=True)
         col.prop(a, "strength")
         col.prop(a, "blend")

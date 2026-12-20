@@ -6,6 +6,9 @@ three together).
 
 ## Unreleased
 
+- `airepaint.repaint(wear=)`, `ai_sweep.py --wear` and Wear in the panel's LoRA row: grain and duller colour after
+  the sharpening (`weathered`); 0.15 made a LoRA of the original game's buildings pass for it more often.
+  `blind_test.py --only icons`.
 - A LoRA of the original game's hand: `tools/lora_dataset.py --origin stock` (256 px textures too, only
   from the five installed archives, with a fixed benchmark kept apart), `tools/train_lora.py --trainer`
   (ai-toolkit, every version kept), `tools/lora_eval.py`, `tools/blind_test.py`, the same for icons

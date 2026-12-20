@@ -2107,6 +2107,7 @@ TOOLS = [
           Arg("lora_strength", "--lora-strength", "float", L("LoRA strength", "Fuerza del LoRA"), default=0.8),
           Arg("draw", "--draw", "int", L("Painted at", "Se pinta a"), default=1024),
           Arg("crisp", "--crisp", "float", L("Sharpening", "Nitidez"), default=0.0),
+          Arg("wear", "--wear", "float", L("Wear", "Desgaste"), default=0.0),
           comfy_url()],
          needs=("comfy",), outputs=("out",), dev=True),
     Tool("style_fit", "tools/style_check.py", "dev",

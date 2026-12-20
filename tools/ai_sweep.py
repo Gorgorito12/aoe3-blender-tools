@@ -5,10 +5,12 @@ contrast against the stock textures' (tools/palette_survey.py). Development tool
 
     venv\\Scripts\\python -I tools\\ai_sweep.py --out <folder> [--presets COLONIAL_HOUSE,TIMBER_HOUSE]
         [--strengths 0.3,0.45,0.6] [--seeds 1,2] [--regions front,roof] [--size 512]
-        [--lora <file>] [--lora-strength 0.8] [--draw 1024] [--crisp 0] [--url ...]
+        [--lora <file>] [--lora-strength 0.8] [--draw 1024] [--crisp 0] [--wear 0]
+        [--url ...]
 
 --size is the texture's, --draw the size its tiles are painted at and --crisp how much the paint is
-sharpened: a LoRA of the original game's hand wants --draw 512 --crisp 1.
+sharpened, --wear how much grain is added and colour taken away afterwards: a LoRA of the original
+game's hand wants --draw 512 --crisp 1 --wear 0.15.
 
 Writes <out>/<preset>_s<strength>_seed<seed>.png (the texture), <preset>_original.png and
 report.json; prints one line per result.
@@ -59,7 +61,8 @@ def main(argv):
                 t0 = time.time()
                 new, report = airepaint.repaint(tex, model, client, strength=st, seed=seed, regions=regions,
                                                 extra=texmaker.TRIGGER if lora else "", workflow_args=args,
-                                                long=int(opt("--draw", "1024")), sharpen=float(opt("--crisp", "0")))
+                                                long=int(opt("--draw", "1024")), sharpen=float(opt("--crisp", "0")),
+                                                wear=float(opt("--wear", "0")))
                 secs = time.time() - t0
                 name = f"{key.lower()}_s{st:.2f}_seed{seed}.png"
                 with open(os.path.join(out, name), "wb") as f:

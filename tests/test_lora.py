@@ -310,6 +310,16 @@ class Lora(unittest.TestCase):
         self.assertTrue((plain == model.texture).all())                 # as before, when not asked for
         self.assertGreater(sharp[:, :, :3].std(), plain[:, :, :3].std())
 
+    def test_weathered_roughens_and_dulls_and_nothing_else(self):
+        wall = np.full((64, 64, 3), (180, 90, 60), np.uint8)
+        ap = lora_eval.airepaint
+        self.assertTrue((ap.weathered(wall) == wall).all())
+        self.assertTrue((ap.weathered(wall, 0.15, seed=3) == ap.weathered(wall, 0.15, seed=3)).all())
+        self.assertGreater(ap.weathered(wall, 0.15).astype(float).std((0, 1)).mean(), 5)
+        dull = ap.weathered(wall, muted=0.5).astype(int)
+        self.assertLess(dull[0, 0, 0] - dull[0, 0, 2], 120 - 50)               # half the colour gone
+        self.assertAlmostEqual(dull.mean(), wall.mean(), delta=12)
+
     def test_crisp_sharpens_and_nothing_else(self):
         flat, rough = np.full((32, 32, 3), 90, np.uint8), picture(5)[:, :, :3]
         self.assertTrue((lora_eval.airepaint.crisp(flat) == flat).all())

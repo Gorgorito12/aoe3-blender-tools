@@ -249,6 +249,17 @@ gives 6 times in 100: at the line. What tells them is the drawing (hands, what t
 the paint. Show the sheets to someone who has never seen the pictures: an earlier set, made of the
 icons shown in the comparisons, was known by heart.
 
+Second round, on pictures the owner had not seen either:
+
+- **Icons, the best of four tries** (the one whose subject reads and whose hands and faces are right,
+  picked by eye): 28 of 48 right (58.3 %, 16 in 100 by guessing), so no longer told apart; two of the
+  eight taken for made were the game's own.
+- **Buildings, half of the made ones with `--wear 0.15`** (`airepaint.weathered`: a fine grain and 15 %
+  of the colour taken away, fitted on half the benchmark and checked on the other half, score 0.325 to
+  0.267): 36 of 60 right (60 %, at the line). No original was taken for made; 1 of 15 with wear was
+  caught (the grain shows as specks on white) against 5 of 15 without. Few pictures, so a sign, not a
+  proof. Soft stains at 8 to 32 px were tried too and dropped: they look like the shade of trees.
+
 ## Sizes
 
 A swatch is a **material at a distance**, not a close-up. The game shows about 21 pixels per unit

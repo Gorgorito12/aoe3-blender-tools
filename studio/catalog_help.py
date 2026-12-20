@@ -126,6 +126,11 @@ HELP = {
         'crisp': (
             "How much the paint is sharpened afterwards. 1 suits a LoRA of the original game. Default 0.",
             "Cuánto se afila la pintura después. 1 va bien con un LoRA del juego original. Por defecto 0."),
+        'wear': (
+            "Grain added and colour taken away after the sharpening. 0.15 suits a LoRA of the original game. "
+            "Default 0.",
+            "Grano que se añade y color que se quita después de afilar. 0.15 va bien con un LoRA del juego "
+            "original. Por defecto 0."),
         'lora': (
             "A file of ComfyUI's loras folder to repaint with. Empty: none.",
             "Un archivo de la carpeta loras de ComfyUI con el que repintar. Vacío: ninguno."),
