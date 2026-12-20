@@ -182,8 +182,8 @@ def tiles(w, h):
     return out
 
 
-def _sd_size(w, h):
-    s = SD_LONG / max(w, h)
+def _sd_size(w, h, long=SD_LONG):
+    s = long / max(w, h)
     return max(64, int(round(h * s / 64)) * 64), max(64, int(round(w * s / 64)) * 64)
 
 
@@ -204,9 +204,20 @@ def _feather(w, h, tile, full_w, full_h):
     return wy[:, None] * wx[None, :]
 
 
+def crisp(rgb, amount=1.0):
+    """The picture sharpened at the scale of one pixel (an unsharp mask), as the original game's
+    textures were after they were reduced. For paint already at the size the game uses."""
+    a = np.asarray(rgb, np.float32)
+    p = np.pad(a, ((1, 1), (1, 1), (0, 0)), mode="edge")
+    rows = p[:-2] + 2 * p[1:-1] + p[2:]
+    soft = (rows[:, :-2] + 2 * rows[:, 1:-1] + rows[:, 2:]) / 16
+    return np.clip(a + float(amount) * (a - soft) + 0.5, 0, 255).astype(np.uint8)
+
+
 def repaint_region(rgb, client, *, prompt, negative=NEGATIVE, strength, seed, name="region",
-                   workflow_args=None):
-    """A repainted copy of an RGB region (H x W x 3 uint8), same size, mean colour kept."""
+                   workflow_args=None, long=SD_LONG):
+    """A repainted copy of an RGB region (H x W x 3 uint8), same size, mean colour kept. long: the
+    size its long side is painted at (a LoRA paints best at the size it was trained at)."""
     h, w = rgb.shape[:2]
     m = MARGIN
     padded = np.pad(rgb, ((m, m), (m, m), (0, 0)), mode="edge")
@@ -215,7 +226,7 @@ def repaint_region(rgb, client, *, prompt, negative=NEGATIVE, strength, seed, na
     wsum = np.zeros((ph, pw, 1), np.float32)
     for i, (x0, y0, x1, y1) in enumerate(tiles(pw, ph)):
         part = padded[y0:y1, x0:x1]
-        sh, sw = _sd_size(x1 - x0, y1 - y0)
+        sh, sw = _sd_size(x1 - x0, y1 - y0, long)
         up = np.clip(resize(part, sh, sw) + 0.5, 0, 255).astype(np.uint8)
         stored = client.upload(encode_png(up), f"aoe3bt_{name}_{i}.png")
         wf = comfy.repaint_workflow(stored, prompt=prompt, negative=negative, denoise=strength,
@@ -231,13 +242,17 @@ def repaint_region(rgb, client, *, prompt, negative=NEGATIVE, strength, seed, na
 
 
 def repaint(texture, model, client, *, strength=0.45, seed=1, regions=None, extra="", blend=1.0,
-            on_progress=None, workflow_args=None, guard=True, prompt=None, on_region=None):
+            on_progress=None, workflow_args=None, guard=True, prompt=None, on_region=None,
+            long=SD_LONG, sharpen=0.0):
     """(new texture, report): every region with a prompt repainted (or only `regions`), the alpha
     and the pixels under the player colour kept, blended with the original by `blend`.
 
     prompt: the user's own description of the material, in place of the built-in one (then a
     region without a built-in prompt is repainted too). on_region(texture): called with the
     texture so far after each region, for a live preview.
+
+    long: the size each tile is painted at; sharpen: how much the paint is sharpened afterwards
+    (see `crisp`). A LoRA of the original game's hand wants 512 and 1.
 
     guard: a region whose edges moved (`edge_shift` not (0, 0): SDXL redrew a window or the tile
     rows) is repainted again at GUARD_FACTOR of the strength, and kept as it was if they still
@@ -265,16 +280,18 @@ def repaint(texture, model, client, *, strength=0.45, seed=1, regions=None, extr
         src = tex[y0:y1, x0:x1, :3]
         used, note = strength, None
         new = repaint_region(src, client, prompt=prompt_for(material, extra), strength=used,
-                             seed=seed + 101 * idx, name=name, workflow_args=workflow_args)
+                             seed=seed + 101 * idx, name=name, workflow_args=workflow_args, long=long)
         if guard and edge_shift(src, new) != (0, 0):
             used = round(strength * GUARD_FACTOR, 3)
             new = repaint_region(src, client, prompt=prompt_for(material, extra), strength=used,
-                                 seed=seed + 101 * idx, name=name, workflow_args=workflow_args)
+                                 seed=seed + 101 * idx, name=name, workflow_args=workflow_args, long=long)
             note = f"edges moved: repainted at {used}"
             if edge_shift(src, new) != (0, 0):
                 report.append({"region": name, "skipped": "edges moved even at a lower strength: kept",
                                "seconds": round(time.time() - t0, 1)})
                 continue
+        if sharpen:
+            new = crisp(new, sharpen)
         mix = (src.astype(np.float32) * (1 - blend) + new.astype(np.float32) * blend + 0.5).astype(np.uint8)
         keep = tex[y0:y1, x0:x1, 3] < 255                         # the player colour's pixels
         mix[keep] = src[keep]

@@ -247,8 +247,10 @@ validators print emoji, and `-I` ignores PYTHONIOENCODING.
   never copy one, and nothing of them goes into the repository.
 - AI repaint: the tests never need a GPU (they use `tests/fake_comfy.py`); never commit a model
   or an AI-generated image other than the examples; never use a community checkpoint or LoRA
-  without reading its licence. ComfyUI is at `C:\ComfyUI\ComfyUI_windows_portable` on the
-  user's PC.
+  without reading its licence. ComfyUI for this work is at `C:\Users\yeiso\AoE3Arte\ComfyUI`
+  (its own venv; start it with `arrancar_comfyui.sh` beside it, port **8189**; ai-toolkit, the
+  models, datasets, LoRAs and results are in that folder too). A ComfyUI on 8188 is another
+  project's: never stop it, and never train while it is busy.
 - Material swatches come only through `tools/fetch_materials.py`, from a source whose licence page
   states CC0 (it checks before writing); never a texture from the game or a mod. Keep each
   swatch small (256 px; the zip stays under 6 MB, `build_zip.py` checks).
@@ -314,6 +316,11 @@ validators print emoji, and `-I` ignores PYTHONIOENCODING.
   the presets' textures are from the mod's. A profile names no file and no folder of the mod
   (`tests/test_profile.py`); reports, contact sheets, LoRA datasets and LoRAs name or contain its
   art and live outside the repository (`survey/` is ignored, the rest in the cache).
+- A LoRA of the **original game's** hand is allowed (the owner's decision, 2026-12-19), trained
+  only on `Art1.bar` to `Art5.bar` of the installed game (`tools/stock_textures.py` checks their
+  bytes) and never on a mod's art. Its dataset, sheets, benchmark pictures and the LoRA never go
+  into a repository; `tools/lora_stock.json` and `tools/lora_benchmark*.json` hold names and words
+  only. A texture of the benchmark, or like one, never trains (`tests/test_lora.py`).
 - Props, sets and settlements: `core/styles/props/` (the PROP style: `recipes.py` declares map
   objects and treasures, `__init__.py` places their cargo with the African composer and holds
   them to the game's own prop budgets, `sets.py` builds prop sets on one atlas) reuses

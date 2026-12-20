@@ -1,0 +1,1668 @@
+{
+ "_": "Written by a person looking at tools/stock_textures.py --sheets: names only, never a picture. Paths are the original game's, below art.",
+ "leave_out": [
+  "buildings\\discovery\\discovery_icon_64x64",
+  "buildings\\factory\\shared_factory_icon_64x64",
+  "buildings\\fort\\fort",
+  "buildings\\gold_mine\\mining_site_icon",
+  "buildings\\native_civs\\capitol\\az\\az_capitol_age1",
+  "buildings\\native_civs\\corral\\corral_age1",
+  "buildings\\native_civs\\dance_pit\\temp_surface",
+  "buildings\\native_civs\\dock\\dock_age1",
+  "buildings\\native_civs\\farm\\farm_age1",
+  "buildings\\native_civs\\market\\market_age1",
+  "buildings\\town_center\\east\\age_2\\east_tc_age2_damage",
+  "buildings\\trading_post\\trading_post_silkroad_came_alphal",
+  "buildings\\unique_buildings\\blockhouse_2age",
+  "buildings\\unique_buildings\\blockhouse_icon_64x64",
+  "buildings\\unique_buildings\\w_bank_icon_64x64",
+  "effects\\chiefpower\\icon_artillery",
+  "homecity\\buildings_east\\ee_academy_a",
+  "homecity\\buildings_east\\generic_eastern_02",
+  "homecity\\buildings_west\\british hc musketeer",
+  "homecity\\homecity_units\\hc_indian_soldier\\homecity_soldier_colour",
+  "homecity\\homecity_units\\indian_girl\\indian_girl_color",
+  "homecity\\iroquois\\native_villager\\native_villager",
+  "nuggets\\asian\\sea_lion_rock\\seal_diffuse",
+  "terrain\\resources\\beaver_lodge\\beaver_lodge_icon",
+  "terrain\\resources\\cotton\\cotton_icon_64x64",
+  "terrain\\resources\\sugar_cane\\sugar_cane_icon_64x64",
+  "terrain\\resources\\tobacco\\tobacco_icon_64x64",
+  "terrain\\silver_ore\\silver_ore_icon_64x64",
+  "terrain\\trees\\palm_icon_64x64",
+  "terrain\\trees\\pine_icon_64x64",
+  "ui\\techs\\admiralty\\admiralty",
+  "ui\\techs\\asians\\honored_chokuno",
+  "ui\\techs\\baratcu_corps\\baratcu_corps_64x64",
+  "ui\\techs\\basket_weaving\\basket_weaving",
+  "ui\\techs\\brown_bess\\brown_bess_64x64",
+  "ui\\techs\\carabineer\\carabineer_64x64",
+  "ui\\techs\\caracole\\caracole_64x64",
+  "ui\\techs\\carib_kasiri_beer\\carib_kasiri_beer",
+  "ui\\techs\\cavalry_life_guard\\cavalry_life_guard_64x64",
+  "ui\\techs\\cavalry_rusthall\\cavalry_rusthall_64x64",
+  "ui\\techs\\champion_horse_archer\\champion_horse_archer_64x64",
+  "ui\\techs\\champion_jaguar_warrior\\champion_jaguar_warrior_64x64",
+  "ui\\techs\\champion_mantlet\\champion_mantlet_64x64",
+  "ui\\techs\\champion_nootka\\champion_nootka",
+  "ui\\techs\\champion_sharktooth_bowman\\champion_sharktooth_bowman_64x64",
+  "ui\\techs\\cherokee_syllabary\\cherokee_syllabary",
+  "ui\\techs\\cherokee_war_dance\\cherokee_war_dance",
+  "ui\\techs\\chinampa\\chinampa_64x64",
+  "ui\\techs\\coffee_trade\\coffee_trade_64x64",
+  "ui\\techs\\colonialize\\colonialize",
+  "ui\\techs\\comanche_trade_language\\comanche_trade_language",
+  "ui\\techs\\coraza_lanza\\coraza_lanza_64x64",
+  "ui\\techs\\corned_powder\\corned_powder_64x64",
+  "ui\\techs\\coureur_milice\\coureur_milice",
+  "ui\\techs\\cree_kinship\\cree_kinship",
+  "ui\\techs\\econmedia manor\\econmedia manor_64x64",
+  "ui\\techs\\elite_hand_infantry\\elite_hand_infantry_64x64",
+  "ui\\techs\\elite_heavy_cavalry\\elite_heavy_cavalry_64x64",
+  "ui\\techs\\elite_light_cavalry\\elite_light_cavalry_64x64",
+  "ui\\techs\\elite_native_warrior\\elite_native_warrior_64x64",
+  "ui\\techs\\elite_ranged_infantry\\elite_ranged_infantry_64x64",
+  "ui\\techs\\flint_lock\\flint_lock_64x64",
+  "ui\\techs\\florence\\florence_64x64",
+  "ui\\techs\\frederick_reforms\\frederick_reforms_64x64",
+  "ui\\techs\\garde_imperial\\garde_imperial_64x64",
+  "ui\\techs\\garland_wars\\garland_wars_64x64",
+  "ui\\techs\\genoa\\genoa_64x64",
+  "ui\\techs\\great_coat\\great_goat_64x64",
+  "ui\\techs\\green_corn_dance\\green_corn_dance_64x64",
+  "ui\\techs\\guard_hand_infantry\\guard_hand_infantry_64x64",
+  "ui\\techs\\guard_heavy_cavalry\\guard_heavy_cavalry_64x64",
+  "ui\\techs\\guard_light_cavalry\\guard_light_cavalry_64x64",
+  "ui\\techs\\guard_ranged_infantry\\guard_ranged_infantry_64x64",
+  "ui\\techs\\gustavus_volley\\gustavus_volley_64x64",
+  "ui\\techs\\hc_arsenal1\\hc_arsenal1",
+  "ui\\techs\\hc_arsenal2\\hc_arsenal2",
+  "ui\\techs\\hc_balloons\\hc_balloons",
+  "ui\\techs\\hc_better_buckets\\hc_better_buckets",
+  "ui\\techs\\hc_better_combat\\hc_better_combat",
+  "ui\\techs\\hc_cannon_works\\hc_open_cannon_works",
+  "ui\\techs\\hc_church1\\hc_church1",
+  "ui\\techs\\hc_church2\\hc_church2",
+  "ui\\techs\\hc_coin1\\hc_coin1",
+  "ui\\techs\\hc_coin_trickle\\hc_coin_trickle",
+  "ui\\techs\\hc_establish_field_hospital\\establish_field_hospital",
+  "ui\\techs\\hc_food1\\hc_food1",
+  "ui\\techs\\hc_food_crate1\\hc_food_crate1",
+  "ui\\techs\\hc_game_market\\hc_game_market",
+  "ui\\techs\\hc_hero_admiral\\hc_hero_admiral",
+  "ui\\techs\\hc_hero_archeologist\\hc_hero_archeologist",
+  "ui\\techs\\hc_hero_banker\\hc_hero_banker",
+  "ui\\techs\\hc_hero_engineer\\hc_hero_engineer",
+  "ui\\techs\\hc_hero_explorerdog\\hc_hero_explorerdog",
+  "ui\\techs\\hc_hero_fencer\\hc_hero_fencer_64x64.",
+  "ui\\techs\\hc_hero_miner\\hc_hero_miner",
+  "ui\\techs\\hc_hero_nativediplomat\\hc_hero_nativediplomat",
+  "ui\\techs\\hc_hero_second_explorerdog\\hc_hero_second_explorerdog",
+  "ui\\techs\\hc_hero_sharpshooter\\hc_hero_sharpshooter",
+  "ui\\techs\\hc_hero_trapper\\hc_hero_trapper",
+  "ui\\techs\\hc_italy_milan\\milan_64x64",
+  "ui\\techs\\hc_italy_naples\\naples_64x64",
+  "ui\\techs\\hc_italy_venice\\venice_64x64",
+  "ui\\techs\\hc_mercs1\\hc_mercenaries1",
+  "ui\\techs\\hc_mercs2\\hc_mercenaries2",
+  "ui\\techs\\hc_mercs3\\hc_mercenaries3",
+  "ui\\techs\\hc_nwtc\\hc_open_nwtc",
+  "ui\\techs\\hc_politicians\\tycoon",
+  "ui\\techs\\hc_rendering_plant\\hc_redering_plant",
+  "ui\\techs\\hc_riding_school\\hc_open_riding_school",
+  "ui\\techs\\hc_siena\\icon_hc_siena_64x64",
+  "ui\\techs\\hc_silver_smith\\hc_silversmith",
+  "ui\\techs\\hc_spice_refinery\\hc_spice_refinery",
+  "ui\\techs\\hc_wood1\\hc_wood1",
+  "ui\\techs\\hc_wood_crate1\\hc_wood_crate1",
+  "ui\\techs\\hc_wood_trickle\\hc_wood_trickle",
+  "ui\\techs\\heavy_infantry_damage",
+  "ui\\techs\\holy_mother_russian\\holy_mother_russian",
+  "ui\\techs\\howitzer\\howitzer_64x64",
+  "ui\\techs\\hudson_bay_company\\hudson_bay_company_64x64",
+  "ui\\techs\\imperial_culverin\\imperial_culverins",
+  "ui\\techs\\imperial_rabaulds\\imperial_rabaulds",
+  "ui\\techs\\incan_chasquis_messengers\\incan_chasquis_messengers",
+  "ui\\techs\\incan_metalworking\\incan_metalworking",
+  "ui\\techs\\incan_roadbuilding\\incan_roadbuilding",
+  "ui\\techs\\industrialize\\industrialize",
+  "ui\\techs\\infantry_life_guard\\infantry_life_guard_64x64",
+  "ui\\techs\\infantry_rote\\infantry_rote_64x64",
+  "ui\\techs\\iron_mongery\\iron_mongery",
+  "ui\\techs\\iroquois_league\\iroquois_league_64x64",
+  "ui\\techs\\jinetes\\jinetes_64x64",
+  "ui\\techs\\lacrosse\\lacrosse_64x64",
+  "ui\\techs\\linnaeus_academy\\linnaeus_academy_64x64",
+  "ui\\techs\\long_lines\\long_lines_64x64",
+  "ui\\techs\\maximillian_armor\\maximillian_armor_64x64",
+  "ui\\techs\\maya_calendar\\maya_calendar",
+  "ui\\techs\\maya_cotton_armor\\maya_cotton_armor",
+  "ui\\techs\\mechanical_loom\\mechanical_loom_64x64",
+  "ui\\techs\\medicine\\medicine_64x64",
+  "ui\\techs\\military_drummers\\military_drummers_64x64",
+  "ui\\techs\\miri_levandat\\miri_levandat",
+  "ui\\techs\\morning_wars\\morning_wars_64x64",
+  "ui\\techs\\nassau_linear_tactics\\nassau_linear_tactics_64x64",
+  "ui\\techs\\national_mint\\national_mint",
+  "ui\\techs\\new_model_army\\new_model_army_64x64",
+  "ui\\techs\\nootka_bark_clothing\\nootka_bark_clothing",
+  "ui\\techs\\nootka_harpoon\\nootka_harpoon",
+  "ui\\techs\\paper_cartridge\\paper_cartridge_64x64",
+  "ui\\techs\\pelt_carroting\\pelt_carroting",
+  "ui\\techs\\pitosi_silver\\pitosi_silver",
+  "ui\\techs\\printing_press\\printing_press_64x64",
+  "ui\\techs\\prussian_needle_gun\\prussian_needle_gun_64x64",
+  "ui\\techs\\rampart\\rampart_64x64",
+  "ui\\techs\\redcoat\\redcoat_64x64",
+  "ui\\techs\\religious_freedom\\religious_freedom_64x64",
+  "ui\\techs\\richelieu_regiments\\richelieu_regiments_64x64",
+  "ui\\techs\\riding_boots\\riding_boots_64x64",
+  "ui\\techs\\rifling\\rifling_64x64",
+  "ui\\techs\\seed_drill\\seed_drill_64x64",
+  "ui\\techs\\selective_breed\\selective_breed_64x64",
+  "ui\\techs\\siege_cannon\\siege_cannon_64x64",
+  "ui\\techs\\silk_road\\silk_road_64x64",
+  "ui\\techs\\sioux_horse_trading\\sioux_horse_trading",
+  "ui\\techs\\sioux_hunting_grounds\\sioux_hunting_grounds",
+  "ui\\techs\\spyglass\\spyglass_64x64",
+  "ui\\techs\\steam_engine\\steam_engine_64x64",
+  "ui\\techs\\stone_walls\\stone_walls_64x64",
+  "ui\\techs\\tea_trade\\tea_trade_64x64",
+  "ui\\techs\\team_cavalry_damage",
+  "ui\\techs\\telegraph\\telegraph_64x64",
+  "ui\\techs\\telescope\\telescope_64x64",
+  "ui\\techs\\tercio\\tercio_64x64",
+  "ui\\techs\\textile_craftsmanship\\textile_craftsmanship_64x64",
+  "ui\\techs\\three-point_suspension\\three_point_suspension_64x64",
+  "ui\\techs\\toledo_swords\\toledo_swords",
+  "ui\\techs\\trace_italienne\\trace_italienne_64x64",
+  "ui\\techs\\trade_language\\trade_language_64x64",
+  "ui\\techs\\trunion\\trunion_64x64",
+  "ui\\techs\\vauban_fortress\\vauban_fortress_64x64",
+  "ui\\techs\\veteran_hand_infantry\\verteran_hand_infantry_64x64",
+  "ui\\techs\\veteran_heavy_cavalry\\veteran_heavy_cavalry_64x64",
+  "ui\\techs\\veteran_light_cavalry\\veteran_light_cavalry_64x64",
+  "ui\\techs\\veteran_ranged_infantry\\veteran_ranged_infantry_64x64",
+  "ui\\techs\\voltigeur\\voltigeur_64x64",
+  "ui\\techs\\waardgelders\\waardgelders_64x64",
+  "ui\\techs\\watch_tower\\watch_tower_64x64",
+  "ui\\techs\\wilderness_lore\\wilderness_lore_64x64",
+  "ui\\trade_route\\trade_route_1_portrait",
+  "ui\\trade_route\\trade_route_2_portrait",
+  "ui\\trade_route\\trade_route_3_portrait",
+  "units\\animals\\beluga\\beluga_icon_64x64",
+  "units\\animals\\bison\\bison_icon",
+  "units\\animals\\capybara\\capybara_icon",
+  "units\\animals\\dog\\dog_icon_64x64",
+  "units\\animals\\heron\\heron_icon_64x64",
+  "units\\animals\\javelina\\javelina_icon_64x64",
+  "units\\animals\\orca\\orca_icon_64x64",
+  "units\\animals\\osprey\\osprey_icon_64x64",
+  "units\\animals\\puma\\puma_icon_64x64",
+  "units\\animals\\seagull\\seagull_icon_64x64",
+  "units\\animals\\sheep\\sheep_icon",
+  "units\\animals\\snow_owl\\snow_owl_icon",
+  "units\\animals\\tapir\\tapir_icon",
+  "units\\animals\\turkey\\turkey_icon_64x64",
+  "units\\artillery\\gatling_gun\\gatling_gun_icon_64x64",
+  "units\\artillery\\great_bombard\\t_bomb_icon_64x64",
+  "units\\asians\\eggs\\monster_ice_cream_truck\\monster_ice_cream_truck",
+  "units\\cavalry\\elmeti\\elmeti_icon",
+  "units\\cavalry\\light_cavalry\\learicorn",
+  "units\\explorers\\unique_explorers\\s_conquistador_icon_64x64",
+  "units\\infantry\\pikeman\\pikeman_15",
+  "units\\infantry\\swordsman\\east_swordsman_icon_64x64",
+  "units\\infantry\\swordsman\\med_swordsman_icon_64x64",
+  "units\\infantry\\unique_infantry\\g_zweihander_icon_64x64",
+  "units\\infantry_ranged\\grenadier\\east_grenadier_icon_64x64",
+  "units\\infantry_ranged\\grenadier\\west_grenadier_icon_64x64",
+  "units\\infantry_ranged\\unique_infantry_ranged\\fusilier_icon",
+  "units\\infantry_ranged\\unique_infantry_ranged\\m_mongol_icon_64x64",
+  "units\\natives\\holcan_spearman_icon_64x64",
+  "units\\natives\\knife_fighter_icon",
+  "units\\naval\\canoe\\i_canoe_icon_64x64",
+  "units\\naval\\galleon\\galleon_icon",
+  "units\\naval\\privateer\\privateer_icon",
+  "units\\priests\\missionaries\\med_missionary_icon_64x64",
+  "units\\priests\\missionaries\\s_missionary_icon_64x64",
+  "units\\priests\\unique_priests\\t_imam_icon_64x64",
+  "units\\spc\\queen_elizabeth\\queen_elizabeth_icon_64x64",
+  "units\\spc\\white_buffalo\\white_buffalo_icon",
+  "units\\spc\\white_buffalo\\white_buffalo_portrait",
+  "units\\squad\\drummer\\drummer_icon",
+  "units\\trade\\travois_icon",
+  "units\\trains\\track_icon_64x64",
+  "units\\villagers\\t_villager_icon_64x64"
+ ],
+ "materials": {
+  "red-stained wooden planks, weathered grey plank roof, pale stone blocks": [
+   "buildings\\arsenal\\east\\age_2\\east_arsenal_age2",
+   "buildings\\artillery_depot\\east\\age_2\\east_artillery_depot_age2",
+   "buildings\\barracks\\east\\age_2\\east_barracks_age2",
+   "buildings\\dock\\east\\age_2\\e_dock_2"
+  ],
+  "orange brick with white stone corners, grey slate roof": [
+   "buildings\\arsenal\\east\\age_3\\east arsenal age3"
+  ],
+  "cracked cream plaster, terracotta roof tiles": [
+   "buildings\\arsenal\\med\\age_2\\med_arsenal_age2",
+   "buildings\\artillery_depot\\med\\age_2\\med_artillery_depot_age2",
+   "buildings\\barracks\\med\\age_2\\med_barracks_age2",
+   "buildings\\dock\\med\\age_2\\med_dock_age2",
+   "buildings\\fort\\med_fort",
+   "buildings\\house\\med\\age_2\\med_house_age2",
+   "buildings\\livestock pen\\med\\age_2\\med_livestock_age2",
+   "buildings\\market\\med\\age_2\\med_market_age2",
+   "buildings\\mill\\med\\age_2\\med_mill_age2",
+   "buildings\\stables\\med\\age_2\\med_stables_age2",
+   "buildings\\town_center\\med\\age_2\\med_tc_age2"
+  ],
+  "pale green plaster, terracotta roof tiles, ivy": [
+   "buildings\\arsenal\\med\\age_3\\med_arsenal_age3",
+   "buildings\\artillery_depot\\med\\age_3\\med_artillery_depot_age3",
+   "buildings\\barracks\\med\\age_3\\med_barracks_age3",
+   "buildings\\capitol\\med\\age_3\\med_capitol_age3",
+   "buildings\\dock\\med\\age_3\\med_dock_age3",
+   "buildings\\house\\med\\age_3\\med_house_age3",
+   "buildings\\livestock pen\\med\\age_3\\med_livestock_age3",
+   "buildings\\market\\med\\age_3\\med_market_age3",
+   "buildings\\mill\\med\\age_3\\med_mill_age3",
+   "buildings\\plantation\\med\\age2\\med_plantation_age2",
+   "buildings\\stables\\med\\age_3\\med_stables_age3"
+  ],
+  "cream plaster with brown timber framing, brown wooden shingles": [
+   "buildings\\arsenal\\west\\age_2\\west_arsenal_age2",
+   "buildings\\artillery_depot\\west\\age_2\\west_artillerydepot_age2",
+   "buildings\\barracks\\west\\age_2\\west_barrack_age2",
+   "buildings\\house\\west\\age_2\\house_west_age2",
+   "buildings\\livestock pen\\west\\age_2\\west_livestock_age2",
+   "buildings\\market\\west\\age_2\\west_market_age2",
+   "buildings\\mill\\west\\age_2\\west_mill_age2",
+   "buildings\\plantation\\west\\west_plantation_age3",
+   "buildings\\stables\\west\\age_2\\west_stables_age2",
+   "buildings\\town_center\\west\\age_2\\west_tc_age2",
+   "homecity\\buildings_west\\generic_academy1",
+   "homecity\\buildings_west\\generic_academy4",
+   "homecity\\buildings_west\\generic_building_01_colormap"
+  ],
+  "white stone blocks, orange brick, green metal roof": [
+   "buildings\\arsenal\\west\\age_3\\west arsenal age3"
+  ],
+  "cream plaster with brown timber framing, terracotta roof tiles, rubble stone": [
+   "buildings\\arsenal\\west\\age_3\\west_arsenal_age3",
+   "buildings\\artillery_depot\\west\\age_3\\west_artillery_depot_3age",
+   "buildings\\artillery_depot\\west\\age_3\\west_artillerydepot_age3",
+   "buildings\\barracks\\west\\age_3\\west_barracks_age3",
+   "buildings\\capitol\\west\\age_3\\west_capitol_age3",
+   "buildings\\dock\\west\\age_3\\west_dock_age3",
+   "buildings\\factory\\west\\west_factory_age3",
+   "buildings\\house\\west\\age_1\\west_house_1age",
+   "buildings\\house\\west\\age_3\\house_west_age3",
+   "buildings\\livestock pen\\west\\age_3\\west_livestock_age3",
+   "buildings\\market\\west\\age_3\\west_market_age3",
+   "buildings\\mill\\west\\age_3\\west_mill_age3",
+   "buildings\\stables\\west\\age_3\\west_stables_age3",
+   "buildings\\town_center\\west\\age_3\\west_tc_age3",
+   "homecity\\buildings_west\\newhse1st2",
+   "homecity\\buildings_west\\newhse3rdbldg2",
+   "homecity\\buildings_west\\west hc market"
+  ],
+  "stone and yellow planks, black slate roof": [
+   "buildings\\artillery_depot\\east\\age_3\\east_artillery_depot_3age"
+  ],
+  "cream plaster panels in a dark timber frame, dark roof tiles, rubble stone": [
+   "buildings\\asian_civs\\bansho\\age_2\\japan_bansho_age2",
+   "buildings\\asian_civs\\bansho\\age_4\\japan_bansho_age4",
+   "buildings\\asian_civs\\castle\\japan\\japanese_castle_age2",
+   "buildings\\asian_civs\\castle\\japan\\japanese_castle_age4",
+   "buildings\\asian_civs\\dojo\\japan\\age_4\\japan_dojo_age4",
+   "buildings\\asian_civs\\monastery\\japan\\age_1\\japan_monastery_age1",
+   "buildings\\asian_civs\\monastery\\japan\\age_2\\japan_monastery_age2",
+   "buildings\\asian_civs\\monastery\\japan\\age_4\\japan_monastery_age4",
+   "buildings\\asian_civs\\shrine\\age_1\\japan_shrine_age1",
+   "buildings\\asian_civs\\shrine\\age_2\\japan_shrine_age2",
+   "buildings\\asian_civs\\shrine\\age_4\\japan_shrine_age4",
+   "buildings\\asian_civs\\stable\\japan\\age_2\\japan_stable_age02_diffuse",
+   "buildings\\asian_civs\\stable\\japan\\age_4\\japan_stable_age04_diffuse",
+   "buildings\\asian_civs\\town_center\\japan\\age_1\\japan_towncenter_age1",
+   "buildings\\native_settlement\\jesuit_asian",
+   "buildings\\native_settlement\\zen",
+   "homecity\\japan\\japan_fillerbuilding01",
+   "homecity\\japan\\japan_fillerbuilding02",
+   "homecity\\japan\\tallbuilding01"
+  ],
+  "grey carved stone blocks, weathered wood": [
+   "buildings\\asian_civs\\barracks\\india\\age_2\\india_barracks_age2",
+   "buildings\\asian_civs\\caravanserai\\india\\age_2\\india_caravanserai_age2",
+   "buildings\\asian_civs\\castle\\indian\\india_castle_age2_diffuse",
+   "buildings\\asian_civs\\dock\\india\\india_2\\india_dock_age2",
+   "buildings\\asian_civs\\house_indian\\house_age_2_diffuse",
+   "buildings\\asian_civs\\monastery\\india\\age_2\\india_monastery_age2_diffuse",
+   "buildings\\asian_civs\\rice_paddy\\india\\age_2\\india_ricepaddy_age2",
+   "buildings\\asian_civs\\town_center\\india\\age_2\\india_towncenter_age2",
+   "buildings\\asian_civs\\trade_market\\india\\age_2\\india_market_age2",
+   "buildings\\wonders\\charminar_gate\\charminar_gate",
+   "buildings\\wonders\\karni_mata\\karni_mata"
+  ],
+  "white carved marble, brass and gold details": [
+   "buildings\\asian_civs\\barracks\\india\\age_4\\india_barracks_age4",
+   "buildings\\asian_civs\\caravanserai\\india\\age_4\\india_caravanserai_age4",
+   "buildings\\asian_civs\\castle\\indian\\india_castle_age4_diffuse",
+   "buildings\\asian_civs\\consulate\\india\\age_4\\india_consulate_age4_diffuse",
+   "buildings\\asian_civs\\house_indian\\house_age_4_diffuse",
+   "buildings\\asian_civs\\monastery\\india\\age_4\\india_monastery_age4_diffuse",
+   "buildings\\asian_civs\\rice_paddy\\india\\age_4\\india_ricepaddy_age4",
+   "buildings\\asian_civs\\town_center\\india\\age_4\\india_towncenter_age4",
+   "buildings\\asian_civs\\trade_market\\india\\age_4\\india_market_age4",
+   "buildings\\native_settlement\\udasi",
+   "buildings\\wonders\\taj_mahal\\taj_mahal",
+   "homecity\\india\\taj_building01",
+   "homecity\\india\\taj_mahal_diffuse02",
+   "homecity\\india\\waterbuilding01"
+  ],
+  "rubble stone, dark wooden planks": [
+   "buildings\\asian_civs\\castle\\china\\china_castle_age1\\china_castle_age1",
+   "buildings\\asian_civs\\spc\\japanese_fort\\japanese_fort\\japanese_fort_corner\\japanese_ft_corner",
+   "buildings\\asian_civs\\spc\\japanese_fort\\japanese_fort\\japanese_fort_wall_large\\japanese_ft_wall_large",
+   "buildings\\asian_civs\\spc\\japanese_fort\\japanese_fort\\japanese_fort_wall_stable\\japanese_ft_wall_stable"
+  ],
+  "rubble stone, dark red roof tiles, grey plaster": [
+   "buildings\\asian_civs\\castle\\china\\china_castle_age2\\chinese_castle_age2",
+   "buildings\\asian_civs\\castle\\china\\china_castle_age4\\china_castle_age4"
+  ],
+  "pink sandstone blocks, weathered wood": [
+   "buildings\\asian_civs\\castle\\indian\\india_castle_age1_diffuse",
+   "buildings\\asian_civs\\consulate\\india\\age_1\\india_consulate_age1_diffuse",
+   "buildings\\asian_civs\\house_indian\\house_age_1_diffuse",
+   "buildings\\asian_civs\\monastery\\india\\age_1\\india_monastery_age1_diffuse",
+   "buildings\\asian_civs\\rice_paddy\\india\\age_1\\india_ricepaddy_age1",
+   "buildings\\asian_civs\\sacred_field\\age_1\\india_sacredfield_age1",
+   "buildings\\asian_civs\\trade_market\\india\\age_1\\india_market_age1"
+  ],
+  "red lacquered wood, gold trim, glazed roof tiles": [
+   "buildings\\asian_civs\\castle_regicide\\castle_regicide",
+   "buildings\\wonders\\confucian_academy\\confucian_academy",
+   "buildings\\wonders\\imperial_palace\\imperial_palace",
+   "buildings\\wonders\\summer_palace\\summer_palace",
+   "buildings\\wonders\\temple_of_heaven\\temple_of_heaven",
+   "buildings\\wonders\\torii_gates\\torii_gates",
+   "buildings\\wonders\\torii_gates\\torii_gates_constuction"
+  ],
+  "dark red roof tiles, brick and dark timber": [
+   "buildings\\asian_civs\\consulate\\china\\age_2\\china_consulate_age2_diffuse",
+   "buildings\\asian_civs\\consulate\\china\\age_4\\china_consulate_age4_diffuse"
+  ],
+  "brown wooden shingles, orange planks, rubble stone": [
+   "buildings\\asian_civs\\consulate\\japan\\age_1\\japan_consulate_age1",
+   "buildings\\asian_civs\\consulate\\japan\\age_4\\japan_consulate_age4_diffuse"
+  ],
+  "dark red roof tiles, green weathered planks, gilded dragon": [
+   "buildings\\asian_civs\\dock\\china\\age_2\\china_dock_age2",
+   "buildings\\asian_civs\\dock\\china\\age_4\\china_dock_age4"
+  ],
+  "mossy carved stone, weathered planks": [
+   "buildings\\asian_civs\\dock\\india\\india_1\\india_dock_age1",
+   "buildings\\asian_civs\\dock\\india\\india_4\\india_dock_age4"
+  ],
+  "dark wooden planks, cream plaster panels, fishing nets": [
+   "buildings\\asian_civs\\dock\\japan\\age_1\\japan_dock_age1",
+   "buildings\\asian_civs\\dock\\japan\\age_2\\japan_dock_age2",
+   "buildings\\asian_civs\\dock\\japan\\age_4\\japan_dock_age4"
+  ],
+  "green hedge with berries, white picket fence, tree bark": [
+   "buildings\\asian_civs\\grove\\grove",
+   "buildings\\asian_civs\\grove\\tree_juniper",
+   "buildings\\asian_civs\\orchard\\berrybush"
+  ],
+  "dark red roof tiles, red wooden columns, grey stone, gold ornaments": [
+   "buildings\\asian_civs\\monastery\\china\\age_1\\china_monastery_age1",
+   "buildings\\asian_civs\\monastery\\china\\age_2\\china_monastery_age2",
+   "buildings\\asian_civs\\monastery\\china\\age_4\\china_monastery_age4",
+   "buildings\\asian_civs\\town_center\\china\\age_2\\china_towncenter_age2",
+   "buildings\\asian_civs\\town_center\\china\\age_4\\china_towncenter_age4",
+   "buildings\\asian_civs\\war_academy\\age_2\\china_waracademy_age2",
+   "buildings\\asian_civs\\war_academy\\age_4\\china_waracademy_age4",
+   "homecity\\china\\boatbuilding",
+   "homecity\\china\\china_fillerbuilding01",
+   "homecity\\china\\china_fillerbuilding02",
+   "homecity\\china\\courtbuilding",
+   "homecity\\china\\waterbuilding",
+   "homecity\\china\\widebuilding",
+   "homecity\\japan\\boatbuilding01"
+  ],
+  "short grass with fallen leaves": [
+   "buildings\\asian_civs\\orchard\\orchard_grove_base",
+   "homecity\\iroquois\\homecity_grass_farshore",
+   "homecity\\iroquois\\homecity_grass_nearshore",
+   "homecity\\iroquois\\iro_grass_edging",
+   "homecity\\japan\\japan_homecity_grass01",
+   "homecity\\japan\\underbrush_grass01"
+  ],
+  "thatch, bamboo fence, green rice shoots": [
+   "buildings\\asian_civs\\rice_paddy\\china\\age_1\\china_ricepaddy_age1",
+   "buildings\\asian_civs\\rice_paddy\\china\\age_2\\china_ricepaddy_age2",
+   "buildings\\asian_civs\\rice_paddy\\japan\\age_1\\japan_ricepaddy_age1",
+   "buildings\\asian_civs\\rice_paddy\\japan\\age_2\\japan_ricepaddy_age2"
+  ],
+  "painted hides, woven cloth and feathers": [
+   "buildings\\asian_civs\\spc\\aztec_farm\\farm",
+   "buildings\\native_civs\\props_colony\\native_colony_props",
+   "buildings\\native_settlement\\native_props",
+   "buildings\\native_settlement\\native_trade_marker",
+   "homecity\\iroquois\\props\\blankets"
+  ],
+  "stone blocks with painted coloured bands": [
+   "buildings\\asian_civs\\spc\\aztec_temple\\igc_yp_aztec_temple",
+   "homecity\\aztec\\aztec_academy_temple_walls",
+   "homecity\\aztec\\aztec_academy_walls",
+   "homecity\\aztec\\aztec_academy_walls copy",
+   "homecity\\aztec\\aztec_academy_walls1",
+   "homecity\\aztec\\aztec_dock",
+   "homecity\\aztec\\aztec_fillerbldg_wall",
+   "homecity\\aztec\\aztec_plant_walls",
+   "homecity\\aztec\\aztec_templo_mayor_walls",
+   "homecity\\aztec\\brazier",
+   "homecity\\aztec\\city_borders",
+   "homecity\\aztec\\city_wall",
+   "homecity\\aztec\\gateway",
+   "homecity\\aztec\\gateway_2",
+   "homecity\\aztec\\small_temple"
+  ],
+  "brown brick and mossy stone wall, dark wooden gates": [
+   "buildings\\asian_civs\\spc\\indian_fort\\indian_fort walls\\indian_ft_corner",
+   "buildings\\asian_civs\\spc\\indian_fort\\indian_fort walls\\indian_ft_gate",
+   "buildings\\asian_civs\\spc\\indian_fort\\indian_fort walls\\indian_ft_wall_barracks",
+   "buildings\\asian_civs\\spc\\indian_fort\\indian_fort walls\\indian_ft_wall_large",
+   "buildings\\asian_civs\\spc\\indian_fort\\indian_fort walls\\indian_ft_wall_medium",
+   "buildings\\asian_civs\\spc\\indian_fort\\indian_fort walls\\indian_ft_wall_stable",
+   "buildings\\wall\\asian_gate\\asian_gate",
+   "buildings\\wall\\asian_wall_block",
+   "buildings\\wall\\indian_wall\\indian_wall_block",
+   "buildings\\wall\\indian_wall\\indian_wall_stone_gate"
+  ],
+  "brown wooden planks and shingles": [
+   "buildings\\asian_civs\\spc\\japanese_outpost\\asian_outpost\\asian_outpost",
+   "buildings\\cabin\\cabin",
+   "buildings\\outpost\\east\\outpost_generic",
+   "buildings\\outpost\\outpost_generic",
+   "buildings\\plantation\\east\\age2\\east_plantation_age2",
+   "buildings\\trading_post\\trading_post",
+   "buildings\\trading_post\\trading_post_age3"
+  ],
+  "canvas, crates, maps and cart wheels": [
+   "buildings\\asian_civs\\spc\\saltpeter_site\\saltpeter_diffuse",
+   "buildings\\trading_post\\asian_outpost_socket_diffuse",
+   "buildings\\trading_post\\east_india_company_diffuse",
+   "buildings\\trading_post\\trading_post_silkroad_diffuse",
+   "nuggets\\asian\\wagon\\nugget_wagon_asian"
+  ],
+  "baskets of fruit, spices and fish, dark timber, roof tiles": [
+   "buildings\\asian_civs\\trade_market\\china\\age_2\\china_market_age2",
+   "buildings\\asian_civs\\trade_market\\china\\age_4\\china_market_age4",
+   "buildings\\asian_civs\\trade_market\\japan\\age_1\\japan_market_age1",
+   "buildings\\asian_civs\\trade_market\\japan\\age_2\\japan_market_age2",
+   "buildings\\asian_civs\\trade_market\\japan\\age_4\\japan_market_age4"
+  ],
+  "cream felt, red lacquered doors, wooden planks": [
+   "buildings\\asian_civs\\village\\village_age_1_diffuse",
+   "buildings\\asian_civs\\village\\village_age_2_diffuse",
+   "buildings\\asian_civs\\village\\village_age_4_diffuse"
+  ],
+  "red lacquer, stone lanterns, moss and blossom": [
+   "buildings\\asian_props\\japanese_garden\\japanese_garden",
+   "buildings\\native_settlement\\native_settlement_accessories\\shaolin_accessories",
+   "buildings\\native_settlement\\native_settlement_accessories\\zen_accessories",
+   "buildings\\native_settlement\\shaolin_accessories"
+  ],
+  "painted clapboard siding, brown wooden shingles, grey doors": [
+   "buildings\\bakery\\bakery_diffuse_00",
+   "buildings\\feedstore\\feedstore_diffuse",
+   "buildings\\feedstore\\generalstore_diffuse",
+   "buildings\\generalstore\\generalstore_diffuse",
+   "buildings\\saloon\\saloon"
+  ],
+  "pale stone and cream plaster": [
+   "buildings\\bank\\west\\age_2\\west_bank_age2",
+   "homecity\\buildings_med\\belem_blue1",
+   "homecity\\buildings_med\\belem_blue2",
+   "homecity\\buildings_med\\gold_tower_blue",
+   "homecity\\buildings_med\\gold_tower_blue2"
+  ],
+  "wooden logs, planks and canvas roof": [
+   "buildings\\barracks\\barracks_generic",
+   "buildings\\dock\\dock_generic",
+   "buildings\\house\\house_generic_a",
+   "buildings\\house\\house_generic_c",
+   "buildings\\livestock pen\\generic\\g_livestock",
+   "buildings\\livestock pen\\generic_livestock",
+   "buildings\\market\\market_generic",
+   "buildings\\mill\\generic_mill",
+   "buildings\\mill\\generic_mill_a",
+   "buildings\\town_center\\towncenter_1age",
+   "buildings\\town_center\\towncenter_generic_a"
+  ],
+  "red-stained wooden planks, black slate roof": [
+   "buildings\\barracks\\east\\age_3\\east_barracks_age3",
+   "buildings\\dock\\east\\age_3\\e_dock_3"
+  ],
+  "yellow stone blocks, grey stone trim": [
+   "buildings\\barracks\\west\\age_2\\west_barracks_age2"
+  ],
+  "packed dirt and gravel": [
+   "buildings\\beaver_lodge\\beaverlodge",
+   "buildings\\factory\\med\\med_factory_grnd",
+   "buildings\\mill\\tilled_earth",
+   "buildings\\plantation\\plantation_grnd",
+   "buildings\\redoubt\\redoubt_diffuse",
+   "buildings\\trading_post\\mine_socket",
+   "buildings\\trading_post\\trading post socket",
+   "homecity\\aztec\\chinampas_dirt",
+   "homecity\\iroquois\\firepit_dirt",
+   "homecity\\russian\\rus_sidewalk_dirt",
+   "homecity\\sioux\\sioux_dirt",
+   "homecity\\sioux\\sioux_firepit_dirt"
+  ],
+  "log walls, rubble stone, dark shingles": [
+   "buildings\\blockhouse\\blockhouse_age1",
+   "buildings\\blockhouse\\blockhouse_age2",
+   "buildings\\blockhouse\\blockhouse_age3",
+   "buildings\\house\\west\\age_1\\west_house_g",
+   "buildings\\house\\west\\age_1\\west_house_g_2",
+   "buildings\\house\\west\\age_1\\west_house_g_3"
+  ],
+  "brown planks, slate roof, brass bell": [
+   "buildings\\capitol\\east\\age_3\\east_capitol_age3"
+  ],
+  "white stone facade, blue-grey slate roof": [
+   "buildings\\capitol\\west\\age_3\\capital age 3",
+   "buildings\\capitol\\west\\age_3\\capital age 3 version 2"
+  ],
+  "grey stone, stained glass windows, lead roof": [
+   "buildings\\church\\british_church_age2",
+   "buildings\\church\\british_church_age3",
+   "buildings\\church\\ottoman_church_age3",
+   "buildings\\church\\spanish_church_age3",
+   "homecity\\buildings_west\\cathedral_a",
+   "homecity\\buildings_west\\hc_cathedral_blue_white",
+   "homecity\\buildings_west\\hc_cathedral_red_gold"
+  ],
+  "red brick with white stone trim, slate roof": [
+   "buildings\\church\\dutch_church",
+   "buildings\\church\\dutch_church_age2",
+   "buildings\\church\\french_church_age2",
+   "buildings\\church\\german_church_age3",
+   "buildings\\church\\russian_church_age2",
+   "buildings\\church\\swedish_church",
+   "buildings\\factory\\east\\east_factory",
+   "homecity\\buildings_east\\ee_harbor_a_red",
+   "homecity\\buildings_east\\ee_harbor_blue_white1",
+   "homecity\\buildings_east\\ee_harbor_redgold1",
+   "homecity\\buildings_west\\dutch_eastindiatc_colormap1",
+   "homecity\\buildings_west\\dutch_eastindiatc_colormap2",
+   "homecity\\buildings_west\\generic_academy4_brick",
+   "homecity\\buildings_west\\manufacturing_plant_a",
+   "homecity\\buildings_west\\manufacturing_plant_c",
+   "homecity\\buildings_west\\manufacturing_plant_pink_gold",
+   "homecity\\buildings_west\\manufacturing_plant_red2"
+  ],
+  "dark brick, stained glass, slate roof": [
+   "buildings\\church\\german_church",
+   "buildings\\church\\german_church_age2"
+  ],
+  "cream stone facade with arched windows": [
+   "buildings\\church\\italy_church",
+   "buildings\\church\\portuguese_church",
+   "buildings\\church\\spanish_church",
+   "buildings\\church\\west_church_3age",
+   "buildings\\town_center\\west_towncenter_3age",
+   "homecity\\buildings_west\\generic_mansion1",
+   "homecity\\buildings_west\\hctesthse1_colormap",
+   "homecity\\buildings_west\\hctesthse2_colormap"
+  ],
+  "white plaster with red trim, green metal roof": [
+   "buildings\\church\\ottoman_church",
+   "buildings\\church\\russian_church"
+  ],
+  "grey stone, green copper roof": [
+   "buildings\\church\\ottoman_church_age2",
+   "buildings\\church\\russian_church_age3",
+   "homecity\\buildings_west\\dutch_cathedral_color1"
+  ],
+  "brown plaster, terracotta roof tiles, small windows": [
+   "buildings\\church\\porteguese_church_age2",
+   "buildings\\church\\spanish_church_age2",
+   "buildings\\town_center\\med\\age_3\\med_tc_age3"
+  ],
+  "gold coins and a wooden treasure chest": [
+   "buildings\\discovery\\chest",
+   "objects\\el_dorado\\el_dorado"
+  ],
+  "white plaster, terracotta roof tiles, weathered planks": [
+   "buildings\\dock\\med\\age_2\\m_dock_2",
+   "buildings\\mill\\med\\age_2\\m_mill_2",
+   "buildings\\mill\\med\\age_3\\m_mill_3",
+   "buildings\\spc\\dry_dock\\spc_dry_dock",
+   "buildings\\spc\\havana_port\\spc_port"
+  ],
+  "wooden planks, shingles and fishing nets": [
+   "buildings\\dock\\west\\age_2\\w_dock_2",
+   "buildings\\dock\\west\\age_2\\west_dock_age2",
+   "buildings\\dock\\west\\age_3\\w_dock_3",
+   "buildings\\livestock pen\\west\\age_2\\w_livestock_2",
+   "buildings\\livestock pen\\west\\age_3\\w_livestock_3",
+   "buildings\\mill\\w_mill_3age",
+   "buildings\\mill\\west_mill_3age",
+   "homecity\\british\\british_hc_dock",
+   "homecity\\buildings_west\\british hc dock",
+   "homecity\\buildings_west\\dock_a",
+   "homecity\\dutch\\dutch_dockhouse_color",
+   "homecity\\german\\german_hc_dock_colormap"
+  ],
+  "pale green stone with arches, terracotta roof tiles": [
+   "buildings\\factory\\med\\med_factory_age3",
+   "buildings\\factory\\med\\med_factory_colormap1"
+  ],
+  "crates, sacks and shop goods": [
+   "buildings\\feedstore\\generalstore_props_diffuse",
+   "buildings\\native_settlement\\native_site_asset_diffuse",
+   "buildings\\props_colony\\buckets_food",
+   "homecity\\buildings_west\\british_nwtc_blue1",
+   "homecity\\buildings_west\\british_nwtc_blue2",
+   "homecity\\buildings_west\\market_a",
+   "homecity\\spc\\market_01"
+  ],
+  "orange planks, weathered grey plank roof": [
+   "buildings\\fort\\east_fort",
+   "buildings\\livestock pen\\east\\age_2\\e_livestock_2",
+   "buildings\\market\\east\\age_2\\east_market_age2",
+   "buildings\\mill\\east_mill_age2",
+   "buildings\\stables\\east\\east_stable_2age",
+   "buildings\\town_center\\east\\age_2\\east_tc_age2"
+  ],
+  "grey rubble stone, half-timbered plaster, shingles": [
+   "buildings\\fort\\west_fort"
+  ],
+  "dark rock with veins of copper ore": [
+   "buildings\\gold_mine\\copper_mine_diffuse"
+  ],
+  "orange brown rock": [
+   "buildings\\gold_mine\\copper_mine_rocks",
+   "buildings\\gold_mine\\copper_mine_rocks_side"
+  ],
+  "mine rails, wooden planks, gold ore": [
+   "buildings\\gold_mine\\gold_mine"
+  ],
+  "blue-grey rock": [
+   "buildings\\gold_mine\\silver_mine_rocks",
+   "buildings\\gold_mine\\silver_mine_rocks_side"
+  ],
+  "grey shingles, rubble stone, planks": [
+   "buildings\\house\\east\\age_2\\east_house_2_1",
+   "buildings\\outpost\\frontier_outpost",
+   "buildings\\outpost\\outpost lvl2",
+   "buildings\\outpost\\outpost lvl3",
+   "buildings\\spc\\train_station\\train_stationb",
+   "buildings\\spc\\weapons_cache\\spc_weapons_cache"
+  ],
+  "yellow clapboard, thatch roof, black slate": [
+   "buildings\\house\\east\\age_2\\east_quarters_age2",
+   "buildings\\house\\east\\age_3\\east_quaters_age3"
+  ],
+  "cream plaster, yellow thatch": [
+   "buildings\\house\\west\\age_1\\west_quarters_age1"
+  ],
+  "half-timbered plaster, yellow stone, coloured slates": [
+   "buildings\\house\\west\\age_2\\west quarters age2 a",
+   "buildings\\house\\west\\age_2\\west quarters age2 b"
+  ],
+  "stone facades with shuttered windows, brown tiles": [
+   "buildings\\house\\west\\age_3\\west_quarters_age3",
+   "homecity\\buildings_west\\estate_a"
+  ],
+  "orange planks, black slate roof, white trim": [
+   "buildings\\livestock pen\\east\\age_3\\e_livestock_3",
+   "buildings\\market\\east\\age_3\\east_market_age3",
+   "buildings\\mill\\east_mill_age3",
+   "buildings\\stables\\east_stable_3age",
+   "buildings\\town_center\\east\\age_3\\east_tc_age3"
+  ],
+  "corn, chili peppers and woven baskets": [
+   "buildings\\market\\nat_market_generic"
+  ],
+  "painted hide, stitched leather": [
+   "buildings\\market\\sx_teepee",
+   "buildings\\native_civs\\corral\\native_corral",
+   "buildings\\native_civs\\corral\\native_corral_age1",
+   "buildings\\native_civs\\corral\\native_corral_age2",
+   "buildings\\native_civs\\corral\\native_corral_age4",
+   "buildings\\native_civs\\town_center\\lak\\lak_tc_2",
+   "buildings\\native_civs\\town_center\\lak\\lak_tc_4",
+   "buildings\\native_civs\\war_hut\\lak\\lak_war_hut_age2",
+   "buildings\\native_civs\\war_hut\\lak\\lak_war_hut_age4",
+   "buildings\\native_settlement\\tipi",
+   "buildings\\native_settlement\\tipi2",
+   "homecity\\sioux\\sm_teepee1",
+   "homecity\\sioux\\sm_teepee2",
+   "homecity\\sioux\\teepee_leather",
+   "homecity\\sioux\\teepee_leather2"
+  ],
+  "rows of green crops on dark soil": [
+   "buildings\\mill\\farmland"
+  ],
+  "mossy carved stone, dark slabs": [
+   "buildings\\native_civs\\dance_pit\\aztec_altar",
+   "buildings\\native_civs\\dock\\dock"
+  ],
+  "wooden logs and branches": [
+   "buildings\\native_civs\\dance_pit\\dance_pit_fire",
+   "buildings\\outpost\\outpost lvl1",
+   "buildings\\spc\\signal_fire\\spc_signal_fire",
+   "buildings\\trading_post\\trade_socket_age3",
+   "buildings\\trading_post\\trading_post_socket_age2"
+  ],
+  "grey adobe and rubble stone": [
+   "buildings\\native_civs\\house\\az\\az_house_1",
+   "buildings\\native_civs\\war_hut\\az\\az_war_hut_age1"
+  ],
+  "pale yellow carved stone, adobe, dark doorways": [
+   "buildings\\native_civs\\house\\az\\az_house_2",
+   "buildings\\native_civs\\nobles_hut\\nobles_hut_age2",
+   "buildings\\native_civs\\nobles_hut\\nobles_hut_age3",
+   "buildings\\native_civs\\town_center\\az\\az_tc_2",
+   "buildings\\native_civs\\war_hut\\az\\az_war_hut_age2"
+  ],
+  "ochre adobe with painted bands": [
+   "buildings\\native_civs\\house\\az\\az_house_4",
+   "buildings\\native_civs\\nobles_hut\\nobles_hut_age4",
+   "buildings\\native_civs\\town_center\\az\\az_tc_4",
+   "buildings\\native_civs\\war_hut\\az\\az_war_hut_age4"
+  ],
+  "tree bark sheets on a lattice of branches": [
+   "buildings\\native_civs\\house\\iro\\iro_house_1",
+   "buildings\\native_civs\\house\\iro\\iro_house_2",
+   "buildings\\native_civs\\house\\iro\\iro_house_4",
+   "buildings\\native_civs\\siegeworkshop\\siege_workshop",
+   "buildings\\native_civs\\siegeworkshop\\siege_workshop_age4",
+   "buildings\\native_civs\\town_center\\iro\\tc_age1",
+   "buildings\\native_civs\\war_hut\\iro\\iro_warhut_age1",
+   "buildings\\native_civs\\war_hut\\iro\\iro_warhut_age2",
+   "buildings\\native_civs\\war_hut\\iro\\iro_warhut_age4",
+   "buildings\\native_settlement\\longhouse",
+   "buildings\\native_settlement\\longhouseb",
+   "buildings\\native_settlement\\native_settlement",
+   "homecity\\iroquois\\bark_shingle",
+   "homecity\\iroquois\\bark_walls",
+   "homecity\\iroquois\\barktemp",
+   "homecity\\iroquois\\props\\log_bark"
+  ],
+  "bark and wooden planks": [
+   "buildings\\native_civs\\plantation\\plantation"
+  ],
+  "burning logs, gold, painted cloth": [
+   "buildings\\native_civs\\props_colony\\nat_gold_bucket"
+  ],
+  "bark shingles, furs and hides": [
+   "buildings\\native_civs\\town_center\\lak\\lak_tc_1",
+   "buildings\\native_civs\\war_hut\\lak\\lak_war_hut_age1"
+  ],
+  "grey carved stone, gold masks": [
+   "buildings\\native_civs\\wall\\aztec_wall"
+  ],
+  "woven wicker and wooden palisade": [
+   "buildings\\native_civs\\wall\\palisade_wall_color",
+   "buildings\\native_civs\\wall\\wicker_wall_color"
+  ],
+  "golden thatch, dark wooden posts": [
+   "buildings\\native_embassy\\embassy_diffuse",
+   "buildings\\native_embassy\\native_embassy",
+   "buildings\\spc\\cherokee_warhut\\cherokee_warhut"
+  ],
+  "mossy stone blocks, creeping plants, thatch": [
+   "buildings\\native_settlement\\aztec_a",
+   "buildings\\native_settlement\\aztec_c",
+   "buildings\\native_settlement\\aztec_d",
+   "buildings\\native_settlement\\native stone",
+   "buildings\\native_settlement\\native stone 2",
+   "buildings\\native_settlement\\native stone building a",
+   "buildings\\native_settlement\\native stone building a base",
+   "buildings\\native_settlement\\native stone building b",
+   "buildings\\native_settlement\\native stone building base",
+   "buildings\\native_settlement\\native stone building c",
+   "buildings\\native_settlement\\native stone building d",
+   "buildings\\native_settlement\\native stone building d base",
+   "buildings\\spc\\aztec_temple\\aztec_temple",
+   "buildings\\spc\\inca_outpost\\spc_inca_outpost",
+   "buildings\\spc\\inca_temple\\spc_inca_temple",
+   "buildings\\spc\\ossuary\\spc_ossuary"
+  ],
+  "brown carved wood, hanging leaves": [
+   "buildings\\native_settlement\\bhakti"
+  ],
+  "grey stone, blue glass, carved columns": [
+   "buildings\\native_settlement\\jesuit"
+  ],
+  "dark grey roof tiles, red lacquer, stone": [
+   "buildings\\native_settlement\\shaolin"
+  ],
+  "blue glazed tiles, stone arches": [
+   "buildings\\native_settlement\\sufi"
+  ],
+  "white plaster mansion, brown shingles, sash windows": [
+   "buildings\\plantation\\west\\plantation_colormap1"
+  ],
+  "leafy shrubs and small trees": [
+   "buildings\\props_colony\\bush",
+   "buildings\\props_colony\\shrubs",
+   "buildings\\spc\\fountain_of_youth\\spc_fountain_o_y_foliage",
+   "homecity\\aztec\\underbrush_jungle2",
+   "homecity\\dutch\\flowers",
+   "homecity\\iroquois\\grassandreeds_iro_hc",
+   "homecity\\japan\\underbrush_coastal_japan",
+   "homecity\\portuguese\\portuguese_leaves",
+   "homecity\\spanish\\shrubs_sag",
+   "homecity\\spanish\\underbrush_cal"
+  ],
+  "firewood, planks and gold ore": [
+   "buildings\\props_colony\\woodandgold"
+  ],
+  "red brick paving": [
+   "buildings\\saloon\\saloon_floor_00"
+  ],
+  "weathered grey wooden boards": [
+   "buildings\\saloon\\saloon_stairs",
+   "buildings\\spc\\stockades\\stockades",
+   "buildings\\spc\\train_station\\train_stationa",
+   "homecity\\japan\\dock01"
+  ],
+  "dark soil": [
+   "buildings\\spc\\aztec_courtyard\\aztec_map"
+  ],
+  "dark carved stone relief": [
+   "buildings\\spc\\aztec_mural\\spc_aztec_mural",
+   "homecity\\spc\\nate_black_statue_hc"
+  ],
+  "black iron cannon, stone and wood": [
+   "buildings\\spc\\fixed_gun\\fixed_gun",
+   "homecity\\british\\british_hc_cannon",
+   "homecity\\buildings_west\\cannon",
+   "homecity\\buildings_west\\cannonworks3",
+   "homecity\\home_city_props\\tsars_cannon"
+  ],
+  "red brick, rubble stone, dark planks": [
+   "buildings\\spc\\fort\\spc_ft_center"
+  ],
+  "grey rubble stone wall": [
+   "buildings\\spc\\fort\\spc_ft_corner",
+   "buildings\\spc\\fort\\spc_ft_gate",
+   "buildings\\spc\\fort\\spc_ft_wall_barracks",
+   "buildings\\spc\\fort\\spc_ft_wall_large",
+   "buildings\\spc\\fort\\spc_ft_wall_stable",
+   "buildings\\wall\\wall_stone_block",
+   "buildings\\wall\\wall_stone_gate"
+  ],
+  "dark wooden planks and stone": [
+   "buildings\\spc\\fort\\spc_ft_tower"
+  ],
+  "mossy rock": [
+   "buildings\\spc\\fountain_of_youth\\spc_fountain_youth",
+   "homecity\\japan\\coastal_rock_co_japan",
+   "homecity\\portuguese\\hillside",
+   "homecity\\spanish\\cliff_parts_spain",
+   "nuggets\\asian\\sea_lion_rock\\sealion_rock_diffusse",
+   "nuggets\\wolf_rock\\rock",
+   "objects\\cave\\cave_dirt_rock",
+   "objects\\spc_waterfall\\spc_waterfall_diffuse"
+  ],
+  "upright wooden logs of a palisade": [
+   "buildings\\spc_woodfort_wall\\spc_woodft_wall_diffuse",
+   "buildings\\wall\\spc_frt_woodwall\\spc_woodft_wall_diffuse",
+   "buildings\\wall\\wall_tower_u1",
+   "buildings\\wall\\wall_wooden"
+  ],
+  "wooden crates, a shovel, planks": [
+   "buildings\\trading_post\\mine_marker"
+  ],
+  "painted planks, cloth and tools": [
+   "buildings\\trading_post\\trading_post_asian"
+  ],
+  "cobblestones and tree bark": [
+   "buildings\\trading_post\\trading_post_empty_age3"
+  ],
+  "brown hide": [
+   "buildings\\trading_post\\trading_post_socket_age1"
+  ],
+  "snow on shingles and logs": [
+   "buildings\\winter_quarters\\quarters_generic_a",
+   "buildings\\winter_quarters\\quarters_generic_c"
+  ],
+  "red sandstone with carved arches": [
+   "buildings\\wonders\\agra_fort\\agra_fort"
+  ],
+  "green bronze statue, flowers, stone": [
+   "buildings\\wonders\\giant_buddha\\giant_buddha"
+  ],
+  "gold leaf walls, dark roof tiles, wood": [
+   "buildings\\wonders\\golden_pavillion\\golden_pavilion_diffuse"
+  ],
+  "gilded roof, white stone, painted beams": [
+   "buildings\\wonders\\porcelain_tower\\porcelain_tower"
+  ],
+  "blue roof tiles, gilded woodwork, stone": [
+   "buildings\\wonders\\toshogu_shrine\\toshogu_shrine"
+  ],
+  "brown carved sandstone": [
+   "buildings\\wonders\\tower_of_victory\\india_towerofvictory"
+  ],
+  "pale grey stone and white plaster, red door": [
+   "buildings\\wonders\\white_pagoda\\white_pagoda"
+  ],
+  "stone paving slabs": [
+   "homecity\\aztec\\az_borders",
+   "homecity\\aztec\\aztec_pavement",
+   "homecity\\aztec\\aztec_pavement2",
+   "homecity\\aztec\\aztec_pavement3",
+   "homecity\\aztec\\aztec_street_base",
+   "homecity\\aztec\\base_wall",
+   "homecity\\china\\china_stone01",
+   "homecity\\china\\china_stone02",
+   "homecity\\india\\stone01",
+   "homecity\\india\\stone02",
+   "homecity\\iroquois\\bench_stone",
+   "homecity\\japan\\japan_stone01",
+   "homecity\\japan\\japan_stone02",
+   "homecity\\ottoman\\ott_edge_sidewalks",
+   "homecity\\ottoman\\ottoman_cobbles",
+   "homecity\\ottoman\\ottoman_sidewalks",
+   "homecity\\portuguese\\extrapaving",
+   "homecity\\portuguese\\portuguese_pavement",
+   "homecity\\russian\\russian_cobble_layout",
+   "homecity\\spanish\\cobble_layout",
+   "homecity\\spanish\\spanish_cobble_colormap",
+   "homecity\\spanish\\spn_fountain",
+   "homecity\\spanish\\spn_sidewalk_dirt"
+  ],
+  "thatch, mud and painted plaster": [
+   "homecity\\aztec\\aztec_bridge",
+   "homecity\\aztec\\aztec_thatch"
+  ],
+  "coloured feathers": [
+   "homecity\\aztec\\aztec_pinyata"
+  ],
+  "woven rugs with coloured patterns": [
+   "homecity\\aztec\\aztec_rugs",
+   "homecity\\ottoman\\ottoman_rugs"
+  ],
+  "carved stone figure": [
+   "homecity\\aztec\\aztec_statue",
+   "homecity\\aztec\\world_temp",
+   "homecity\\home_city_props\\hc_fountain",
+   "homecity\\home_city_props\\hc_statue1",
+   "homecity\\home_city_props\\hc_statue_b_explorer",
+   "homecity\\home_city_props\\hc_statue_base2",
+   "homecity\\home_city_props\\hc_statue_p_explorer",
+   "homecity\\revolution\\dutch_ex_statue",
+   "homecity\\revolution\\f_explorer_statue",
+   "homecity\\revolution\\german_ex_statue",
+   "homecity\\revolution\\o_explorer_statue",
+   "homecity\\revolution\\russian_ex_statue",
+   "homecity\\revolution\\spanish_ex_statue"
+  ],
+  "ship timbers, sails and ropes": [
+   "homecity\\british\\british_fishing_ship",
+   "homecity\\british\\caravel_base-mesh",
+   "homecity\\china_spc_ship\\atakebune_3_1",
+   "homecity\\china_spc_ship\\atakebune_3_2",
+   "homecity\\china_spc_ship\\china_ship_deck",
+   "homecity\\china_spc_ship\\china_ship_galley",
+   "homecity\\china_spc_ship\\china_ship_galley_walls",
+   "homecity\\china_spc_ship\\china_ship_hull",
+   "homecity\\china_spc_ship\\china_ship_hullinside",
+   "homecity\\china_spc_ship\\china_ship_misc",
+   "homecity\\dutch\\dutch_fishing_ship",
+   "homecity\\india\\fishingboat01",
+   "homecity\\iroquois\\props\\hc_canoe",
+   "homecity\\japan\\wokou_junk_color",
+   "nuggets\\asian\\european_wreck\\european_treasurel_ship_diffuse",
+   "nuggets\\asian\\european_wreck\\european_treasureship_sail_diffuse",
+   "nuggets\\asian\\treasure_ship_wreck\\nuggest_treasureship_sail_diffuse",
+   "nuggets\\asian\\treasure_ship_wreck\\nugget_treasureship_diffuse"
+  ],
+  "blue-painted planks, crates of fish": [
+   "homecity\\british\\british_harbor_blue_white",
+   "homecity\\british\\british_harbor_originalcolor"
+  ],
+  "blue-grey metal roof, stone walls": [
+   "homecity\\british\\british_manufacturing_plant_blue_white"
+  ],
+  "yellow and red brick factory, metal pipes": [
+   "homecity\\british\\british_manufacturing_plant_red_gold"
+  ],
+  "dark green slate, white stone windows": [
+   "homecity\\british\\british_tol_blue_white1",
+   "homecity\\british\\british_tol_blue_white2"
+  ],
+  "pale stone, arched windows, statue niche": [
+   "homecity\\buildings_east\\ee_academy_a_blck",
+   "homecity\\buildings_east\\ee_academy_a_snow",
+   "homecity\\buildings_east\\ee_academy_a_snow_red"
+  ],
+  "dark stone steps, painted metal roof": [
+   "homecity\\buildings_east\\ee_academy_b_blck",
+   "homecity\\buildings_east\\ee_academy_b_colormap",
+   "homecity\\buildings_east\\ee_academy_b_snow",
+   "homecity\\buildings_east\\ee_academy_b_snow_yllw"
+  ],
+  "painted stone domes with spiral patterns, carved arches": [
+   "homecity\\buildings_east\\ee_cathedral_color_snow",
+   "homecity\\buildings_east\\ee_cathedral_colormap1",
+   "homecity\\buildings_east\\ee_cathedral_snow_nicholas",
+   "homecity\\buildings_east\\ee_cathedral_snow_resurrect",
+   "homecity\\buildings_east\\ee_cathedral_snow_vladimir"
+  ],
+  "weathered brick, green copper roof, large windows": [
+   "homecity\\buildings_east\\ee_factory_a_colormap",
+   "homecity\\buildings_east\\ee_factory_a_red",
+   "homecity\\buildings_east\\ee_factory_a_snow",
+   "homecity\\buildings_east\\ee_factory_a_snow_red",
+   "homecity\\buildings_east\\ee_factory_blue_white1",
+   "homecity\\buildings_east\\ee_factory_blue_white2"
+  ],
+  "rusted metal, dark shingles, planks": [
+   "homecity\\buildings_east\\ee_factory_b_colormap",
+   "homecity\\buildings_east\\ee_factory_b_snow",
+   "homecity\\buildings_east\\ee_factory_red_gold2"
+  ],
+  "pink brick arches, dark shingles": [
+   "homecity\\buildings_east\\ee_generic_02_colormap_01",
+   "homecity\\buildings_east\\ee_generic_02_colormap_02"
+  ],
+  "snow on brick and shingles": [
+   "homecity\\buildings_east\\ee_generic_02a_color_snow",
+   "homecity\\buildings_east\\ee_generic_02b_color_snow",
+   "homecity\\buildings_east\\ee_harbor_a_snow",
+   "homecity\\buildings_east\\ee_harbor_b_snow",
+   "homecity\\buildings_east\\ee_harbor_snow_blue_white1",
+   "homecity\\buildings_east\\ee_tradiing_company_a_snow",
+   "homecity\\buildings_east\\ee_tradiing_company_b_snow_gk",
+   "homecity\\buildings_east\\ee_trading_company_b_snow",
+   "homecity\\buildings_east\\ee_trading_company_b_snow_red",
+   "homecity\\buildings_east\\generic_eastern_01_snow",
+   "homecity\\russian\\russian_filler_house_color"
+  ],
+  "brown brick, arched door, stone trim": [
+   "homecity\\buildings_east\\ee_harbor_a_colormap"
+  ],
+  "green copper, shingles, orange planks": [
+   "homecity\\buildings_east\\ee_harbor_b_colormap",
+   "homecity\\buildings_east\\ee_harbor_blue_white2"
+  ],
+  "panelled facade, arched glass door": [
+   "homecity\\buildings_east\\ee_tradiing_company_a_blck",
+   "homecity\\buildings_east\\ee_tradiing_company_a_br",
+   "homecity\\buildings_east\\ee_tradiing_company_a_colormap",
+   "homecity\\buildings_east\\ee_trading_company_bw1"
+  ],
+  "painted metal roof, fish-scale tiles, wooden planks": [
+   "homecity\\buildings_east\\ee_tradiing_company_b_br",
+   "homecity\\buildings_east\\ee_tradiing_company_b_red",
+   "homecity\\buildings_east\\ee_trading_company_b_blck",
+   "homecity\\buildings_east\\ee_trading_company_b_colormap"
+  ],
+  "rust-red roof, stone walls, shutters": [
+   "homecity\\buildings_east\\generic_eastern_colormap"
+  ],
+  "white gothic stone tracery": [
+   "homecity\\buildings_east\\german_cathedral_blue_white1",
+   "homecity\\buildings_east\\german_cathedral_blue_white2",
+   "homecity\\buildings_east\\german_cathedral_colormap2"
+  ],
+  "dark slate, soot-stained plaster, signs": [
+   "homecity\\buildings_east\\german_krupp_bluewhite1",
+   "homecity\\buildings_east\\german_krupp_bluewhite2"
+  ],
+  "white stone, blue mosaic domes": [
+   "homecity\\buildings_med\\hagiasophia_blue1",
+   "homecity\\buildings_med\\hagiasophia_blue2"
+  ],
+  "blue roof tiles, patterned tilework, white stone": [
+   "homecity\\buildings_med\\med_academy_blue1",
+   "homecity\\buildings_med\\med_academy_blue2"
+  ],
+  "painted stone church facade, round windows": [
+   "homecity\\buildings_med\\med_church_a_color",
+   "homecity\\portuguese\\portuguese_church_b_color"
+  ],
+  "red and gold painted wood, stained glass": [
+   "homecity\\buildings_med\\med_church_b_color",
+   "homecity\\buildings_med\\med_church_b_gold",
+   "homecity\\buildings_med\\med_church_b_red"
+  ],
+  "worn white plaster, patterned roof tiles, balconies": [
+   "homecity\\buildings_med\\med_factory_blue1",
+   "homecity\\buildings_med\\med_factory_blue2",
+   "homecity\\buildings_med\\med_generic_02_a_colormap",
+   "homecity\\buildings_med\\med_generic_02_b_colormap",
+   "homecity\\buildings_med\\med_generic_colormap"
+  ],
+  "worn orange plaster, patterned roof tiles, balconies": [
+   "homecity\\buildings_med\\med_factory_orange1",
+   "homecity\\buildings_med\\med_factory_orange2",
+   "homecity\\buildings_med\\med_nwtc_orange1",
+   "homecity\\buildings_med\\med_nwtc_orange2"
+  ],
+  "painted plaster bands, stone wall": [
+   "homecity\\buildings_med\\med_harbor_a_colormap",
+   "homecity\\buildings_med\\med_harbor_a_greengold",
+   "homecity\\buildings_med\\med_harbor_a_red",
+   "homecity\\portuguese\\riverwall_color"
+  ],
+  "wooden balconies, tiled floor, green domes": [
+   "homecity\\buildings_med\\med_harbor_b_colormap",
+   "homecity\\buildings_med\\med_harbor_b_greengold"
+  ],
+  "worn white plaster, blue and gold moorish tilework": [
+   "homecity\\buildings_med\\med_nwtc_blue1",
+   "homecity\\buildings_med\\med_nwtc_blue2",
+   "homecity\\buildings_med\\med_nwtc_colormap2",
+   "homecity\\buildings_med\\med_nwtc_green1"
+  ],
+  "grey stone facade with rows of windows": [
+   "homecity\\buildings_west\\academy-1",
+   "homecity\\buildings_west\\academy-2",
+   "homecity\\buildings_west\\academy_a",
+   "homecity\\buildings_west\\academy_blue_white1",
+   "homecity\\buildings_west\\academy_blue_white2",
+   "homecity\\buildings_west\\academy_brn_green1",
+   "homecity\\buildings_west\\academy_cream_blue1",
+   "homecity\\buildings_west\\academy_drkgrey_brwn1",
+   "homecity\\buildings_west\\academy_drkgrey_brwn2",
+   "homecity\\buildings_west\\academy_grey_blue1"
+  ],
+  "red brick facade with rows of white windows": [
+   "homecity\\buildings_west\\academy_2_red",
+   "homecity\\buildings_west\\academy_red_green2"
+  ],
+  "blue slate roof, grey stone facade": [
+   "homecity\\buildings_west\\estate_b_blue_white1",
+   "homecity\\buildings_west\\estate_b_blue_white2",
+   "homecity\\buildings_west\\estate_b_grey_blue2"
+  ],
+  "pale gothic stone with rose window, blue slate": [
+   "homecity\\buildings_west\\french_notredame_blue_white1",
+   "homecity\\buildings_west\\french_notredame_blue_white2"
+  ],
+  "brown roof tiles": [
+   "homecity\\buildings_west\\newhseroof"
+  ],
+  "wooden cart wheels and planks": [
+   "homecity\\buildings_west\\slusscarttexture1"
+  ],
+  "gilded dragon carvings, dark wood": [
+   "homecity\\china_spc_ship\\china_ship_decoration",
+   "homecity\\china_spc_ship\\china_ship_hullfront"
+  ],
+  "wooden and metal ship fittings": [
+   "homecity\\china_spc_ship\\china_ship_misc2"
+  ],
+  "golden bamboo sail": [
+   "homecity\\china_spc_ship\\china_ship_sail"
+  ],
+  "red brick and gothic stone, slate roof": [
+   "homecity\\dutch\\dutch_eastindiatc_original1",
+   "homecity\\dutch\\dutch_eastindiatc_original2",
+   "homecity\\dutch\\dutch_eastindiatc_yellow_grn1",
+   "homecity\\spc\\old_north_church"
+  ],
+  "green tiles, iron railings, stone kerb": [
+   "homecity\\french\\french_homecity_walls_rails",
+   "homecity\\portuguese\\islandroadwall",
+   "homecity\\russian\\russian_wall_color",
+   "homecity\\russian\\russian_wall_color copy",
+   "homecity\\russian\\russian_wall_color02",
+   "homecity\\spanish\\spanish_hc_dock",
+   "homecity\\spanish\\spn_retain_wall"
+  ],
+  "warehouse of coloured slates, plaster and brick": [
+   "homecity\\german\\german_factory_a",
+   "homecity\\german\\german_factory_a_blck",
+   "homecity\\german\\german_factory_a_orange",
+   "homecity\\german\\german_factory_a_red"
+  ],
+  "gilded clock face": [
+   "homecity\\home_city_props\\gold_clock"
+  ],
+  "ice on a stone statue": [
+   "homecity\\home_city_props\\hc_statue_rider_ice"
+  ],
+  "striped flags": [
+   "homecity\\home_city_props\\patriotic_bunting"
+  ],
+  "wrought iron scrollwork": [
+   "homecity\\home_city_props\\russian_lamp_post"
+  ],
+  "black lacquered carriage with gold trim and red seats": [
+   "homecity\\homecity_units\\posed_units\\posed_stagecoach_royal_map",
+   "homecity\\homecity_units\\stagecoach_royal\\stagecoach_royal_map"
+  ],
+  "rough stone wall with moss": [
+   "homecity\\india\\underbrush_grass01"
+  ],
+  "tree bark": [
+   "homecity\\iroquois\\branch_tile2",
+   "homecity\\iroquois\\branchtile3"
+  ],
+  "ashes and embers on soil": [
+   "homecity\\iroquois\\firepit_stone"
+  ],
+  "tree bark and green leaves": [
+   "homecity\\iroquois\\homecity_tree_01",
+   "homecity\\iroquois\\tree_maple_lg",
+   "homecity\\japan\\japan_tree_01",
+   "homecity\\japan\\japan_tree_02",
+   "homecity\\japan\\japan_tree_03",
+   "homecity\\sioux\\sioux_hc_tree",
+   "homecity\\sioux\\sioux_tree_01"
+  ],
+  "striped woven cloth, wooden benches": [
+   "homecity\\iroquois\\props\\bench_bark",
+   "homecity\\iroquois\\props\\hc_drums",
+   "homecity\\iroquois\\props\\stretcher"
+  ],
+  "grey fur": [
+   "homecity\\iroquois\\props\\hc_mantlet",
+   "homecity\\iroquois\\props\\wolfpelt_1",
+   "homecity\\iroquois\\props\\wolfpelt_3"
+  ],
+  "wooden roof shingles": [
+   "homecity\\iroquois\\roof_shingle"
+  ],
+  "stone stairs": [
+   "homecity\\japan\\japan_stairs01"
+  ],
+  "grass plain": [
+   "homecity\\sioux\\prairie_grass",
+   "homecity\\sioux\\sioux_hc_plains"
+  ],
+  "wooden boards, red door, thatch": [
+   "nuggets\\abandoned_cabin\\abandoned_cabin"
+  ],
+  "dark timber, cream plaster, roof tiles": [
+   "nuggets\\asian\\abandoned_shrine\\abandoned_shrine",
+   "nuggets\\asian\\abandoned_tower\\abandoned_tower"
+  ],
+  "weathered planks, red lattice doors": [
+   "nuggets\\asian\\abandoned_shrine_chinese\\nugget_abandoned_shrine_01"
+  ],
+  "carved sandstone, gold frieze": [
+   "nuggets\\asian\\abandoned_shrine_deccan\\abandoned_shrine_deccan"
+  ],
+  "cave rock and sand": [
+   "nuggets\\asian\\cave\\nugget_cave_asian",
+   "objects\\cave\\cave_dirt",
+   "objects\\cave\\cave_grass",
+   "objects\\cave\\cave_snow copy"
+  ],
+  "kelp and seaweed": [
+   "nuggets\\asian\\kelp\\nugget_kelp"
+  ],
+  "sand with a burrow": [
+   "nuggets\\asian\\polecat\\polecat_burrow"
+  ],
+  "straw mat, cloth and logs": [
+   "nuggets\\asian\\robber_camp\\nugget_robber_camp"
+  ],
+  "compass, navigation chart, chest": [
+   "nuggets\\spc_navigation_chart\\spc_navigation_chart"
+  ],
+  "barrels and crates": [
+   "objects\\igc\\dynamite_keg\\dynamite_keg"
+  ],
+  "red barn boards, grey roof": [
+   "objects\\ne_barn\\ne_barn"
+  ],
+  "canvas, wagon wheels, planks": [
+   "objects\\nugget_covered_wagon\\nugget_c_wagon"
+  ],
+  "gilded treasure, carved stone, pottery": [
+   "objects\\spc\\aztec_props\\aztec_props"
+  ],
+  "iron rails and gravel": [
+   "objects\\spc\\spc_railway\\railway"
+  ],
+  "gold nuggets in leather": [
+   "objects\\towncenter\\iroquois\\goldbag\\goldbag_diffuse_01"
+  ],
+  "tree bark and bare branches": [
+   "units\\animals\\eagle\\eagle_tree_chics"
+  ],
+  "camel fur, saddle and woven straps": [
+   "units\\animals\\gatling camel\\gatling_camel"
+  ],
+  "orange and white fur": [
+   "units\\animals\\guanaco\\guanaco_diffuse"
+  ],
+  "horse hide with mane and tail, painted muscles": [
+   "units\\animals\\horse\\wildhorse_black",
+   "units\\animals\\horse\\wildhorse_brown",
+   "units\\animals\\horse\\wildhorse_brownyng",
+   "units\\animals\\horse\\wildhorse_grey",
+   "units\\animals\\horse\\wildhorse_spot",
+   "units\\animals\\horse\\wildhorse_spotyng",
+   "units\\asians\\spc\\edwardson\\igc_edwardson_horse_diffuse",
+   "units\\asians\\spc\\mototada\\horse_brown",
+   "units\\asians\\spc\\mototada\\horse_tan",
+   "units\\asians\\spc\\mototada\\horse_white",
+   "units\\natives\\lakota\\coup_rider\\coup_rider_horse",
+   "units\\spc\\custer\\hc_indian_horse3"
+  ],
+  "white fleece": [
+   "units\\animals\\ram\\ram"
+  ],
+  "pink squid skin": [
+   "units\\animals\\squid\\squid_color"
+  ],
+  "green turtle shell": [
+   "units\\animals\\turtle\\turtle"
+  ],
+  "grey wrinkled elephant skin, ivory tusks": [
+   "units\\animals\\wild_elephant\\elephant",
+   "units\\animals\\wild_elephant\\elephant_female",
+   "units\\asians\\indians\\monk\\monk_elephant_color"
+  ],
+  "wooden gun carriage, black iron barrel, spoked wheels": [
+   "units\\artillery\\cannon\\cannon",
+   "units\\artillery\\falconet\\falconet",
+   "units\\artillery\\horse_artillery\\horse_artillery",
+   "units\\spc\\russian_cannon\\russian_cannon"
+  ],
+  "bronze gun barrel, wooden carriage, spoked wheels": [
+   "units\\artillery\\culverin\\culverin",
+   "units\\artillery\\great_bombard\\great_bombard"
+  ],
+  "wooden rocket rack, rope and wheels": [
+   "units\\artillery\\rocket\\rocket"
+  ],
+  "grey elephant skin, embroidered saddle cloth, carved wooden howdah": [
+   "units\\asians\\indians\\howdah\\howdah_age1",
+   "units\\asians\\indians\\howdah\\howdah_age2",
+   "units\\asians\\indians\\howdah\\howdah_mansabdar_color"
+  ],
+  "grey elephant skin, embroidered saddle cloth, ivory tusks": [
+   "units\\asians\\indians\\mahout\\mahout_elephant_0_color",
+   "units\\asians\\indians\\mahout\\mahout_elephant_1_color",
+   "units\\asians\\indians\\mahout\\mahout_elephant_2_color",
+   "units\\asians\\mercenaries\\flail_elephant\\flail_elephant",
+   "units\\asians\\mercenaries\\flail_elephant\\flail_elephant_1_c",
+   "units\\asians\\mercenaries\\flail_elephant\\flail_elephant_2_c",
+   "units\\asians\\natives\\war_elephant\\war_elephant_4_color"
+  ],
+  "grey elephant skin, siege gear, brass and wood": [
+   "units\\asians\\indians\\siege_elephant\\siegeelephant_age1",
+   "units\\asians\\indians\\siege_elephant\\siegeelephant_age2",
+   "units\\asians\\indians\\siege_elephant\\siegeelephant_mansabdar_color"
+  ],
+  "gilded dragon carvings, dark hull planks, red oars": [
+   "units\\asians\\naval\\atakabune\\atakebune_1_c",
+   "units\\asians\\naval\\atakabune\\atakebune_2_c"
+  ],
+  "lashed logs and patched cloth sail": [
+   "units\\asians\\naval\\catamaran\\catamaran_color"
+  ],
+  "wooden hull planks, deck boards, rope": [
+   "units\\asians\\naval\\fishing_boat_asian\\fishing_boat_asian_c",
+   "units\\asians\\naval\\fishing_boat_asian\\india_fishing_boat_c",
+   "units\\asians\\naval\\fune\\fune_c",
+   "units\\asians\\naval\\wokou_junk\\wokou_junk_color",
+   "units\\naval\\native_fishing_boat\\native_fishing_boat",
+   "units\\naval\\tlaloc_canoe\\tlaloc_canoe"
+  ],
+  "bamboo-ribbed sails, red lacquered panels": [
+   "units\\asians\\naval\\fuchuan\\fuchuan_c",
+   "units\\asians\\naval\\fuchuan\\fuchuan_sail_c"
+  ],
+  "iron-plated hull, dark planks, castle roof": [
+   "units\\asians\\naval\\tekkousen\\tekkousen_0_c",
+   "units\\asians\\naval\\tekkousen\\tekkousen_1_tca"
+  ],
+  "wooden hull planks, red painted panels, carved stern": [
+   "units\\asians\\naval\\war_junk\\war_junk_diffuse"
+  ],
+  "bamboo-ribbed tan sails": [
+   "units\\asians\\naval\\war_junk\\war_junk_sails_diffuse",
+   "units\\asians\\spc\\treasure_ship\\spc_treasure_boat_sails_c"
+  ],
+  "bare skin, yellow and olive cloth": [
+   "units\\asians\\spc\\arsonist\\arsonist_c",
+   "units\\asians\\spc\\chen\\chen"
+  ],
+  "black feathers": [
+   "units\\asians\\spc\\bird\\bird_color"
+  ],
+  "red wool coat, black boots, white belts, gold trim": [
+   "units\\asians\\spc\\edwardson\\coln_ed_c",
+   "units\\asians\\spc\\sepoy\\sepoy_c"
+  ],
+  "blue silk robe with gold embroidery": [
+   "units\\asians\\spc\\huang\\igc_haung"
+  ],
+  "draped cloth, dark skin, jewellery": [
+   "units\\asians\\spc\\igc_indian_villager\\igc_hc_girl_c",
+   "units\\asians\\spc\\igc_indian_villager\\igc_hc_man2_c",
+   "units\\asians\\spc\\igc_indian_villager\\igc_hc_man_c",
+   "units\\asians\\spc\\igc_indian_villager\\igc_hc_woman2_c",
+   "units\\asians\\spc\\igc_indian_villager\\igc_hc_woman_c"
+  ],
+  "orange robe, yellow shawl": [
+   "units\\asians\\spc\\igc_indian_villager\\igc_hc_monk_c"
+  ],
+  "magenta turban, beads, basket": [
+   "units\\asians\\spc\\igc_indian_villager\\igc_hc_snakecharmer_c"
+  ],
+  "black robe with gold embroidery": [
+   "units\\asians\\spc\\jinhai\\jinhai_hp_c"
+  ],
+  "blue lacquered armour, braided cords, silk cloth": [
+   "units\\asians\\spc\\kichiro\\kichiro",
+   "units\\asians\\spc\\mototada\\mototada",
+   "units\\asians\\spc\\samurai\\samurai",
+   "units\\asians\\spc\\shima_general\\oda_general_color",
+   "units\\asians\\spc\\tokugawa\\tokugawa"
+  ],
+  "white uniform, leather straps": [
+   "units\\asians\\spc\\nanib\\igc_nanib_diffuse",
+   "units\\asians\\spc\\prava\\igc_prava"
+  ],
+  "red lacquered planks, roof tiles, gilded details": [
+   "units\\asians\\spc\\treasure_ship\\spc_treasure_ship_building_c",
+   "units\\asians\\spc\\treasure_ship\\spc_treasure_ship_final_c"
+  ],
+  "fur hat, leather, pale face": [
+   "units\\cinematic\\amelia black\\amelia_black_h"
+  ],
+  "bare skin, buckskin leggings, beads": [
+   "units\\hc_politicians\\iroquois\\chief\\chief",
+   "units\\hc_politicians\\iroquois\\messenger\\messenger",
+   "units\\hc_politicians\\iroquois\\shaman\\shaman",
+   "units\\hc_politicians\\iroquois\\war_leader\\war_leader",
+   "units\\hc_politicians\\iroquois\\wise_woman\\wise_woman",
+   "units\\hc_politicians\\sioux\\chief\\sioux_chief_body",
+   "units\\hc_politicians\\sioux\\messenger\\messenger",
+   "units\\hc_politicians\\sioux\\shaman\\shaman_body",
+   "units\\hc_politicians\\sioux\\war_leader\\war_leader"
+  ],
+  "feathers, beads, buckskin and woven sashes": [
+   "units\\hc_politicians\\iroquois\\chief\\chief_gear",
+   "units\\hc_politicians\\iroquois\\common\\hair-feathers",
+   "units\\hc_politicians\\iroquois\\messenger\\messenger_gear",
+   "units\\hc_politicians\\iroquois\\shaman\\shaman_gear",
+   "units\\hc_politicians\\iroquois\\war_leader\\war_leader_gear",
+   "units\\hc_politicians\\iroquois\\wise_woman\\wise_woman_gear",
+   "units\\hc_politicians\\sioux\\chief\\sioux_chief_gear",
+   "units\\hc_politicians\\sioux\\messenger\\messenger_gear",
+   "units\\hc_politicians\\sioux\\shaman\\shaman_gear",
+   "units\\hc_politicians\\sioux\\war_leader\\war_leader_gear",
+   "units\\hc_politicians\\sioux\\wise_woman\\wise_woman_gear"
+  ],
+  "wooden ship timbers, gun ports, carved rails": [
+   "units\\naval\\caravel_ship\\caravel_base-mesh",
+   "units\\naval\\caravel_ship\\caravel_ship",
+   "units\\naval\\colony_ship\\colony_ship",
+   "units\\naval\\fluyt\\fluyt_ship",
+   "units\\naval\\frigate\\frigate_ship",
+   "units\\naval\\galleon\\galleon",
+   "units\\naval\\galleon\\galleon_hc",
+   "units\\naval\\galleon\\galleon_treasure_ship",
+   "units\\naval\\galley\\galley",
+   "units\\naval\\monitor\\monitor_ship",
+   "units\\naval\\privateer\\privateer_ship",
+   "units\\spc\\igc_galleon\\igc_galleon"
+  ],
+  "cream canvas sails with a white or red cross, rigging": [
+   "units\\naval\\caravel_ship\\caravel_sail",
+   "units\\naval\\fluyt\\fluyt_sails",
+   "units\\naval\\frigate\\frigate_sails",
+   "units\\naval\\galleon\\galleon_sails"
+  ],
+  "cream canvas sails with a skull": [
+   "units\\naval\\fire_ship\\fire_ship_sail1"
+  ],
+  "wooden fishing boat, canvas, rope": [
+   "units\\naval\\fishing_ship\\fishing_ship"
+  ],
+  "black canvas sails, rigging": [
+   "units\\naval\\galleon\\galleon_spc_logo",
+   "units\\naval\\galleon\\galleon_spc_sails",
+   "units\\naval\\privateer\\privateer_sail"
+  ],
+  "riveted iron plates, grey armour": [
+   "units\\naval\\ironclad\\ironclad"
+  ],
+  "grey and brown coats, wool and leather": [
+   "units\\spc\\alain\\igc_alain_magnan",
+   "units\\spc\\amelia_black\\amelia",
+   "units\\spc\\beaumont\\beaumont",
+   "units\\spc\\bolivar\\bolivar_igc",
+   "units\\spc\\boneguard\\igc_bguard_two",
+   "units\\spc\\chilche_old\\igc_chilche_old",
+   "units\\spc\\chilche_young\\chilche_young",
+   "units\\spc\\crossbowmen\\igc_crossbow_01"
+  ],
+  "brown leather coat, hat, face": [
+   "units\\spc\\amelia_x\\amelia_x",
+   "units\\spc\\chayton\\chayton",
+   "units\\spc\\chayton\\chayton_white",
+   "units\\spc\\delgado\\delgado_wire",
+   "units\\spc\\john_black\\john_black",
+   "units\\spc\\kanyenke_old\\igc_kanyenke_old",
+   "units\\spc\\morgan_black\\morgan_black",
+   "units\\spc\\nate_black\\nate_black",
+   "units\\spc\\nate_black\\nate_black_duster",
+   "units\\spc\\native_villager\\native_villager"
+  ],
+  "black and white horse hide, leather saddle": [
+   "units\\spc\\chayton\\horse_chayton",
+   "units\\spc\\crazy_horse\\horse_crazy",
+   "units\\spc\\crazy_horse\\spc_horse"
+  ],
+  "bare skin, buckskin shirt, feathers": [
+   "units\\spc\\crazy_horse\\crazyhorse_body",
+   "units\\spc\\crazy_horse\\crazyhorse_gear",
+   "units\\spc\\kanyenke\\kanyenke",
+   "units\\spc\\kanyenke\\kanyenke_cold",
+   "units\\spc\\kanyenke\\kanyenke_paint",
+   "units\\spc\\kanyenke_x\\igc_kanyenke",
+   "units\\spc\\lakota_chief\\igc_lakotachief_256",
+   "units\\spc\\neamaltha\\neamaltha",
+   "units\\spc\\nonahkee\\nonahkee_main",
+   "units\\spc\\nonahkee_x\\igc_nonahkee"
+  ],
+  "steel helmet, quilted coat": [
+   "units\\spc\\crossbowmen\\igc_crossbow_02"
+  ],
+  "dark blue uniform, yellow trim, leather gloves": [
+   "units\\spc\\custer\\custer",
+   "units\\spc\\custer\\spc_custer"
+  ],
+  "brown horse hide, leather saddle": [
+   "units\\spc\\custer\\horse_custer"
+  ],
+  "striped blue waistcoat, leather": [
+   "units\\spc\\elizabeth_ramsey\\elizabeth_ramsey"
+  ],
+  "red dress, black leather": [
+   "units\\spc\\elizabeth_ramsey\\igc_elizabeth"
+  ],
+  "blue and buff uniform coat, white cravat": [
+   "units\\spc\\george_washington\\igc_george_washington",
+   "units\\spc\\george_washington_x\\igc_george_washington"
+  ],
+  "speckled grey feathers": [
+   "units\\spc\\henry_warwick\\igc_falcon"
+  ],
+  "green coat, leather belts": [
+   "units\\spc\\henry_warwick\\igc_warwick"
+  ],
+  "wooden bow and quiver, leather, feathers": [
+   "units\\spc\\kanyenke\\kanyenke_bow"
+  ],
+  "white feather war bonnet": [
+   "units\\spc\\lakota_chief\\igc_lakotachief_512"
+  ],
+  "dark blue officer coat, brass buttons": [
+   "units\\spc\\major_cooper\\igc_major_cooper"
+  ],
+  "blue canvas sails with a white cross, rigging": [
+   "units\\spc\\morgan_flagship\\morgan_flagship_sails",
+   "units\\spc\\morgan_flagship\\morgan_flagship_sails_logo"
+  ],
+  "grey uniform, white belts, musket": [
+   "units\\spc\\musketeer\\igc_musketeer"
+  ],
+  "white beard, brown trousers, shirt": [
+   "units\\spc\\old_coot\\igc_old_coot",
+   "units\\spc\\old_coot\\old_coot"
+  ],
+  "red and brown robe, fur trim, beard": [
+   "units\\spc\\sahin\\igc_sahin",
+   "units\\spc\\sahin\\sahin_diffuse"
+  ],
+  "grey hair, dark coat": [
+   "units\\spc\\sheriff_holmes\\sheriff_holmes",
+   "units\\spc\\stuart_black\\stuart_black_head"
+  ],
+  "dark red waistcoat, blue trousers": [
+   "units\\spc\\stuart_black\\stuart_black_igc"
+  ],
+  "green and red uniform": [
+   "units\\spc\\sven\\sven"
+  ],
+  "black and gold coach panels, red seats, wheels": [
+   "units\\trade\\stagecoach"
+  ],
+  "brown horse hide, harness straps": [
+   "units\\trade\\stagecoach_horse"
+  ],
+  "wagon planks, canvas, spoked wheels": [
+   "units\\trade\\supply_cart\\supply_cart_diffuse",
+   "units\\villagers\\covered_wagon\\covered_wagon"
+  ],
+  "green and white painted coach, metal roof": [
+   "units\\trade\\xp_car\\xp_car"
+  ],
+  "red wooden railway car, iron wheels": [
+   "units\\trains\\caboose",
+   "units\\trains\\food_car\\food_car_cow",
+   "units\\trains\\wood_car\\wood_car"
+  ],
+  "riveted railway car, grain sacks": [
+   "units\\trains\\food_car\\food_car_grain"
+  ],
+  "black iron railway car, gold ore": [
+   "units\\trains\\gold_car\\gold_car"
+  ],
+  "locomotive, black iron, brass pipes": [
+   "units\\trains\\train",
+   "units\\trains\\train_engine"
+  ]
+ }
+}

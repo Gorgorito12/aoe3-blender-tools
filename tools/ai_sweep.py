@@ -4,7 +4,11 @@ measures each result: how far the edges moved, how far the mean colour drifted, 
 contrast against the stock textures' (tools/palette_survey.py). Development tool.
 
     venv\\Scripts\\python -I tools\\ai_sweep.py --out <folder> [--presets COLONIAL_HOUSE,TIMBER_HOUSE]
-        [--strengths 0.3,0.45,0.6] [--seeds 1,2] [--regions front,roof] [--size 512] [--url ...]
+        [--strengths 0.3,0.45,0.6] [--seeds 1,2] [--regions front,roof] [--size 512]
+        [--lora <file>] [--lora-strength 0.8] [--draw 1024] [--crisp 0] [--url ...]
+
+--size is the texture's, --draw the size its tiles are painted at and --crisp how much the paint is
+sharpened: a LoRA of the original game's hand wants --draw 512 --crisp 1.
 
 Writes <out>/<preset>_s<strength>_seed<seed>.png (the texture), <preset>_original.png and
 report.json; prints one line per result.
@@ -20,7 +24,7 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "aoe3_blender_tools"))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-from core import airepaint, building, comfy, paint  # noqa: E402
+from core import airepaint, building, comfy, paint, texmaker  # noqa: E402
 from core.pngio import encode_png  # noqa: E402
 import palette_survey  # noqa: E402
 
@@ -36,6 +40,8 @@ def main(argv):
     regions = opt("--regions", None)
     regions = regions.split(",") if regions else None
     size = int(opt("--size", "1024"))
+    lora = opt("--lora", None)
+    args = {"lora": lora, "lora_strength": float(opt("--lora-strength", "0.8"))} if lora else None
     client = comfy.Client(opt("--url", comfy.DEFAULT_URL), timeout=120)
     problems = client.check()
     if problems:
@@ -51,7 +57,9 @@ def main(argv):
         for st in strengths:
             for seed in seeds:
                 t0 = time.time()
-                new, report = airepaint.repaint(tex, model, client, strength=st, seed=seed, regions=regions)
+                new, report = airepaint.repaint(tex, model, client, strength=st, seed=seed, regions=regions,
+                                                extra=texmaker.TRIGGER if lora else "", workflow_args=args,
+                                                long=int(opt("--draw", "1024")), sharpen=float(opt("--crisp", "0")))
                 secs = time.time() - t0
                 name = f"{key.lower()}_s{st:.2f}_seed{seed}.png"
                 with open(os.path.join(out, name), "wb") as f:

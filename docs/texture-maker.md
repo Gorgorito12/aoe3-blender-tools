@@ -171,6 +171,74 @@ watches the free memory (`--min-free`, 2.5 GB by default), so a run that is stop
 chunk and never freezes the PC. Run it with about 20 GB free (the game, the browser and other
 large programs closed).
 
+## A LoRA of the original game's hand
+
+`tools/lora_dataset.py --origin stock` does the same with the **original game's** textures, so that
+new ones look as if its studio had painted them (the owner's decision, 2026-12-19). The dataset is
+the publisher's art: it is made from the installed game on your own PC and never goes into a
+repository or a release; nor do the contact sheets, the benchmark's pictures or the LoRA. What the
+LoRA paints is new art and may be used like any other generated texture.
+
+| Step | Tool | What it does |
+|---|---|---|
+| Look | `stock_textures.py <bin> --sheets <dir>` | Reads only `Art1.bar` to `Art5.bar`, and only if their bytes are the installed ones: a mod in the same folder is never opened. Leaves out relief maps, skies, samples and near copies |
+| Dataset | `lora_dataset.py --origin stock <bin> --out <dir>` | 256 px and up (nearly every building is 256), enlarged to 512 with "low resolution" in the caption. Materials from `lora_stock.json`, written by a person |
+| Train | `train_lora.py <dir> --trainer <ai-toolkit> --model <sdxl> --out <dir>` | [ai-toolkit](https://github.com/ostris/ai-toolkit) (MIT) instead of ComfyUI's nodes, which ran out of memory. Every version is kept |
+| Measure | `lora_eval.py <bin> --out <dir> --dataset <dir> --loras <a,b>` | 24 textures of buildings and 12 of units kept out of the training with everything like them (`lora_benchmark.json`): the same words and seeds with each LoRA and with none |
+| Judge | `blind_test.py <bin> --made <dir> --out <json>` | One picture at a time, original or made. Under 60 % of 60 answers is no better than guessing |
+
+**Icons and portraits** are a LoRA of their own (trigger `aoe3ui`), since a framed picture and a flat
+surface teach opposite things: `lora_dataset.py --origin stock --categories icons --trigger aoe3ui
+--max 2000 --folder-max 400`, then `lora_eval.py --icons` (24 of them kept apart in
+`lora_benchmark_icons.json`). The caption takes the subject from the file's name and the colour of
+the frame from its pixels. The game's placeholders (words instead of a drawing) are in `leave_out`.
+The originals are 64 and 128 px, so paint at 512 and reduce to that: it is no source for large art.
+
+**What it gave** (2026-12-20; SDXL base 1.0, rank 16, 1e-4, 512 px, batch 1, strength 0.8, drawn at
+512, reduced to the game's size and sharpened with `--crisp 1`). Score is the distance to the
+originals kept apart, 0 being the same:
+
+| Trained on | Best version | From words | SDXL alone | Repaint | SDXL alone |
+|---|---|---|---|---|---|
+| 911 pieces, 182 of them units: buildings | 1,500 steps of 3,000 | 0.300 | 0.398 | 0.433 | 0.213 |
+| The same: units | 1,500 steps | 0.466 | 0.495 | 0.283 | 0.315 |
+
+- **Read the pictures, not only the score.** SDXL alone wins the repaint of buildings because its
+  black cartoon outlines count as detail; side by side it is the one that looks wrong. At 1024 px
+  it does better than here: 512 is the size the LoRA was trained at.
+- The last version is not the best: after 1,500 steps the paint gets flatter.
+- Adding the units did not spoil the buildings (0.328 before, with a set of 730 pieces).
+- **The captions say what the surface is like** (round 3, the same 911 pieces): `rough weathered
+  surface` or `smooth surface`, `vivid colours` or `muted colours`, measured on the piece at the
+  game's size (`lora_dataset.state`), in place of "flat even lighting" on every one. The units got
+  closer (repaint 0.244 against 0.298, words 0.350 against 0.419) and the buildings did not
+  (words 0.348 against 0.298): use round 2 for buildings, round 3 for units. Asking a round-2
+  LoRA for "weathered" in words alone did not help: it had never seen the word.
+- **In the game the repaint of a building barely shows** at the camera's distance (the add-on's
+  Timber Inn at strength 0.45, beside a stock house): its base paint, not the LoRA, decides how it
+  looks there. A LoRA tells most where it paints from words or on units and icons.
+- **What it does badly:** cleaner than the originals, with fewer and larger zones, and 11 % more
+  saturated. From words it draws a unit as a whole figure, not as the pieces a model needs: for
+  units, repaint. It loses faces: keep the original's and mask it out.
+- No picture is a copy: the nearest training piece is 0.33 alike on average and 0.64 at most (0.9
+  would be one).
+- **A person still tells them apart:** 41 of 60 right (68 %) in the blind test, against 60 % for
+  "no better than guessing". The ones caught were mostly clean, smooth and bright.
+
+**Icons** (1,606 pieces, 3,000 steps; the last version is the best here):
+
+| | LoRA | SDXL alone |
+|---|---|---|
+| From words | 0.255 | 0.514 |
+| Repaint | 0.285 | 0.342 |
+| Dark ground painted where the original has one | 22 of 45 | 0 of 45 |
+
+The captions say what is behind the drawing (`black background`, `dark background`, from the
+corners inside the frame): without it the LoRA painted the dark ground 7 times in 45, and asking
+for it in words alone did not help, since it had never seen them. From words it draws what the
+words say, which is not always the original's subject ("campfire" gave a ring of fire): for a
+given composition, repaint a sketch or a render. The frame is painted too and varies a little.
+
 ## Sizes
 
 A swatch is a **material at a distance**, not a close-up. The game shows about 21 pixels per unit
