@@ -408,6 +408,16 @@ class Lora(unittest.TestCase):
         self.assertTrue(v["told_apart"])
         self.assertAlmostEqual(blind_test.chance(10, 20), 0.588, 2)
 
+    def test_icons_go_whole_and_at_their_own_size_first(self):
+        icons = [np.full((128, 128, 3), 40 * i, np.uint8) for i in range(1, 5)]
+        cards = blind_test.deck(icons, icons, 60, 1, whole=True)
+        self.assertEqual(len(cards), 8)                                   # four of each, none cut
+        self.assertEqual(cards[0][0].shape, (blind_test.SIDE, blind_test.SIDE, 3))
+        sharp = np.indices((128, 128)).sum(0) % 2 * 255
+        small = blind_test.as_icon(np.dstack([sharp] * 3).astype(np.uint8), 64)
+        self.assertEqual(small.shape, (blind_test.SIDE, blind_test.SIDE, 3))
+        self.assertLess(small.std(), 40)                  # a 64 px icon cannot keep a one-pixel pattern of 128
+
     def test_the_blind_test_goes_on_numbered_sheets_too(self):
         records = stock.paintings(self.game, expected=self.expected)
         bench = {"reserved": [{"path": r["path"]} for r in records if not r["path"].startswith("units")]}

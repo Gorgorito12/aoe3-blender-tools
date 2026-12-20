@@ -185,7 +185,7 @@ LoRA paints is new art and may be used like any other generated texture.
 | Dataset | `lora_dataset.py --origin stock <bin> --out <dir>` | 256 px and up (nearly every building is 256), enlarged to 512 with "low resolution" in the caption. Materials from `lora_stock.json`, written by a person |
 | Train | `train_lora.py <dir> --trainer <ai-toolkit> --model <sdxl> --out <dir>` | [ai-toolkit](https://github.com/ostris/ai-toolkit) (MIT) instead of ComfyUI's nodes, which ran out of memory. Every version is kept |
 | Measure | `lora_eval.py <bin> --out <dir> --dataset <dir> --loras <a,b>` | 24 textures of buildings and 12 of units kept out of the training with everything like them (`lora_benchmark.json`): the same words and seeds with each LoRA and with none |
-| Judge | `blind_test.py <bin> --made <dir> --out <json>` | One picture at a time, original or made. Under 60 % of 60 answers is no better than guessing |
+| Judge | `blind_test.py <bin> --made <dir> --out <json>` | One picture at a time, original or made. Under 60 % of 60 answers is no better than guessing. `--only units` or `--only icons` (48 whole icons, each first at its own size) |
 
 **Icons and portraits** are a LoRA of their own (trigger `aoe3ui`), since a framed picture and a flat
 surface teach opposite things: `lora_dataset.py --origin stock --categories icons --trigger aoe3ui

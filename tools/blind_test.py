@@ -3,13 +3,17 @@
 person says "original" or "made". Runs on this PC only (127.0.0.1), in the browser.
 
     venv\\Scripts\\python -I tools\\blind_test.py <the game's bin folder> --made <folder of PNGs>
-        --out <answers.json> [--pattern text_] [--only buildings|units] [--count 60]
+        --out <answers.json> [--pattern text_] [--only buildings|units|icons] [--count 60]
         [--crisp 1] [--seed 1] [--port 8190] [--no-open]
 
 Half the pictures are the reserved originals of tools/lora_benchmark.json (cut in pieces, so that
 there are enough), half are cut the same way from --made (a folder of tools/lora_eval.py); all go
 through the same DXT1 the game stores its textures in, at the same size. The page never says which
 is which, and its addresses do not either.
+
+--only icons takes the 24 icons of tools/lora_benchmark_icons.json and a folder of `lora_eval.py
+--icons`: whole pictures, not pieces, each original and made one brought to the original's own size
+(64 or 128) and then to 128 the same way, one made picture of each; so 48 at most.
 
 --crisp sharpens the made ones as tools/lora_eval.py does (0: as they were drawn).
 
@@ -58,6 +62,16 @@ def game_size(rgba):
     return np.clip(airepaint.resize(img, 2 * SIDE, 2 * SIDE) + 0.5, 0, 255).astype(np.uint8)
 
 
+def as_icon(rgb, own):
+    """An icon at the game's own size (`own`, 64 or 128), then at SIDE: the original and the made
+    one go the same road, so that neither is told by its sharpness."""
+    def to(img, side):
+        if img.shape[0] == side:
+            return img
+        return np.clip(airepaint.resize(img[:, :, :3], side, side) + 0.5, 0, 255).astype(np.uint8)
+    return to(to(rgb[:, :, :3], own), SIDE)
+
+
 def cuts(images, rng):
     """Quarters of the pictures, the drawn ones, in a random order but with every picture used
     before any gives a second quarter."""
@@ -72,14 +86,18 @@ def cuts(images, rng):
     return [e[i] for i in range(4) for e in each if len(e) > i]
 
 
-def deck(originals, made, count, seed):
-    """[(picture, is it original)] in a random order, half and half."""
+def deck(originals, made, count, seed, whole=False):
+    """[(picture, is it original)] in a random order, half and half; `whole` pictures (icons) are
+    not cut."""
     rng = np.random.default_rng(seed)
-    half = min(count // 2, len(cuts(originals, rng)), len(cuts(made, rng)))
+    def take(images):
+        return [images[i] for i in rng.permutation(len(images))] if whole else cuts(images, rng)
+    ours, theirs = take(originals), take(made)
+    half = min(count // 2, len(ours), len(theirs))
     if not half:
         raise SystemExit("there are not enough pictures")
-    cards = [(same_road(p), True) for p in cuts(originals, rng)[:half]]
-    cards += [(same_road(p), False) for p in cuts(made, rng)[:half]]
+    cards = [(same_road(p), True) for p in ours[:half]]
+    cards += [(same_road(p), False) for p in theirs[:half]]
     return [cards[i] for i in rng.permutation(len(cards))]
 
 
@@ -199,23 +217,35 @@ def main(argv):
     if not game or not opt("--made") or not opt("--out"):
         print(__doc__)
         return 2
-    with open(os.path.join(HERE, "lora_benchmark.json"), encoding="utf-8") as fh:
+    only, sharp = opt("--only", "buildings"), float(opt("--crisp", "1"))
+    icons = only == "icons"
+    bench = "lora_benchmark_icons.json" if icons else "lora_benchmark.json"
+    with open(os.path.join(HERE, bench), encoding="utf-8") as fh:
         names = [r["path"] for r in json.load(fh)["reserved"]
-                 if opt("--only", "buildings") == ("units" if r["path"].startswith("units") else "buildings")]
+                 if icons or only == ("units" if r["path"].startswith("units") else "buildings")]
     try:
-        records = {r["path"]: r for r in stock.paintings(game, stock.CATEGORIES + ("units",), only=set(names))}
+        records = {r["path"]: r for r in (stock.icons(game, only=set(names)) if icons else
+                                          stock.paintings(game, stock.CATEGORIES + ("units",), only=set(names)))}
     except stock.NotTheOriginal as exc:
         print(f"REFUSED: {exc}")
         return 1
-    originals = [game_size(stock.pixels(records[n])) for n in names]
-    made = []
+    if icons:
+        originals = [as_icon(stock.pixels(records[n]), records[n]["w"]) for n in names]
+    else:
+        originals = [game_size(stock.pixels(records[n])) for n in names]
+    made, seen = [], set()
     for f in sorted(os.listdir(opt("--made"))):
         if f.startswith(opt("--pattern", "text_")) and f.endswith(".png"):
-            if (int(f.split("_")[1]) >= 24) != (opt("--only", "buildings") == "units"):
+            i = int(f.split("_")[1])
+            if icons and (i in seen or i >= len(names)):
+                continue                                    # one of each icon, as there is one original
+            if not icons and (i >= 24) != (only == "units"):
                 continue                                    # the benchmark's units come after its 24 buildings
+            seen.add(i)
             with open(os.path.join(opt("--made"), f), "rb") as fh:
-                made.append(airepaint.crisp(read_png(fh.read())[:, :, :3], float(opt("--crisp", "1"))))
-    test = Test(deck(originals, made, int(opt("--count", "60")), int(opt("--seed", "1"))), opt("--out"))
+                rgb = airepaint.crisp(read_png(fh.read())[:, :, :3], sharp)
+            made.append(as_icon(rgb, records[names[i]]["w"]) if icons else rgb)
+    test = Test(deck(originals, made, int(opt("--count", "60")), int(opt("--seed", "1")), whole=icons), opt("--out"))
     if opt("--sheet"):
         print(f"{len(test.cards)} pictures in " + ", ".join(sheets(test.cards, opt("--sheet"))))
         return 0
