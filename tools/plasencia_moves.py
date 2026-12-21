@@ -15,6 +15,7 @@ that slid, a man who did not notice his own gun going off. They are written now 
 - `pm_back` (starts in the fire clip's last pose): he opens the breech by its handle, takes a charge out
   of the pouch on his belt, rams it with his palm, shuts the breech and steps back to his place.
 - `pm_start`, `pm_stop`: round to the trail's end, down with his knees, up with the trail; and back.
+- `pm_hurry`: the start in a fight, in two thirds of the time: he bends to the trail instead of squatting.
 - `pm_roll`: the legs and back of one stock clip, the men who push a petard (no mixing of clips), his
   palms on the trail's rails, which rise and fall with his hips on an arc about the axle.
 """
@@ -42,6 +43,7 @@ WALKER = "units\\infantry_ranged\\musketeer\\musketeer_2age"     # a stock man's
 STRIDES, TURNS = 3, 2           # of his legs and of the wheels in a loop of the march: 2.9 units a second
 BEHIND = -1.95                  # his hips behind the axle in the march
 LEAN = 20.0                     # degrees his back leans past the clip's, onto the trail
+HURRY_LENGTH = 0.55
 START_LENGTH, STOP_LENGTH = 0.90, 0.85      # shorter ones sent his hands about at 7 m/s
 SHOT = 0.583                    # the Attack tag of the anim file (0.254545 of the clip)
 KIDS = {}
@@ -545,9 +547,34 @@ class Moves:
         rise = Track((0, 0.0), (0.54, 0.0), (length, self._lift_of(to)))
         eye = Track((0, (0.0, 0.6, -1.0)), (0.46, (0.0, 0.2, -1.5)), (length, (0.0, 0.9, 1.2)))
         looks = Track((0, 0.0), (0.34, 0.85), (0.46, 1.0), (length, 1.0))
+        go = {"L": 0.50, "R": 0.54}
+        return self._take_up(to, times, hips, turn, tilt, bend, feet, rise, eye, looks, go, 0.56)
+
+    def hurry(self):
+        """`start` in a fight: two quick steps, his back bent to the trail, up with it at once."""
+        from plasencia_figure import Steps, Track
+        to = self._marching()
+        length = HURRY_LENGTH
+        a, b = self.fig.hips, at(to, "Bip01 Pelvis")
+        foot = {s: at(to, LEGS[s][2]) for s in LEGS}
+        hips = Track((0, a), (0.12, (a[0] + 0.18, a[1] - 0.08, a[2] - 0.24)), (0.23, (b[0] - 0.15, a[1] - 0.20, b[2] + 0.02)),
+                     (0.31, (b[0] - 0.02, a[1] - 0.26, b[2])), (0.43, (b[0], b[1] - 0.09, b[2])), (length, b))
+        turn = Track((0, 0.0), (0.15, 18.0), (0.27, 9.0), (0.37, 0.0), (length, 0.0))
+        tilt = Track((0, 0.0), (0.14, 14.0), (0.31, 34.0), (0.43, 18.0), (length, 8.0))
+        bend = Track((0, 0.0), (0.14, 16.0), (0.31, 44.0), (0.43, 26.0), (length, 12.0))
+        feet = {"L": Steps(self.fig.stand["L"], (0.0, 0.16, (-0.36, -1.98, 20.0), 0.09), (0.31, 0.50, (foot["L"][0], foot["L"][2], 0.0), 0.07)),
+                "R": Steps(self.fig.stand["R"], (0.15, 0.31, (foot["R"][0] - 0.02, foot["R"][2], 6.0), 0.09))}
+        rise = Track((0, 0.0), (0.33, 0.0), (length, self._lift_of(to)))
+        eye = Track((0, (0.0, 0.6, -1.0)), (0.28, (0.0, 0.2, -1.5)), (length, (0.0, 0.9, 1.2)))
+        looks = Track((0, 0.0), (0.14, 0.2), (0.34, 1.0), (length, 1.0))
+        return self._take_up(to, self.times(length), hips, turn, tilt, bend, feet, rise, eye, looks, {"L": 0.30, "R": 0.32}, 0.35)
+
+    def _take_up(self, to, times, hips, turn, tilt, bend, feet, rise, eye, looks, go, seam):
+        """The poses of a start: his hands on the rails from `go`, the march's own pose from `seam` on."""
+        length = float(times[-1])
+        foot = {s: at(to, LEGS[s][2]) for s in LEGS}
         hang = {s: self.fig.hand(self.rest0, s) for s in ("L", "R")}
         low = self.rails(self.home[1])
-        go = {"L": 0.50, "R": 0.54}
         poses, marks = [], []
         for t in times:
             frame = [m.copy() for m in self.home]
@@ -555,7 +582,7 @@ class Moves:
             rails = self.rails(frame[1])
             body = self.fig.pose(hips=hips(t), turn=turn(t), tilt=tilt(t), bend=bend(t), look=eye(t), look_weight=looks(t),
                                  feet={s: f(t) for s, f in feet.items()}, hands={s: (rails[s] if t >= go[s] else hang[s] + (low[s] - hang[s]) * smooth(t / go[s]), smooth(t / 0.12)) for s in rails})
-            w = smooth((t - 0.56) / (length - 0.56))
+            w = smooth((t - seam) / (length - seam))
             if w > 0:
                 feet_at = {s: at(body, LEGS[s][2]) * (1 - w) + foot[s] * w for s in LEGS}
                 body = self.b.between(body, to, w)
@@ -645,6 +672,7 @@ class Moves:
             held("pm_act", "wheel's rim", side, 3, thrown[3], self.rim(side, RECOIL), (1.20, 2.29))
             held("pm_roll", "trail", side, 1, self.home[1], rail[side], (0.0, 9.0))
             held("pm_start", "trail", side, 1, self.home[1], rail[side], (0.56, START_LENGTH))
+            held("pm_hurry", "trail", side, 1, self.home[1], rail[side], (0.34, HURRY_LENGTH))
             held("pm_stop", "trail", side, 1, self.home[1], rail[side], (0.0, 0.32))
         held("pm_back", "breech's handle", "L", 6, np.eye(4), self.handle()[:3], (0.47, 0.74), (1.67, 1.87))
         return out

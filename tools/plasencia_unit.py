@@ -453,8 +453,8 @@ def write_clip(rig, name, times, poses, scales=None):
     return buf
 
 
-MOVES = {"pm_rest": "rest", "pm_act": "fire", "pm_back": "reload", "pm_start": "start", "pm_roll": "march",
-         "pm_stop": "stop"}     # plasencia_moves.py
+MOVES = {"pm_rest": "rest", "pm_act": "fire", "pm_back": "reload", "pm_start": "start", "pm_hurry": "hurry",
+         "pm_roll": "march", "pm_stop": "stop"}     # plasencia_moves.py
 LOOPS = ("pm_bored", "pm_rest", "pm_roll", "p500_harnessed", "p500_trot")
 CLIPS = {"pm_die": ("unit", "death"), "pm_die_tow": ("travel", "death_tow"), "pm_bored": ("unit", "bored"),
          "pm_cheer": ("unit", "cheer")}
@@ -501,6 +501,7 @@ def human_rig():
 RAISED = {
     "pm_start": ({"cross": 0.16, "angular_speed": 1700.0}, "he goes sideways round the trail's end, his left foot passing "
                                                            "behind his right one, and he hurries: the game holds his order"),
+    "pm_hurry": ({"cross": 0.20, "angular_speed": 2300.0}, "pm_start in a fight, in 0.55 s for 0.9: he runs"),
     "pm_stop": ({"angular_speed": 1700.0}, "he hurries back to his place"),
     "pm_roll": ({"angular_speed": 1600.0}, "the stock clip's own ankle as the foot leaves the ground (1531 deg/s)"),
     "p500_trot": ({"cross": 0.35}, "measured across the way he goes, each foot stays 16 cm to its own side; his "
