@@ -199,6 +199,13 @@ class Maker:
             target = place @ g[n]
             pose[man(n)] = target if w >= 1 else blend(start[man(n)], target, w)
         if w < 1:
+            # a hand turns on its forearm: blended in the world it spun half a turn in a frame when the
+            # arm of one pose hangs and the other's is raised
+            for n in ("+Bip01 L Hand", "+Bip01 R Hand"):
+                p = TREE[n]
+                ours = np.linalg.inv(start[man(p)]) @ start[man(n)]
+                theirs = np.linalg.inv(g[p]) @ g[n]
+                pose[man(n)] = pose[man(p)] @ blend(ours, theirs, w)
             self.u.chain(pose)
             pose[man("Hat")] = pose[man("Bip01 Head")] @ hat
         return pose
@@ -430,6 +437,8 @@ def write_clip(rig, name, times, poses, scales=None):
     return buf
 
 
+MOVES = {"pm_rest": "rest", "pm_act": "fire", "pm_back": "reload", "pm_roll": "march"}     # plasencia_moves.py
+LOOPS = ("pm_bored", "pm_rest", "pm_roll")
 CLIPS = {"pm_die": ("unit", "death"), "pm_die_tow": ("travel", "death_tow"), "pm_bored": ("unit", "bored"),
          "pm_cheer": ("unit", "cheer")}
 MODEL_FILE = {"unit": "p500_unit.gr2", "travel": "p500_travel.gr2"}
@@ -491,7 +500,7 @@ def write_jobs(src, out, made):
             if m != model:
                 continue
             c = {"anims": {"unit": name + ".gr2"}, "duration": round(float(duration), 4),
-                 "loop": name == "pm_bored"}
+                 "loop": name in LOOPS}
             if name in RAISED:
                 c["limits"] = dict(RAISED[name][0])
             if "die" in name:
@@ -540,6 +549,9 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--granny-helper", default=os.path.join(HERE, "granny_recompress.exe"))
     ap.add_argument("--only", default="", help="clip names, comma separated")
+    ap.add_argument("--moves", action="store_true",
+                    help="also the gunner beside the trail: pm_rest, pm_act, pm_back, pm_roll made again from "
+                         "the first ones in --src, and every other clip starting from the new rest")
     ap.add_argument("--sheet", action="store_true", help="a contact sheet of each clip")
     ap.add_argument("--stop0", action="store_true", help="one picture of every clip at a few moments")
     ap.add_argument("--moments", type=int, default=5)
@@ -551,10 +563,27 @@ def main(argv=None):
     os.makedirs(a.out, exist_ok=True)
     only = {c for c in a.only.split(",") if c}
     made = {}
+    moves = None
+    if a.moves:
+        import plasencia_moves as pmv
+        moves = pmv.Moves(unit, unit._read)
+        for name, fn in MOVES.items():
+            if only and name not in only:
+                continue
+            times, poses = getattr(moves, fn)()
+            with open(os.path.join(a.out, name + ".gr2"), "wb") as fh:
+                fh.write(write_clip(unit.rigs["unit"], name, times, poses))
+            made[name] = ("unit", times[-1])
+            print(f"{name}: {times[-1]:.3f} s, {len(times)} keys, the gunner beside the trail")
+            if a.sheet:
+                print("  ", sheet(a.src, a.out, name, "unit", a.moments))
+        unit.start["unit"] = [m.copy() for m in moves.rest0]      # the borrowed clips start where he now rests
     for name, reverse in (("pm_limber", False), ("pm_unlimber", True)):
         if (only and name not in only) or not os.path.isfile(os.path.join(a.src, name + ".gr2")):
             continue
         times, poses, scales = full_size_tow(unit, name, reverse)
+        if moves is not None:
+            poses = moves.join(times, poses, at_start=not reverse)
         with open(os.path.join(a.out, name + ".gr2"), "wb") as fh:
             fh.write(write_clip(unit.rigs["travel"], name, times, poses, scales))
         made[name] = ("travel", times[-1])
@@ -578,8 +607,8 @@ def main(argv=None):
     for path in write_jobs(a.src, a.out, made):
         print(path)
     if a.stop0:
-        made = [(n, "travel" if n in ("pm_limber", "pm_unlimber") else CLIPS[n][0])
-                for n in ["pm_die", "pm_die_tow", "pm_bored", "pm_cheer", "pm_limber", "pm_unlimber"]
+        made = [(n, "travel" if n in ("pm_limber", "pm_unlimber") else CLIPS.get(n, ("unit",))[0])
+                for n in list(MOVES) + ["pm_die", "pm_die_tow", "pm_bored", "pm_cheer", "pm_limber", "pm_unlimber"]
                 if os.path.isfile(os.path.join(a.out, n + ".gr2"))]
         print(stop0(a.src, a.out, made, a.moments))
     return 0

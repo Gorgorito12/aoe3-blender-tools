@@ -1855,6 +1855,11 @@ TOOLS = [
           Arg("sheet", "--sheet", "bool", L("A sheet per clip", "Una hoja por clip"),
               L("Writes <clip>-sheet.png, the clip at a few moments.",
                 "Escribe <clip>-sheet.png, el clip en varios instantes.")),
+          Arg("moves", "--moves", "bool", L("Gunner beside the trail", "Artillero junto a la cola"),
+              L("Also makes rest, fire, reload and march again from the first clips in the unit's files, with the "
+                "gunner between the wheel and the trail's end; every other clip then starts from that rest.",
+                "También rehace reposo, disparo, recarga y marcha desde los primeros clips de los archivos de la "
+                "unidad, con el artillero entre la rueda y el final de la cola; los demás clips parten de ese reposo.")),
           Arg("stop0", "--stop0", "bool", L("Stop 0 picture", "Imagen de la parada 0"),
               L("Writes stop0.png: every clip in a row, to approve the poses before anything else.",
                 "Escribe stop0.png: cada clip en una fila, para aprobar las poses antes que nada.")),

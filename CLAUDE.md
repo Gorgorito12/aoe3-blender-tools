@@ -82,8 +82,9 @@ venv/bin/python -I tools/make_zamburak.py --game <copy> --out <dir> [--sheet <pn
 venv/bin/python -I tests/test_leather_cannon.py    # make_leather_cannon: barrel, straps, board wheels, axle, rammer, hats
 venv/bin/python -I tools/make_leather_cannon.py --game <copy> --out <dir> [--detail high|low|game]
 venv/bin/python -I tools/leather_cannon_unit.py --game <copy> --out <dir> [--clips] [--pack] [--sheet] [--stop0]
+venv/bin/python -I tests/test_plasencia_moves.py   # plasencia_moves: the limb solve, the gun's recoil and lift, the least turn
 venv/bin/python -I tests/test_plasencia.py         # plasencia_unit: the flat rig's names, the mirrored job, the upper body, a scale per key
-venv/bin/python -I tools/plasencia_unit.py --game <copy> --src <the unit's uncompressed files> --out <dir> [--only pm_die,...] [--sheet] [--stop0]
+venv/bin/python -I tools/plasencia_unit.py --game <copy> --src <the unit's uncompressed files> --out <dir> [--only pm_die,...] [--moves] [--sheet] [--stop0]
 venv/bin/python -I tests/test_swap_rigid_part.py    # swap_rigid_part: the mesh takes the part, the rest stays, skin of one bone, tangents, refusals
 venv/bin/python -I tools/swap_rigid_part.py --model <model.gr2> --mesh <name> --part <part.gr2> --out <out.gr2> [--scale 0.01] [--move x y z]   # a rigid mesh (a hat, a prop) replaced by another
 venv/bin/python -I tools/make_pray.py --game <copy> --out <dir> [--preview <png>] [--gifs <dir>]   # villager praying
