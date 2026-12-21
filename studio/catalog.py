@@ -1795,6 +1795,33 @@ TOOLS = [
                 "Una copia de prueba de donde leer protoy.xml y stringtabley.xml, escribiendo copias actualizadas con "
                 "LeatherCannon en data/ de la salida (nunca modifica la copia)."))],
          needs=("game",), outputs=("out",), minutes=4),
+    Tool("swap_rigid_part", "tools/swap_rigid_part.py", "art",
+         L("Replace a rigid part of a model", "Cambiar una pieza rígida de un modelo"),
+         L("A unit's hat, a prop or any mesh that hangs whole on one bone takes the mesh of another file: it keeps "
+           "its name, bone, material and texture, the new mesh's shading stays as modelled, and nothing else of the "
+           "model changes. The new piece is given where the old one stands, or scaled and moved here.",
+           "El sombrero de una unidad, un accesorio o cualquier malla que cuelga entera de un hueso toma la malla "
+           "de otro archivo: conserva su nombre, hueso, material y textura, el sombreado de la malla nueva queda "
+           "como se modeló y nada más del modelo cambia. La pieza nueva se da donde está la vieja, o se escala y "
+           "se mueve aquí."),
+         [Arg("model", "--model", "file", L("Model", "Modelo"),
+              L("Uncompressed .gr2.", "Un .gr2 sin comprimir."), required=True, filters=GR2),
+          Arg("mesh", "--mesh", "text", L("Mesh to replace", "Malla a cambiar"),
+              L("Its name in the model, as the model check lists it (hat17).",
+                "Su nombre en el modelo, como lo lista la comprobación de modelos (hat17)."), required=True),
+          Arg("part", "--part", "file", L("New piece", "Pieza nueva"),
+              L("An uncompressed .gr2 whose mesh takes its place.",
+                "Un .gr2 sin comprimir cuya malla ocupa su lugar."), required=True, filters=GR2),
+          Arg("out", "--out", "save", L("Changed model", "Modelo cambiado"),
+              L("A new file: the model you chose is not overwritten.",
+                "Un archivo nuevo: el modelo elegido no se sobrescribe."), required=True, filters=GR2,
+              work="model.gr2"),
+          Arg("part_mesh", "--part-mesh", "text", L("Which mesh of the piece", "Qué malla de la pieza"),
+              L("Left empty: the first.", "Vacío: la primera.")),
+          Arg("scale", "--scale", "float", L("Scale of the piece", "Escala de la pieza"),
+              L("0.01 for a piece exported a hundred times too large.",
+                "0.01 para una pieza exportada cien veces más grande."), default=1.0)],
+         outputs=("out",)),
     Tool("plasencia_unit", "tools/plasencia_unit.py", "art",
          L("Plasencia cannon: deaths, rest, cheer and the mule at full size",
            "Cañón Plasencia: muertes, reposo, festejo y la mula a tamaño real"),
