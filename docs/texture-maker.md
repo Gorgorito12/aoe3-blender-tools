@@ -261,6 +261,11 @@ Second round, on pictures the owner had not seen either:
   caught (the grain shows as specks on white) against 5 of 15 without. Few pictures, so a sign, not a
   proof. Soft stains at 8 to 32 px were tried too and dropped: they look like the shade of trees.
 
+Third round of icons, with `icon_maker.py`: the best of six tries and the game's real frame pasted on,
+against 24 more unseen originals. The owner marked only three as made (all three were, for a subject
+that did not read or a poorer drawing); the other 21 passed for the game's own. 27 of 48 right
+(56.2 %, 24 in 100 by guessing). The three rounds: 62.5 %, 58.3 %, 56.2 %.
+
 ## Sizes
 
 A swatch is a **material at a distance**, not a close-up. The game shows about 21 pixels per unit
