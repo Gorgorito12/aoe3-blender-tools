@@ -489,7 +489,7 @@ def human_rig():
 
 # A limit raised for a clip, and why (the reason goes in the script too: docs/animation-rules.md, B)
 RAISED = {
-    "p500_trot": ({"cross": 0.25}, "measured across the way he goes, each foot stays 14 to 26 cm to its own side; his "
+    "p500_trot": ({"cross": 0.25}, "measured across the way he goes, each foot stays 9 to 22 cm to its own side; his "
                                    "hips are turned from it, so the length of the stride counts as crossing"),
     "pm_die": ({"cross": 0.40}, "the stock fall: he is thrown off his feet, his legs cross in the air"),
     "pm_die_tow": ({"cross": 0.40, "angular_speed": 2200.0},

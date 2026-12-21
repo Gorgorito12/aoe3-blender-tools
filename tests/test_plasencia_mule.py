@@ -68,16 +68,5 @@ class Axes(unittest.TestCase):
             pmu.same_vertices(uv, uv + 0.5, w, w, np.zeros(2), np.zeros(2))
 
 
-class Stride(unittest.TestCase):
-    def test_the_length_of_a_stride_is_found(self):
-        class Track:
-            length = 2.67
-
-            def __call__(self, t):
-                a = 2 * np.pi * t / 0.983
-                return np.array([[np.sin(a), np.cos(2 * a), 0.0]])
-        self.assertAlmostEqual(pmu.period(Track(), 0.8, 1.2), 0.983, delta=0.001)
-
-
 if __name__ == "__main__":
     unittest.main()

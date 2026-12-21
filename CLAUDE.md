@@ -82,7 +82,7 @@ venv/bin/python -I tools/make_zamburak.py --game <copy> --out <dir> [--sheet <pn
 venv/bin/python -I tests/test_leather_cannon.py    # make_leather_cannon: barrel, straps, board wheels, axle, rammer, hats
 venv/bin/python -I tools/make_leather_cannon.py --game <copy> --out <dir> [--detail high|low|game]
 venv/bin/python -I tools/leather_cannon_unit.py --game <copy> --out <dir> [--clips] [--pack] [--sheet] [--stop0]
-venv/bin/python -I tests/test_plasencia_mule.py    # plasencia_mule: the bones' axes from the same mesh on two rigs, the length of a stride
+venv/bin/python -I tests/test_plasencia_mule.py    # plasencia_mule: the bones' axes from the same mesh on two rigs
 venv/bin/python -I tests/test_plasencia_moves.py   # plasencia_moves: the limb solve, the gun's recoil and lift, the least turn
 venv/bin/python -I tests/test_plasencia.py         # plasencia_unit: the flat rig's names, the mirrored job, the upper body, a scale per key
 venv/bin/python -I tools/plasencia_unit.py --game <copy> --src <the unit's uncompressed files> --out <dir> [--only pm_die,...] [--moves] [--mule] [--sheet] [--stop0]
