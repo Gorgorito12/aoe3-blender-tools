@@ -6,6 +6,8 @@ three together).
 
 ## Unreleased
 
+- `tools/icon_maker.py`: icons with a LoRA of the game's icons, several tries each, a real frame of the installed
+  game pasted on and a local page to pick the best. In the studio as Icon maker; Blind test takes icons.
 - `airepaint.repaint(wear=)`, `ai_sweep.py --wear` and Wear in the panel's LoRA row: grain and duller colour after
   the sharpening (`weathered`); 0.15 made a LoRA of the original game's buildings pass for it more often.
   `blind_test.py --only icons`.

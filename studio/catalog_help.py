@@ -544,6 +544,23 @@ HELP = {
             "The address where ComfyUI answers. Empty: http://127.0.0.1:8188.",
             "La dirección donde responde ComfyUI. Vacío: http://127.0.0.1:8188."),
     },
+    'icon_maker': {
+        'game': (
+            "The original game's bin folder, read for the frame. Not needed to pick among tries already drawn.",
+            "La carpeta bin del juego original, de donde se lee el marco. No hace falta para elegir entre "
+            "intentos ya dibujados."),
+        'subjects': (
+            "What each icon shows, in English, separated by semicolons. Empty: only pick.",
+            "Lo que muestra cada icono, en inglés, separado por punto y coma. Vacío: solo elegir."),
+        'kind': ("portrait: 128 px. tech (an upgrade) and icon: 64 px.",
+                 "portrait: 128 px. tech (una mejora) e icon: 64 px."),
+        'frame': ("gold, silver, blue or green at 64 px, olive at 128. none keeps the drawn one.",
+                  "gold, silver, blue o green a 64 px, olive a 128. none deja el dibujado."),
+        'tries': ("How many tries of each. Four picked by eye were no longer told from the game's own.",
+                  "Cuántos intentos de cada uno. Con cuatro, elegidos a ojo, ya no se distinguían de los del juego."),
+        'pick': ("Opens a page with the tries side by side; a click copies one to chosen\\.",
+                 "Abre una página con los intentos en fila; un clic copia uno a chosen\\."),
+    },
     'blind_test': {
         'game': (
             "The original game's bin folder. It is only read: five archives, whose bytes are checked first.",

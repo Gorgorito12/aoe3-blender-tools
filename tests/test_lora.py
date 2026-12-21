@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 sys.path.insert(0, os.path.join(ROOT, "aoe3_blender_tools"))
 import blind_test  # noqa: E402
+import icon_maker  # noqa: E402
 import lora_dataset  # noqa: E402
 import lora_eval  # noqa: E402
 import stock_textures as stock  # noqa: E402
@@ -427,6 +428,54 @@ class Lora(unittest.TestCase):
         small = blind_test.as_icon(np.dstack([sharp] * 3).astype(np.uint8), 64)
         self.assertEqual(small.shape, (blind_test.SIDE, blind_test.SIDE, 3))
         self.assertLess(small.std(), 40)                  # a 64 px icon cannot keep a one-pixel pattern of 128
+
+    def test_the_icon_maker_speaks_the_lora_s_words(self):
+        self.assertEqual(icon_maker.caption("arsonist", "portrait", "olive", "dark", "brown and orange"),
+                         "aoe3ui, painted game portrait icon of arsonist, olive frame, dark background, "
+                         "brown and orange colours")
+        self.assertEqual(icon_maker.caption("canoe", "tech", "none", "none"),
+                         "aoe3ui, painted game upgrade icon of canoe")
+        self.assertEqual(icon_maker.slug("Crossbow buckets!"), "crossbow_buckets")
+
+    def test_the_frame_is_a_real_one_and_only_the_border_changes(self):
+        rng = np.random.default_rng(4)
+        frames = [np.full((64, 64, 3), 200, np.uint8) for _ in range(5)]
+        for f in frames:
+            f[5:-5, 5:-5] = rng.integers(0, 255, (54, 54, 3))           # inside: anything
+        frames[2][:5] = 10                                                # one frame unlike the rest
+        best = icon_maker.typical(frames)
+        self.assertEqual(int(best[0, 0, 0]), 200)
+        drawn = np.full((64, 64, 3), 30, np.uint8)
+        out = icon_maker.framed(drawn, best)
+        self.assertTrue((out[:5] == 200).all() and (out[:, -5:] == 200).all())
+        self.assertTrue((out[6:-6, 6:-6] == 30).all())
+        self.assertEqual(int(out[5, 32, 0]), int(15 + best[5, 32, 0] / 2 + 0.5))  # half and half on the seam
+
+    def test_the_icon_maker_draws_its_tries_and_the_page_picks_one(self):
+        out = os.path.join(self.tmp.name, "icons")
+        os.makedirs(out)
+        frame = np.full((128, 128, 3), 90, np.uint8)
+        with FakeComfy() as fake:
+            made = icon_maker.draw(icon_maker.comfy.Client(fake.url), "Spy", out, kind="portrait", frame="olive",
+                                   tries=3, frame_from=frame)
+        self.assertEqual([os.path.basename(m) for m in made], ["spy_1.png", "spy_2.png", "spy_3.png"])
+        with open(made[0], "rb") as fh:
+            rgb = icon_maker.read_png(fh.read())
+        self.assertEqual(rgb.shape[:2], (128, 128))
+        self.assertTrue((rgb[:10, :, :3] == 90).all())
+        server = blind_test.ThreadingHTTPServer(("127.0.0.1", 0), icon_maker.handler(out))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}"
+            self.assertIn(b"spy_2.png", urllib.request.urlopen(url + "/").read())
+            urllib.request.urlopen(url + "/c", data=b"f=spy_2.png").read()
+            urllib.request.urlopen(url + "/c", data=b"f=..%2Fsecret.png").read()      # not a try: nothing
+            with open(made[1], "rb") as a, open(os.path.join(out, "chosen", "spy.png"), "rb") as b:
+                self.assertEqual(a.read(), b.read())
+            self.assertEqual(os.listdir(os.path.join(out, "chosen")), ["spy.png"])
+            self.assertIn(b"class=on", urllib.request.urlopen(url + "/").read())
+        finally:
+            server.shutdown()
 
     def test_the_blind_test_goes_on_numbered_sheets_too(self):
         records = stock.paintings(self.game, expected=self.expected)
