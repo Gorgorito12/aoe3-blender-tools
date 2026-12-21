@@ -544,6 +544,24 @@ HELP = {
             "The address where ComfyUI answers. Empty: http://127.0.0.1:8188.",
             "La dirección donde responde ComfyUI. Vacío: http://127.0.0.1:8188."),
     },
+    'add_attachpoints': {
+        'model': (
+            "An art path (loose first, then the archives) or a .gr2 file. A compressed model is expanded by the "
+            "game's granny2.dll.",
+            "Una ruta de arte (primero suelta, luego en los archivos) o un archivo .gr2. Un modelo comprimido lo "
+            "expande el granny2.dll del juego."),
+        'bones': (
+            "Each bone: name, parent bone, and its place x y z at rest in the model's own units, separated by "
+            "semicolons. It takes its parent's axes and moves with it. The anim file must name it with <definebone>.",
+            "Cada hueso: nombre, hueso padre y su posición x y z en reposo en las unidades del modelo, separados por "
+            "punto y coma. Toma los ejes del padre y se mueve con él. El anim file debe nombrarlo con <definebone>."),
+        'list': ("Prints every bone with its place and the bounds of each mesh, and writes nothing.",
+                 "Muestra cada hueso con su posición y los límites de cada malla, sin escribir nada."),
+        'out': ("The new model, uncompressed. Give it a new file name, so the game does not use the tags it "
+                "sampled for the old one.",
+                "El modelo nuevo, sin comprimir. Dale un nombre nuevo, para que el juego no use las etiquetas que "
+                "tomó del antiguo."),
+    },
     'icon_maker': {
         'game': (
             "The original game's bin folder, read for the frame. Not needed to pick among tries already drawn.",
@@ -558,6 +576,20 @@ HELP = {
                   "gold, silver, blue o green a 64 px, olive a 128. none deja el dibujado."),
         'tries': ("How many tries of each. Four picked by eye were no longer told from the game's own.",
                   "Cuántos intentos de cada uno. Con cuatro, elegidos a ojo, ya no se distinguían de los del juego."),
+        'out': ("The folder the tries are written to (<subject>_<n>.png), and chosen\\ inside it.",
+                "La carpeta donde se escriben los intentos (<tema>_<n>.png), y chosen\\ dentro de ella."),
+        'ground': ("What is behind the subject: dark as most of the game's icons, black, or none.",
+                   "Lo que hay detrás del tema: dark como la mayoría de los iconos del juego, black o none."),
+        'colours': ("Main colours in plain words, such as \"white and brown and red\". Empty: the LoRA chooses.",
+                    "Colores principales en palabras, como \"white and brown and red\". Vacío: los elige el LoRA."),
+        'lora': ("The LoRA file in ComfyUI's loras folder.", "El archivo del LoRA en la carpeta loras de ComfyUI."),
+        'lora_strength': ("How strongly the LoRA's style is applied; 0.8 by default.",
+                          "Con cuánta fuerza se aplica el estilo del LoRA; 0.8 por defecto."),
+        'seed': ("The first try's seed; each try adds 101, so the same seed draws the same tries.",
+                 "La semilla del primer intento; cada intento suma 101, así la misma semilla dibuja lo mismo."),
+        'port': ("The port of the local page to pick from.", "El puerto de la página local para elegir."),
+        'url': ("The ComfyUI that draws, such as http://127.0.0.1:8189.",
+                "El ComfyUI que dibuja, como http://127.0.0.1:8189."),
         'pick': ("Opens a page with the tries side by side; a click copies one to chosen\\.",
                  "Abre una página con los intentos en fila; un clic copia uno a chosen\\."),
     },

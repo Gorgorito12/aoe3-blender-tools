@@ -6,6 +6,9 @@ three together).
 
 ## Unreleased
 
+- `tools/add_attachpoints.py`: attach points (bones no vertex is bound to) added to a copy of a game model, such as a
+  wagon's muzzles for a broadside. In the studio as Add attach points. The studio forms of Icon maker have their
+  help texts.
 - `lora_eval.py --icons` measures icons at 128 px inside the frame, in 16 px squares with their dark ground: the old
   measure found nothing to measure in most icons and called that a match.
 - `lora_dataset.py --descriptions <json>`: icons captioned with what a person saw in them, in place of the words of
