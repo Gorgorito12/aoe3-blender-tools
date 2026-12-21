@@ -74,9 +74,10 @@ class Steps:
                 here = to
                 continue
             u = (t - t0) / (t1 - t0)
+            far = min(1.0, float(np.hypot(*(to - here)[:2])) / 0.45)          # a short step hardly tips the foot
             return here + (to - here) * smooth(u), lift * math.sin(math.pi * u ** 0.85), \
-                22.0 * math.sin(math.pi * min(1.0, u / 0.55)) * (u < 0.55) - 10.0 * math.sin(
-                    math.pi * max(0.0, (u - 0.5) / 0.5))
+                far * (22.0 * math.sin(math.pi * min(1.0, u / 0.55)) * (u < 0.55) - 10.0 * math.sin(
+                    math.pi * max(0.0, (u - 0.5) / 0.5)))
         return here, 0.0, 0.0
 
 
@@ -231,7 +232,8 @@ class Figure:
             p[foot][:3, :3] = yaw(y) @ about_axis((1.0, 0.0, 0.0), pitch) @ self.rest[foot][:3, :3]
             # the heel up about the ball of the foot, the toe up about the heel: the ankle rises with either
             rise = 0.17 * math.sin(math.radians(max(pitch, 0.0)))
-            self.b.reach(p, LEGS[s], (x, self.sole[s] + height + rise, z))
+            # the knee goes the way the foot points, a little after the hips
+            self.b.reach(p, LEGS[s], (x, self.sole[s] + height + rise, z), pole=yaw(0.65 * y + 0.35 * turn)[:, 2])
         self.miss, self.short = {}, {}
         for s, (point, w) in (hands or {}).items():
             if w <= 0:

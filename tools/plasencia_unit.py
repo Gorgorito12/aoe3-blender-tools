@@ -609,7 +609,7 @@ def main(argv=None):
             for f in os.listdir(src):
                 if f.lower().endswith(".gr2"):
                     shutil.copyfile(os.path.join(src, f), os.path.join(a.src, f))
-        for name in ("p500_unit.gr2", "p500_props.gr2"):                          # the lanyard
+        for name in ("p500_unit.gr2",):                          # the lanyard: only the fire clip draws it
             path = os.path.join(a.src, name)
             with open(path, "rb") as fh:
                 data = plasencia_cord.add(fh.read())
@@ -628,7 +628,8 @@ def main(argv=None):
                 continue
             times, poses = getattr(moves, fn)()
             rig = moves.props if name == "pm_back" else unit.rigs["unit"]      # the reload has the charge
-            moves.cord.tie(rig.names, poses, times, loop=name in LOOPS)
+            if name == "pm_act":
+                moves.cord.tie(rig.names, poses, times)
             with open(os.path.join(a.out, name + ".gr2"), "wb") as fh:
                 fh.write(write_clip(rig, name, times, poses))
             made[name] = ("unit", times[-1])
@@ -658,8 +659,6 @@ def main(argv=None):
             poses, report = settle(unit, model, name, times, poses)
             for body, (lowest, last, most) in report.items():
                 print(f"   {body}: lowest {lowest:+.3f} m, at the end {last:+.3f} m, moved up to {most:.3f} m")
-        if moves is not None and model == "unit":
-            moves.cord.tie(unit.rigs["unit"].names, poses, times, loop=name in LOOPS, slips=(0.35, 0.80) if "die" in name else None)
         with open(os.path.join(a.out, name + ".gr2"), "wb") as fh:
             fh.write(write_clip(unit.rigs[model], name, times, poses))
         made[name] = (model, times[-1])

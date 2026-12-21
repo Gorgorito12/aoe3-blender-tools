@@ -4,9 +4,9 @@ taut when he jerks it. tools/plasencia_unit.py runs it (with `--moves`); no comm
 
 The model gets one thin mesh, a tube of rings, and a bone for each ring (whole on it: the game blends no
 more than two bones in a vertex, too few for a curve). All the bones have one bind frame, at the vent:
-the cord is a point there until a clip lays the rings out along a curve, and a clip without them draws
-no cord at all. The loop of the cord is round his wrist in every clip of the
-gun in battery, so it never comes from nowhere; when he falls it slips off his hand.
+the rings lie on one another there and draw nothing, until the one clip that moves them lays them out
+along a curve. That is the fire clip: he pays the cord out of his fist to the vent as he braces (OUT),
+jerks it, and takes it back into his fist (BACK). In every other clip there is no cord.
 
 The sag is what the cord's length leaves over the distance it spans, and its middle follows that with a
 little lag, so it swings when he moves and snaps straight when he pulls.
@@ -23,8 +23,9 @@ BONES = tuple(f"cord_{i}" for i in range(RINGS))
 MESH = "lanyard"
 VENT = np.array([-0.02, 0.945, -0.52])      # on top of the tube, over the breech (the gun at rest)
 LENGTH = 1.04                               # a little under what it spans when he has jerked it
-SAG = 0.34                                  # the most it hangs: clear of the ground and the trail
-RADIUS = 0.013                              # 2.6 cm across: about a pixel at the game's usual distance
+SAG = 0.34                                  # the most it hangs
+RADIUS = 0.017                              # thick for a cord: it is to be seen from the game's camera
+OUT, BACK = (0.22, 0.38), (0.72, 0.90)      # seconds of the fire clip: paid out of his fist, taken back
 PULL, DAMP = 15.0, 0.38                     # its middle's swing: how fast (1/s) and how soon it dies
 STRAW = (300 / 512, 60 / 512)               # a point of plain straw on the hat's texture: the cord's colour
 
@@ -114,23 +115,13 @@ class Cord:
         self.vent = np.linalg.inv(home) @ np.append(VENT, 1.0)
         self.palm, self.hand = np.append(palm, 1.0), hand
 
-    def ends(self, pose, slipped=0.0, fallen=None):
-        a = (pose[1] @ self.vent)[:3]
-        e = (pose[self.hand] @ self.palm)[:3]
-        return a, e if fallen is None else e + (fallen - e) * slipped
+    def ends(self, pose):
+        return (pose[1] @ self.vent)[:3], (pose[self.hand] @ self.palm)[:3]
 
-    def tie(self, names, poses, times, loop=False, slips=None):
-        """The cord's bones set in every pose of a clip. slips: (start, end) of the cord leaving his hand
-        for the ground (a death)."""
+    def tie(self, names, poses, times):
+        """The cord's bones set in every pose of the fire clip."""
         index = [names.index(b) for b in BONES]
-        spans, fallen = [], None
-        for t, p in zip(times, poses):
-            if slips and t >= slips[0]:
-                if fallen is None:
-                    fallen = (p[self.hand] @ self.palm)[:3] * (1.0, 0.0, 1.0) + (0.12, 0.03, 0.0)
-                spans.append(self.ends(p, smooth((t - slips[0]) / (slips[1] - slips[0])), fallen))
-            else:
-                spans.append(self.ends(p))
+        spans = [self.ends(p) for p in poses]
 
         def middle(a, e):
             s = hanging(a, e)
@@ -138,30 +129,27 @@ class Cord:
         at, speed = middle(*spans[0])[0], np.zeros(3)
         mids = [None] * len(poses)
         dt = 1.0 / (FPS * 4)
-        for lap in range(4 if loop else 1):
-            for k, (a, e) in enumerate(spans):
-                want, s = middle(a, e)
-                if k or lap:
-                    for _ in range(4):
-                        speed = speed + (PULL ** 2 * (want - at) - 2 * DAMP * PULL * speed) * dt
-                        at = at + speed * dt
-                free = min(1.0, s / 0.12)                 # taut, its middle is on the line
-                mids[k] = want + (at - want) * free
-                mids[k][1] = max(mids[k][1], 0.03)
-        if loop:
-            mids[-1] = mids[0].copy()
+        for k, (a, e) in enumerate(spans):
+            want, s = middle(a, e)
+            if k:
+                for _ in range(4):
+                    speed = speed + (PULL ** 2 * (want - at) - 2 * DAMP * PULL * speed) * dt
+                    at = at + speed * dt
+            free = min(1.0, s / 0.12)                     # taut, its middle is on the line
+            mids[k] = want + (at - want) * free
         side = np.array([0.0, 0.0, 1.0])                  # carried along the cord and from pose to pose: no twist
-        part = np.linspace(0.0, 1.0, RINGS)[:, None]
-        for p, (a, e), m in zip(poses, spans, mids):
+        for t, p, (a, e), m in zip(times, poses, spans, mids):
+            # from his fist (1) as far towards the vent (0) as it is paid out
+            paid = smooth((t - OUT[0]) / (OUT[1] - OUT[0])) * (1.0 - smooth((t - BACK[0]) / (BACK[1] - BACK[0])))
+            part = np.linspace(1.0 - paid, 1.0, RINGS)[:, None]
             bend = 2 * m - (a + e) / 2
             line = (1 - part) ** 2 * a + 2 * part * (1 - part) * bend + part ** 2 * e
-            line[1:-1, 1] = np.maximum(line[1:-1, 1], 0.02)
             ways = 2 * (1 - part) * (bend - a) + 2 * part * (e - bend)
             run = side
             for n, i in enumerate(index):
                 p[i] = np.eye(4)
                 p[i][:3, :3], p[i][:3, 3] = along(ways[n], run), line[n]
                 run = p[i][:3, 0]
-                if n == 0 and not loop:
+                if n == 0:
                     side = run
         return poses

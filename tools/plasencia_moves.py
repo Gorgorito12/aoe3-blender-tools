@@ -327,7 +327,7 @@ class Moves:
         looks = Track((0, 0.0), (0.18, 1.0), (length, 1.0))
         feet = {"R": Steps(left, (0.08, 0.32, (left[0] - 0.05, left[1] - 0.22, -4.0)), (1.28, 1.54, (-0.88, -0.93, 4.0)),
                            (1.86, 2.10, (-0.80, -0.75, 14.0), 0.06)),
-                "L": Steps(right, (0.92, 1.14, (right[0] + 0.01, right[1] + 0.08, 10.0), 0.05), (1.57, 1.83, (-0.61, -1.01, 24.0)))}
+                "L": Steps(right, (1.57, 1.83, (-0.61, -1.01, 24.0)))}
         # the gun: thrown back, fastest at once, easing out; its trail up about the axle and down
         gone = Track((1.17, RECOIL), (1.30, RECOIL * 0.965), (1.60, RECOIL * 0.56), (1.85, RECOIL * 0.17), (2.06, 0.0), (length, 0.0))
 
@@ -453,7 +453,8 @@ class Moves:
                     here = here * (1 - w) + inside * w
             whole = [m.copy() for m in base]
             for i, name in enumerate(self.rig.names):
-                whole[self.props.names.index(name)] = p[i]
+                if name in self.props.names:                                   # (the lanyard is not in it)
+                    whole[self.props.names.index(name)] = p[i]
             whole[self.props.names.index("pm_prop")][:3, 3] = here
             self.charge.append(here)
             poses.append(whole)
