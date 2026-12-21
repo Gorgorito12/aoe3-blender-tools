@@ -1856,10 +1856,10 @@ TOOLS = [
               L("Writes <clip>-sheet.png, the clip at a few moments.",
                 "Escribe <clip>-sheet.png, el clip en varios instantes.")),
           Arg("moves", "--moves", "bool", L("Gunner beside the trail", "Artillero junto a la cola"),
-              L("Also makes rest, fire, reload and march again from the first clips in the unit's files, with the "
-                "gunner between the wheel and the trail's end; every other clip then starts from that rest.",
-                "También rehace reposo, disparo, recarga y marcha desde los primeros clips de los archivos de la "
-                "unidad, con el artillero entre la rueda y el final de la cola; los demás clips parten de ese reposo.")),
+              L("Also makes rest, fire, reload, start, march and stop, with the gunner between the wheel and the trail's "
+                "end; every other clip then starts from that rest.",
+                "También hace reposo, disparo, recarga, arranque, marcha y parada, con el artillero entre la rueda y el "
+                "final de la cola; los demás clips parten de ese reposo.")),
           Arg("mule", "--mule", "bool", L("Missionary's mule", "Mula del misionero"),
               L("The stock Missionary's mule tows the gun in place of the horse, nearer to it: the tow model, its idle "
                 "and its trot are written too, and every tow clip is made for it.",

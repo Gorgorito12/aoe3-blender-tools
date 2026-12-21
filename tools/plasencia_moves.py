@@ -1,22 +1,22 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The Plasencia gun's own clips with the gunner at his place beside the trail: rest, fire, reload and
-the march. tools/plasencia_unit.py runs it (`--moves`); it has no command line of its own.
+"""The Plasencia gun's own clips with the gunner at his place beside the trail: rest, fire, reload, the
+start, the march and the stop. tools/plasencia_unit.py runs it (`--moves`); no command line of its own.
 
-The first clips kept the gunner behind the trail: he walked to the wheel to fire and back at the end
-of the reload. JTMaston's notes of 2026-12-21 put him beside the gun, between the wheel and the trail's
-end, so that the recoil brings the wheel to his foot. What each clip is made of:
+The first clips kept the gunner behind the trail. JTMaston's notes of 2026-12-21 put him beside the gun,
+between the wheel and the trail's end, so that the recoil brings the wheel to his foot. The clips were
+then made by moving and blending the old poses, and it showed: hands that missed what they held, feet
+that slid, a man who did not notice his own gun going off. They are written now as what he does
+(tools/plasencia_figure.py): where his hips, feet and palms are and what he looks at, beat by beat.
 
-- `pm_rest` (3 s loop): the old standing pose at the new place, the arms hanging, a breath a loop (the
-  spine leans back and the neck answers, the upper arms sway a little).
-- `pm_act` (the old length, the shot at the old moment): he braces where he stands; the gun recoils
-  (fastest at the start, easing out) and its trail lifts about the axle and falls; he steps to the
-  wheel; then the old push, its strides lengthened by the recoil's ratio, takes the gun home.
-- `pm_back` (the old length): the old reload at the breech, then two steps back to his place.
-- `pm_roll` (the old loop): the old march, the trail and the hands on it rising and falling with each
-  step, on an arc about the axle.
-
-Feet are planted by a two-bone solve (the thigh and the calf turned the least that takes the ankle to
-its place); a foot that moved in the old clip moves here, one that stood stands.
+- `pm_rest` (two breaths, a loop): he stands with his arms hanging, his weight going from one leg to the
+  other, and glances aside once.
+- `pm_act` (the shot at the anim file's Attack tag): he braces, jerks the lanyard, ducks from the shot as
+  the gun recoils and its trail lifts and falls, takes the wheel's rim and pushes the gun home.
+- `pm_back` (starts in the fire clip's last pose): he opens the breech by its handle, takes a charge out
+  of the pouch on his belt, rams it with his palm, shuts the breech and steps back to his place.
+- `pm_start`, `pm_stop`: round to the trail's end, down with his knees, up with the trail; and back.
+- `pm_roll`: the legs and back of one stock clip, the men who push a petard (no mixing of clips), his
+  palms on the trail's rails, which rise and fall with his hips on an arc about the axle.
 """
 import math
 
@@ -26,16 +26,23 @@ from plasencia_unit import CANNON, FPS, ORDER, TREE, blend, man, smooth
 
 PLACE = (-0.82, -1.20)          # the pelvis at rest (x, z): beside the trail, between wheel and tow eye
 RECOIL = 0.47                   # the wheel's rear edge then stands 0.17 ahead of his right foot
-LIFT = 7.0                      # degrees: the trail's end rises 0.2
+LIFT = 7.0                      # degrees: the trail's end rises 0.2 in the recoil
+CARRY = 25.0                    # degrees: the trail held at his hips in the march
 BOB = 0.03                      # the trail's end and the hands on it, up and down in the march
-REST_LENGTH = 2.667             # the stock grenadier's idle, whose chest turns 5.3 degrees in a breath
-BREATH = 6.0                    # degrees the chest turns in a breath
+BREATH = 6.0                    # degrees the chest turns in a breath (the stock grenadier's: 5.3)
+BREATH_LENGTH = 2.667           # the length of his idle
 STAND = 0.065                   # how much taller he stands than in the first clips (his knees were bent 50 degrees)
 UPRIGHT = 6.0                   # degrees his back straightens at rest
-# where each hand holds the left wheel's rim while he pushes: the angle from straight ahead over the
-# top, when he takes it; the hands ride the rim as it rolls home
-GRIPS = {"L": 142.0, "R": 160.0}
-RIM = 0.53
+GRIPS = {"L": 140.0, "R": 160.0}        # his palms on the left wheel's rim as he takes it: degrees from straight
+RIM = 0.565                             # ahead over the top; they ride the rim as it rolls home
+RIM_X = -0.485
+RAIL = (0.150, 0.165, -1.68)    # where the palms take the trail (the gun at rest; the other hand at -x)
+PUSH = "artillery\\petard\\petard01\\walk"     # animation_library: a man pushing, 2.6 units a second
+WALKER = "units\\infantry_ranged\\musketeer\\musketeer_2age"     # a stock man's skeleton to read it on
+STRIDES, TURNS = 3, 2           # of his legs and of the wheels in a loop of the march: 2.9 units a second
+BEHIND = -1.95                  # his hips behind the axle in the march
+LEAN = 20.0                     # degrees his back leans past the clip's, onto the trail
+START_LENGTH, STOP_LENGTH = 0.90, 0.85      # shorter ones sent his hands about at 7 m/s
 SHOT = 0.583                    # the Attack tag of the anim file (0.254545 of the clip)
 KIDS = {}
 for _c, _p in TREE.items():
@@ -105,9 +112,11 @@ class Body:
             todo += [k for k in KIDS.get(b, []) if not k.startswith("+") or k.endswith("Hand")]
         return self.u.chain(pose)
 
-    def reach(self, pose, chain, target, keep_end=True):
+    def reach(self, pose, chain, target, keep_end=True, pole=None):
         """The limb `chain` (upper, lower, end) bent so that its end's joint is at `target`; the end
-        keeps its own heading (a planted foot stays flat) unless keep_end is false (a hand follows)."""
+        keeps its own heading (a planted foot stays flat) unless keep_end is false (a hand follows).
+        pole: the way the middle joint is to fall (an elbow: down and a little out); without it the
+        joint stays on the side it is on."""
         upper, lower, end = chain
         h, k, a = at(pose, upper), at(pose, lower), at(pose, end)
         l1, l2 = np.linalg.norm(k - h), np.linalg.norm(a - k)
@@ -124,10 +133,25 @@ class Body:
             side /= np.linalg.norm(side)
             side = side + (hint - side) * (1.0 - smooth(float(side @ hint) / 0.5))
         side /= np.linalg.norm(side)
+        if pole is not None:
+            fall = np.asarray(pole) - axis * (np.asarray(pole) @ axis)
+            if np.linalg.norm(fall) > 0.15:
+                side = fall / np.linalg.norm(fall)
         ca = (l1 * l1 + dist * dist - l2 * l2) / (2 * l1 * dist)
         knee = h + axis * l1 * ca + side * l1 * math.sqrt(max(0.0, 1 - ca * ca))
         ankle = h + axis * dist
         r1, r2 = turn_onto(k - h, knee - h), turn_onto(a - k, ankle - knee)
+        if pole is not None:
+            # the upper arm rolled about itself so that its own front is on the inside of the elbow
+            front = r1 @ pose[man(upper)][:3, :3] @ self.bend[upper]
+            along = (knee - h) / np.linalg.norm(knee - h)
+            flat, want = front - along * (front @ along), -(side - along * (side @ along))
+            if min(np.linalg.norm(flat), np.linalg.norm(want)) > 1e-3:
+                flat, want = flat / np.linalg.norm(flat), want / np.linalg.norm(want)
+                roll = math.atan2(float(np.cross(flat, want) @ along), float(flat @ want))
+                k = np.array([[0, -along[2], along[1]], [along[2], 0, -along[0]], [-along[1], along[0], 0]])
+                roll *= 0.6
+                r1 = (np.eye(3) + math.sin(roll) * k + (1 - math.cos(roll)) * k @ k) @ r1
         end_was = pose[man(end)][:3, :3].copy()
         for bone, r in ((upper, r1), (lower, r2)):
             pose[man(bone)][:3, :3] = r @ pose[man(bone)][:3, :3]
@@ -170,27 +194,67 @@ def gun(pose, home, back=0.0, lift_deg=0.0, radius=0.555):
 
 
 class Moves:
-    def __init__(self, unit, read):
-        """unit: plasencia_unit.Unit. read(name) -> the bytes of an old clip (uncompressed)."""
-        from aoe3game import gr2_anim as ga
-        self.u, self.b = unit, Body(unit)
+    def __init__(self, unit, read, game):
+        """unit: plasencia_unit.Unit. read(name) -> the bytes of one of the unit's first files
+        (uncompressed). game: make_gun_camel.Game, for the stock clip of the march."""
+        from aoe3game import gr2, gr2_anim as ga
+        from plasencia_figure import Figure, palms
+        self.u, self.b, self.game = unit, Body(unit), game
         self.rig = unit.rigs["unit"]
-        self.old = {n: ga.Animation.load(read(n)) for n in ("pm_rest", "pm_act", "pm_back", "pm_roll")}
+        self.props = ga.Rig.of(gr2.load(read("p500_props")).root())
+        self.old = {n: ga.Animation.load(read(n)) for n in ("pm_rest", "pm_act", "pm_back")}
         was = self.pose("pm_rest", 0.0)
         if at(was, "Bip01 Pelvis")[2] > -1.6:
             raise ValueError("pm_rest already has the gunner beside the trail: --src must hold the first clips")
         self.home = was
-        self.held = None                                # the fire clip's last pose, once made
-        self.rest0 = self.standing(was)
+        model = read("p500_unit")
+        stands = self.standing(was)
+        self.fig = Figure(self.b, stands, palms(model, self.rig.names))
+        self.rest0 = self.whole(self.fig.pose())
+        self._pouch = self._point(model, "soldier14", "Bip01 Pelvis")
+        self._grip = self._point(model, "breech_grip", None)
+        self.held = None                                # the fire clip's last figure, once made
 
-    def pose(self, clip, t):
+    def pose(self, clip, t, rig=None):
         a = self.old[clip]
-        return [np.array(w) for w in self.rig.pose(a, min(max(t, 0.0), a.duration))]
+        return [np.array(w) for w in (rig or self.rig).pose(a, min(max(t, 0.0), a.duration))]
+
+    def _point(self, model, mesh, bone):
+        """The middle of a mesh of the model, in the space of a bone of his (or of the breech)."""
+        from aoe3game import gr2, gr2_parts
+        index = 6 if bone is None else man(bone)
+        name = self.rig.names[index]
+        bind = next(np.linalg.inv(np.asarray(b.get("InverseWorldTransform"), np.float64).reshape(4, 4).T)
+                    for b in gr2.load(model).root().get("Models")[0].get("Skeleton").get("Bones") if b.get("Name") == name)
+        p = np.asarray(next(q for q in gr2_parts.mesh_parts(model) if q["name"] == mesh)["positions"])
+        return (np.linalg.inv(bind) @ np.append((p.min(0) + p.max(0)) / 2, 1.0))[:3]
+
+    def whole(self, body, back=0.0, lift=0.0):
+        """The rig's pose with this gunner and the gun `back` behind its place, its trail lifted."""
+        p = [m.copy() for m in self.home]
+        for i in range(len(p)):
+            if i not in CANNON:
+                p[i] = body[i]
+        return gun(p, self.home, back=back, lift_deg=lift, radius=self.u.wheel_radius)
+
+    def settled(self, poses, marks):
+        """The arms of a clip evened over time (`calm`), then each palm put back on what it holds:
+        marks[k] = {side: point} for frame k (only the hands that hold something)."""
+        from plasencia_figure import SLEEVES, calm
+        calm(self.b, poses, SLEEVES)
+        for p, m in zip(poses, marks):
+            for side, point in m.items():
+                self.fig.put_palm(p, side, point, turns=4)
+        return poses
+
+    @staticmethod
+    def times(length):
+        return np.linspace(0.0, length, int(round(length * FPS)) + 1)
 
     # -- rest
 
     def standing(self, was):
-        """The old rest at the new place, his arms hanging at his sides."""
+        """The first rest at the new place: upright, his arms hanging at his sides."""
         p = [m.copy() for m in was]
         pel = at(p, "Bip01 Pelvis")
         self.b.move(p, np.array([PLACE[0] - pel[0], 0.0, PLACE[1] - pel[2]]))
@@ -202,166 +266,384 @@ class Moves:
         self.b.turn(p, "Bip01 Neck", rot_x(math.radians(UPRIGHT))[:3, :3])
         pel = at(p, "Bip01 Pelvis")
         for side in ("L", "R"):
-            upper, _lower, hand = ARMS[side]
+            upper, _lower, _hand = ARMS[side]
             sx = 1.0 if at(p, upper)[0] > pel[0] else -1.0
             target = np.array([at(p, upper)[0] + sx * 0.09, pel[1] - 0.16, pel[2] + 0.06])
             self.b.reach(p, ARMS[side], target, keep_end=False)
         return p
 
     def rest(self):
-        n = int(round(REST_LENGTH * FPS))
-        times = np.arange(n + 1) / FPS
+        from plasencia_figure import Track
+        length = 2 * BREATH_LENGTH
+        times = self.times(length)
+        hips = self.fig.hips
+        sway = Track((0, 0.0), (0.9, 0.028), (2.1, 0.030), (3.4, -0.026), (4.5, -0.024), (length, 0.0))
+        aside = Track((0, 0.0), (1.5, 0.0), (2.0, 1.0), (2.9, 1.0), (3.5, 0.0), (length, 0.0))
         poses = []
         for t in times:
-            ph = 2 * math.pi * t / REST_LENGTH
-            breath = 0.5 - 0.5 * math.cos(ph)
-            p = [m.copy() for m in self.rest0]
-            feet = {s: at(p, LEGS[s][2]) for s in LEGS}
-            self.b.move(p, np.array([0.0, -0.015 * breath, 0.0]))
-            for side in LEGS:
-                self.b.reach(p, LEGS[side], feet[side])
-            self.b.turn(p, "Bip01 Spine", rot_x(math.radians(-0.4 * BREATH * breath))[:3, :3])      # the back
-            self.b.turn(p, "Bip01 Spine1", rot_x(math.radians(-0.6 * BREATH * breath))[:3, :3])     # the chest
-            self.b.turn(p, "Bip01 Neck", rot_x(math.radians(0.85 * BREATH * breath))[:3, :3])       # the head stays level
-            for side, phase in (("L", 0.6), ("R", 2.1)):
-                sway = math.sin(ph + phase) - math.sin(phase)
-                self.b.turn(p, ARMS[side][0], rot_x(math.radians(0.8 * BREATH * breath + 1.6 * sway))[:3, :3])
-            poses.append(p)
+            breath = 0.5 - 0.5 * math.cos(2 * math.pi * t / BREATH_LENGTH)
+            x = sway(t)
+            at_ = hips + (x, -0.012 * breath - 6.0 * x * x, 0.0)
+            head = hips + (0.0, 0.70, 0.0)
+            ahead = head + (0.0, -0.10, 4.0)
+            body = self.fig.pose(hips=at_, roll=-55.0 * x, bend=-BREATH * breath, twist=4.0 * aside(t), shrug=2.0 * breath,
+                                 look=ahead + np.array([-1.35, 0.0, 0.0]) * aside(t), look_weight=min(1.0, aside(t)))
+            ph = 2 * math.pi * t / length
+            for side, late in (("L", 0.5), ("R", 1.9)):
+                swing = math.sin(2 * ph + late) - math.sin(late)
+                self.b.turn(body, ARMS[side][0], rot_x(math.radians(0.8 * BREATH * breath + 1.4 * swing))[:3, :3])
+            poses.append(self.whole(body))
         return times, poses
 
     # -- fire
 
-    def old_gun(self, clip, t):
-        return float(self.pose(clip, t)[4][2, 3])
+    def rim(self, side, back):
+        """Where a palm rides the left wheel's rim when the gun is `back` behind its place."""
+        a = math.radians(GRIPS[side]) - (RECOIL - back) / self.u.wheel_radius
+        c = self.home[3][:3, 3]
+        return np.array([RIM_X, c[1] + RIM * math.sin(a), -back + RIM * math.cos(a)])
 
     def fire(self):
-        d = self.old["pm_act"].duration
-        n = int(round(d * FPS))
-        times = np.linspace(0.0, d, n + 1)
-        scan = np.linspace(0.0, d, 400)
-        zs = [self.old_gun("pm_act", t) for t in scan]
-        peak_t, peak = float(scan[int(np.argmin(zs))]), -float(min(zs))        # the old recoil's end
-        k = RECOIL / peak
-        going = [t for t, z in zip(scan, zs) if t > peak_t and z > -0.97 * peak]
-        peak_t = float(going[0])                       # the old push waited 0.3 s with the gun still: skipped
-        t_grab, t_push = 0.95, 1.25
+        from plasencia_figure import Steps, Track
+        length = self.old["pm_act"].duration
+        times = self.times(length)
+        hx, hy, hz = self.fig.hips
+        right, left = self.fig.stand["L"], self.fig.stand["R"]
+        hips = Track((0, (hx, hy, hz)), (0.32, (hx - 0.01, hy - 0.055, hz - 0.09)), (0.50, (hx - 0.01, hy - 0.06, hz - 0.10)),
+                     (0.60, (hx - 0.02, hy - 0.075, hz - 0.13)), (0.72, (hx - 0.05, hy - 0.12, hz - 0.15)),
+                     (0.92, (hx + 0.01, hy - 0.10, hz - 0.09)), (1.15, (hx + 0.06, hy - 0.17, hz - 0.02)),
+                     (1.45, (hx + 0.06, hy - 0.19, hz + 0.09)), (1.80, (hx + 0.05, hy - 0.15, hz + 0.30)),
+                     (2.05, (hx + 0.04, hy - 0.10, hz + 0.41)), (length, (hx + 0.04, hy - 0.08, hz + 0.42)))
+        turn = Track((0, 0.0), (0.35, 14.0), (0.55, 12.0), (0.72, 2.0), (0.95, 12.0), (1.2, 20.0), (1.9, 16.0), (length, 18.0))
+        tilt = Track((0, 0.0), (0.4, 3.0), (0.58, -2.0), (0.74, 5.0), (1.15, 14.0), (1.5, 20.0), (1.95, 13.0), (length, 9.0))
+        bend = Track((0, 0.0), (0.4, 6.0), (0.56, -3.0), (0.72, 17.0), (0.92, 12.0), (1.15, 24.0), (1.5, 24.0), (2.0, 20.0), (length, 17.0))
+        twist = Track((0, 0.0), (0.40, 10.0), (0.57, -10.0), (0.74, -14.0), (1.0, 4.0), (1.2, 8.0), (length, 8.0))
+        shrug = Track((0, 0.0), (0.55, 0.0), (0.68, 13.0), (0.85, 5.0), (1.1, 0.0), (length, 0.0))
+        muzzle, wheel = np.array([0.0, 0.85, 0.9]), np.array([RIM_X, 0.75, -1.0])
+        look = Track((0, (hx, hy + 0.6, 3.0)), (0.22, muzzle), (0.57, muzzle), (0.70, (-0.9, 0.35, -0.2)), (0.95, wheel),
+                     (1.35, wheel + (0, 0.1, 0.1)), (1.9, (RIM_X, 1.0, 0.0)), (length, (RIM_X + 0.1, 1.0, 0.0)))
+        looks = Track((0, 0.0), (0.18, 1.0), (length, 1.0))
+        feet = {"R": Steps(left, (0.08, 0.32, (left[0] - 0.05, left[1] - 0.22, -4.0)), (1.30, 1.56, (left[0] + 0.02, left[1] + 0.26, 6.0)),
+                           (1.86, 2.12, (left[0] + 0.02, left[1] + 0.42, 8.0), 0.06)),
+                "L": Steps(right, (0.92, 1.14, (right[0] + 0.01, right[1] + 0.08, 10.0), 0.05), (1.58, 1.84, (right[0] + 0.02, right[1] + 0.50, 12.0)))}
+        # the gun: thrown back, fastest at once, easing out; its trail up about the axle and down
+        gone = Track((1.17, RECOIL), (1.30, RECOIL * 0.965), (1.60, RECOIL * 0.56), (1.85, RECOIL * 0.17), (2.06, 0.0), (length, 0.0))
 
-        def pushing(t):
-            """The old push at its own time for ours, the gun there, and how far behind the old he is."""
-            tp = peak_t + (t - t_push) / (d - t_push) * (d - peak_t)
-            g = self.old_gun("pm_act", tp)
-            return tp, g * k, g * (k - 1.0)
-
-        # the stance he fires from: the old one at the shot, where he now stands
-        fire_old = self.pose("pm_act", SHOT)
-        stance = [m.copy() for m in fire_old]
-        pel = at(stance, "Bip01 Pelvis")
-        self.b.move(stance, np.array([PLACE[0] - 0.03 - pel[0], 0.0, PLACE[1] + 0.02 - pel[2]]))
-
-        def hold(body, g, w=1.0):
-            """The hands (weight w) on the wheel's rim, riding it as it rolls: g is the gun's place (< 0)."""
-            c = self.home[3][:3, 3] + (0.0, 0.0, g)
-            for side, deg in GRIPS.items():
-                a = math.radians(deg) - (g + RECOIL) / self.u.wheel_radius
-                grip = c + np.array([-0.02, RIM * math.sin(a), RIM * math.cos(a)])
-                now = at(body, ARMS[side][2])
-                self.b.reach(body, ARMS[side], now + (grip - now) * w, keep_end=False)
-            return body
-
-        for side in ARMS:                                               # an elbow of the first clip bent backwards here
-            self.b.reach(stance, ARMS[side], at(stance, ARMS[side][2]))
-        tp0, _g0, off0 = pushing(t_push)
-        grab = self.b.move(self.pose("pm_act", tp0), np.array([0.0, 0.0, off0]))
-        hold(grab, -RECOIL)
-        foot_off = {"L": off0, "R": off0}
-        last_foot = {s: at(self.pose("pm_act", tp0), LEGS[s][2]) for s in LEGS}
-        poses = []
-        for t in times:
-            p = [m.copy() for m in self.home]
+        def back(t):
             if t <= SHOT:
-                g, lift = 0.0, 0.0
-                body = self.b.stepped(self.rest0, stance, t, 0.10, 0.48, {"L": (0.10, 0.30), "R": (0.28, 0.48)})
-            elif t < t_push:
-                u = min(1.0, (t - SHOT) / (t_grab - SHOT))
-                g = -RECOIL * (1.0 - (1.0 - u) ** 3)                       # fastest at the start, easing out
-                v = min(1.0, (t - SHOT) / 0.34)
-                lift = LIFT * math.sin(math.pi * v ** 0.6) if v < 1.0 else 0.0
-                if t < t_grab:
-                    flinch = self.pose("pm_act", SHOT + (t - SHOT) * 0.5)   # the old start of his reaction, slower
-                    body = self.b.move(flinch, at(stance, "Bip01 Pelvis") - at(fire_old, "Bip01 Pelvis"))
-                    for side in LEGS:
-                        body[man(LEGS[side][2])][:3, :3] = stance[man(LEGS[side][2])][:3, :3]
-                        self.b.reach(body, LEGS[side], at(stance, LEGS[side][2]))
-                    for side in ARMS:                                   # an elbow of the first clip bent backwards here
-                        self.b.reach(body, ARMS[side], at(body, ARMS[side][2]))
-                    held = body
-                else:
-                    body = self.b.stepped(held, grab, t, t_grab, t_push, {"L": (t_grab + 0.02, t_grab + 0.17),
-                                                                            "R": (t_grab + 0.13, t_push - 0.01)})
-            else:
-                tp, g, off = pushing(t)
-                lift = 0.0
-                src = self.pose("pm_act", tp)
-                body = self.b.move([m.copy() for m in src], np.array([0.0, 0.0, off]))
-                for side in LEGS:                                           # a foot keeps its ground while it stands
-                    foot = at(src, LEGS[side][2])
-                    if np.linalg.norm(foot - last_foot[side]) * FPS > 0.25:
-                        foot_off[side] = off
-                    last_foot[side] = foot
-                    self.b.reach(body, LEGS[side], foot + (0.0, 0.0, foot_off[side]))
-                hold(body, g)
-            for i in range(len(p)):
-                if i not in CANNON:
-                    p[i] = body[i]
-            gun(p, self.home, back=-g, lift_deg=lift, radius=self.u.wheel_radius)
-            poses.append(p)
-        self.held = [m.copy() for m in poses[-1]]       # the reload starts from here
-        return times, poses
+                return 0.0
+            if t < 0.95:
+                return RECOIL * (1.0 - (1.0 - (t - SHOT) / (0.95 - SHOT)) ** 3)
+            return gone(t)
+
+        def lift(t):
+            v = (t - SHOT) / 0.34
+            return LIFT * math.sin(math.pi * v ** 0.6) if 0.0 < v < 1.0 else 0.0
+        cord = Track((0, (-0.62, 0.95, -1.05)), (0.30, (-0.42, 1.02, -0.98)), (0.46, (-0.42, 1.03, -0.97)),
+                     (SHOT, (-0.56, 1.08, -1.32)), (0.74, (-0.62, 1.02, -1.36)), (0.90, (-0.58, 0.98, -1.16)))
+        thigh = Track((0, (-1.03, 0.86, -1.13)), (0.35, (-1.06, 0.86, -1.10)), (0.62, (-1.07, 0.88, -1.08)), (0.84, (-0.98, 1.00, -0.98)),
+                      (0.98, (-0.84, 0.96, -1.00)))
+        arm = {"L": Track((0, 0.0), (0.28, 1.0), (length, 1.0)), "R": Track((0, 0.0), (0.45, 0.4), (0.84, 1.0), (length, 1.0))}
+        take = {"L": (0.90, 1.12), "R": (0.94, 1.17)}
+        poses, marks = [], []
+        for t in times:
+            g = back(t)
+            hands = {}
+            for side, path in (("L", cord), ("R", thigh)):
+                t0, t1 = take[side]
+                w = smooth((t - t0) / (t1 - t0))
+                free = path(t)
+                over = np.array([0.0, 0.07, -0.03]) * math.sin(math.pi * w)        # onto the rim from above
+                hands[side] = (free + (self.rim(side, g) - free) * w + over, arm[side](t))
+            state = dict(hips=hips(t), turn=turn(t), tilt=tilt(t), bend=bend(t), twist=twist(t), shrug=shrug(t), look=look(t),
+                         look_weight=looks(t), feet={s: f(t) for s, f in feet.items()}, hands=hands)
+            body = self.fig.pose(**state)
+            marks.append({s: self.rim(s, g) for s in take if t >= take[s][1]})
+            poses.append(self.whole(body, back=g, lift=lift(t)))
+        self.held = state
+        return times, self.settled(poses, marks)
 
     # -- reload
 
+    def handle(self):
+        """The point of the breech's handle his palm takes, in the block's frame."""
+        shut = self.breech(0.0)
+        return np.linalg.inv(shut) @ (shut @ np.append(self._grip, 1.0) + (-0.02, 0.05, -0.02, 0.0))
+
+    def breech(self, opened):
+        """The breech block's frame, from shut (0) to open (1): the way it swung in the first clip."""
+        return self.pose("pm_back", 0.45 + 0.42 * opened)[6]
+
     def reload(self):
+        from plasencia_figure import Steps, Track
         if self.held is None:
             self.fire()
-        d = self.old["pm_back"].duration
-        times = np.linspace(0.0, d, int(round(d * FPS)) + 1)
-        t0 = 2.05
-        leaving = self.pose("pm_back", t0)
-        poses = []
+        h = self.held
+        length = self.old["pm_back"].duration
+        times = self.times(length)
+        end = self.fig.hips
+        work = np.array([-0.50, end[1] - 0.10, -1.00])
+        hips = Track((0, h["hips"]), (0.36, work + (-0.02, 0.0, 0.0)), (0.75, work), (1.10, work + (-0.03, 0.015, -0.02)),
+                     (1.42, work + (0.04, -0.02, 0.02)), (1.62, work + (0.02, -0.01, 0.0)), (1.90, work + (0.02, 0.0, 0.0)),
+                     (2.05, work + (-0.02, 0.01, -0.01)), (2.55, end + (0.0, -0.015, 0.0)), (length, end))
+        turn = Track((0, h["turn"]), (0.38, 50.0), (1.95, 50.0), (2.60, 0.0), (length, 0.0))
+        tilt = Track((0, h["tilt"]), (0.4, 9.0), (1.0, 5.0), (1.45, 11.0), (1.9, 9.0), (2.5, 0.0), (length, 0.0))
+        bend = Track((0, h["bend"]), (0.40, 22.0), (0.75, 20.0), (1.00, 13.0), (1.40, 26.0), (1.60, 22.0), (1.88, 25.0), (2.1, 14.0), (2.62, 0.0), (length, 0.0))
+        twist = Track((0, h["twist"]), (0.40, 0.0), (0.75, -4.0), (1.0, -8.0), (1.42, 12.0), (1.62, 6.0), (1.88, -10.0), (2.1, -4.0), (2.6, 0.0), (length, 0.0))
+        shrug = Track((0, 0.0), (1.70, 0.0), (1.86, 5.0), (2.05, 0.0), (length, 0.0))
+        lb, rb = h["feet"]["L"][0], h["feet"]["R"][0]
+        sl, sr = self.fig.stand["L"], self.fig.stand["R"]
+        feet = {"L": Steps(lb, (0.03, 0.25, (-0.50, -1.17, 52.0)), (2.24, 2.50, sl, 0.07)),
+                "R": Steps(rb, (0.18, 0.40, (-0.60, -0.84, 44.0)), (2.02, 2.28, sr, 0.07))}
+        opened = Track((0, 0.0), (0.44, 0.0), (0.72, 1.0), (1.64, 1.0), (1.88, 0.0), (length, 0.0))
+        mouth = np.array([0.0, 0.806, -0.66])
+
+        def grip(t):
+            return (self.breech(opened(t)) @ self.handle())[:3]
+
+        def body_at(t, hands=None):
+            return self.fig.pose(hips=hips(t), turn=turn(t), tilt=tilt(t), bend=bend(t), twist=twist(t), shrug=shrug(t), look=look(t),
+                                 look_weight=looks(t), feet={s: f(t) for s, f in feet.items()}, hands=hands)
+        ahead = np.array([end[0], end[1] + 0.6, 3.0])
+        looks = Track((0, 1.0), (2.20, 1.0), (2.66, 0.0), (length, 0.0))
+        look = Track((0, h["look"]), (0.25, (0.0, 0.8, -0.68)), (0.74, (0.0, 0.8, -0.68)), (0.92, (-0.30, 0.95, -0.80)), (1.08, (-0.28, 0.95, -0.82)),
+                     (1.25, mouth), (1.95, mouth), (2.35, ahead), (length, ahead))
+        pouch = (body_at(1.0)[man("Bip01 Pelvis")] @ np.append(self._pouch, 1.0))[:3]
+        rim = {s: self.rim(s, 0.0) for s in GRIPS}
+        tube = np.array([-0.13, 0.93, -0.50])                                    # his left palm steadies on it
+        side = mouth + (-0.10, 0.05, -0.20)
+        left = Track((0, rim["R"]), (0.10, rim["R"] + (0.0, 0.01, -0.01)), (0.25, (-0.40, 1.13, -0.42)), (0.42, tube), (0.60, tube), (0.80, (-0.33, 0.86, -0.70)),
+                     (1.00, pouch), (1.05, pouch),
+                     (1.24, side), (1.38, mouth + (0.0, 0.0, -0.05)), (1.52, mouth + (0.0, 0.0, 0.015)), (1.70, side + (-0.05, 0.05, 0.04)),
+                     (2.0, (-0.42, 0.98, -0.82)))
+        free = Track((0.76, grip(0.76)), (1.0, (-0.22, 1.00, -1.02)), (1.45, (-0.24, 1.0, -1.03)), (1.64, grip(1.64)))
+        first = Track((0, rim["L"]), (0.08, rim["L"] + (0.0, 0.01, -0.02)), (0.22, (-0.38, 1.14, -0.44)), (0.33, (-0.24, 1.05, -0.74)), (0.44, grip(0.44)))
+        last = Track((1.90, grip(1.90)), (2.12, (-0.48, 0.98, -1.08)))
+        holds = {"L": Track((0, 1.0), (2.02, 1.0), (2.34, 0.0), (length, 0.0)), "R": Track((0, 1.0), (1.86, 1.0), (2.22, 0.0), (length, 0.0))}
+        inside = mouth + (0.0, 0.0, 0.20)
+        carried = Track((1.01, 0.0), (1.06, 1.0), (1.50, 1.0))
+        poses, marks, self.charge = [], [], []
+        base = self.pose("pm_back", 0.0, self.props)
         for t in times:
-            p = self.pose("pm_back", t)
-            if t < 0.3:                                                     # his hands leave the rim
-                was = self.pose("pm_back", 0.0)
-                for side in ARMS:
-                    d0 = at(self.held, ARMS[side][2]) - at(was, ARMS[side][2])
-                    self.b.reach(p, ARMS[side], at(p, ARMS[side][2]) + d0 * (1.0 - smooth(t / 0.3)), keep_end=False)
-            if t > t0:
-                body = self.b.stepped(leaving, self.rest0, t, t0, d - 0.02,
-                                      {"L": (t0 + 0.03, t0 + 0.32), "R": (t0 + 0.30, d - 0.05)})
-                for i in range(len(p)):
-                    if i not in CANNON:
-                        p[i] = body[i]
-            poses.append(p)
-        return times, poses
+            if t < 0.44:
+                r = first(t)
+            elif t < 0.76 or 1.64 <= t < 1.90:
+                r = grip(t)
+            else:
+                r = free(t) if t < 1.64 else last(t)
+            body = body_at(t, {"L": (r, holds["L"](t)), "R": (left(t), holds["R"](t))})
+            p = self.whole(body)
+            p[6] = self.breech(opened(t))
+            # the charge: in the pouch until his hand is there, then under his palm, then in the breech
+            sack = (body[man("Bip01 Pelvis")] @ np.append(self._pouch, 1.0))[:3]
+            palm = self.fig.hand(body, "R")
+            if t <= 1.01:
+                here = sack
+            elif t < 1.38:
+                w = carried(t)
+                here = sack * (1 - w) + (palm + (0.02, -0.01, 0.05)) * w
+            else:
+                here = Track((1.38, palm + (0.02, -0.01, 0.05)), (1.39, palm + (0.02, -0.01, 0.05)))(t) if t < 1.52 else inside
+                if t < 1.52:
+                    w = smooth((t - 1.38) / 0.14)
+                    here = here * (1 - w) + inside * w
+            whole = [m.copy() for m in base]
+            whole[:len(p)] = p
+            whole[-1] = base[-1].copy()
+            whole[-1][:3, 3] = here
+            self.charge.append(here)
+            poses.append(whole)
+            held = {"L": r} if 0.44 <= t < 0.76 or 1.64 <= t < 1.90 else {}
+            if t <= 0.08 or 0.42 <= t <= 0.60 or 1.38 <= t <= 1.54:
+                held["R"] = left(t)
+            if t <= 0.08:
+                held["L"] = r
+            marks.append(held)
+        return times, self.settled(poses, marks)
 
     # -- the march
 
+    def rails(self, carried):
+        """Where the palms are on the trail, the gun's body in this frame (4 x 4)."""
+        inv = np.linalg.inv(self.home[1])
+        return {s: (carried @ inv @ np.append((x, RAIL[1], RAIL[2]), 1.0))[:3] for s, x in (("L", RAIL[0]), ("R", -RAIL[0]))}
+
     def march(self):
-        d = self.old["pm_roll"].duration
-        times = np.linspace(0.0, d, int(round(d * FPS)) + 1)
-        axle = self.pose("pm_roll", 0.0)[4][:3, 3]
-        reach = abs(float(at(self.pose("pm_roll", 0.0), ARMS["L"][2])[2] - axle[2]))
-        poses = []
+        from aoe3game import gr2, gr2_anim as ga
+        from plasencia_figure import SLEEVES, calm
+        from plasencia_unit import MIRROR, PEOPLE, rigid, stock_bone
+        stock = ga.Rig.of(gr2.load(self.game.granny(WALKER)).root())
+        clip = ga.Animation.load(self.game.granny("animation_library\\" + PUSH))
+        index = {n.lower(): i for i, n in enumerate(stock.names)}
+        length = clip.duration * STRIDES
+        times = self.times(length)
+        hat = np.linalg.inv(self.home[man("Bip01 Head")]) @ self.home[man("Hat")]
+
+        def walker(phase):
+            w = stock.pose(clip, phase % 1.0 * clip.duration)
+            p = [m.copy() for m in self.home]
+            for n in PEOPLE:
+                if n != "Hat":
+                    p[man(n)] = MIRROR @ rigid(np.array(w[index[stock_bone(n)]])) @ MIRROR
+            pel = p[man("Bip01 Pelvis")]
+            pel[0, 3], pel[2, 3] = -0.04, BEHIND
+            self.b.u.chain(p)
+            p[man("Hat")] = p[man("Bip01 Head")] @ hat
+            return p
+        parts = [walker(k / 40) for k in range(40)]
+        drop = min(at(p, LEGS[s][2])[1] for p in parts for s in LEGS) - min(self.fig.sole.values())
+        height = np.array([at(p, "Bip01 Pelvis")[1] for p in parts])
+        middle, swing = float(height.mean()), float(np.ptp(height) / 2)
+        arm = abs(RAIL[2])
+        poses, self.gaps = [], []
         for t in times:
-            p = self.pose("pm_roll", t)
-            m = about(rot_x(BOB * math.cos(4 * math.pi * t / d) / reach), axle)   # two steps a loop
-            hands = {s: (m @ np.append(at(p, ARMS[s][2]), 1.0))[:3] for s in ARMS}
-            for i in GUN:
-                p[i] = m @ p[i]
-            for s in ARMS:
-                self.b.reach(p, ARMS[s], hands[s], keep_end=False)
+            p = walker(0.0 if t == times[-1] else t / clip.duration)
+            up = (at(p, "Bip01 Pelvis")[1] - middle) / swing
+            for i in range(man(PEOPLE[0]), man(PEOPLE[0]) + len(PEOPLE)):
+                p[i][1, 3] -= drop
+            gun(p, self.home, back=0.0, lift_deg=CARRY + math.degrees(BOB * up / arm))
+            for i in WHEELS:
+                p[i] = about(rot_x(2 * math.pi * TURNS * t / length), self.home[i][:3, 3]) @ self.home[i]
+            self.b.turn(p, "Bip01 Spine", rot_x(math.radians(LEAN))[:3, :3])
+            self.fig.look(p, (0.0, 0.9, 6.0), 0.8)                       # over the muzzle, not at his feet
+            for s, point in self.rails(p[1]).items():
+                self.fig.put_palm(p, s, point)
             poses.append(p)
+        calm(self.b, poses, SLEEVES, passes=3, loop=True)
+        for p in poses:
+            for s, point in self.rails(p[1]).items():
+                self.gaps.append(self.fig.put_palm(p, s, point, turns=4))
         return times, poses
+
+    # -- into the march and out of it
+
+    def _marching(self):
+        if not hasattr(self, "_march0"):
+            self._march0 = self.march()[1][0]
+        return self._march0
+
+    def start(self):
+        """From his place to the first pose of the march: round to the trail's end, down, and up with it."""
+        from plasencia_figure import Steps, Track
+        to = self._marching()
+        length = START_LENGTH
+        times = self.times(length)
+        a, b = self.fig.hips, at(to, "Bip01 Pelvis")
+        foot = {s: at(to, LEGS[s][2]) for s in LEGS}
+        hips = Track((0, a), (0.20, (a[0] + 0.15, a[1] - 0.06, a[2] - 0.20)), (0.38, (b[0] - 0.20, a[1] - 0.20, b[2] + 0.02)),
+                     (0.52, (b[0] - 0.02, a[1] - 0.34, b[2])), (0.70, (b[0], b[1] - 0.12, b[2])), (length, b))
+        turn = Track((0, 0.0), (0.22, 24.0), (0.44, 12.0), (0.60, 0.0), (length, 0.0))
+        tilt = Track((0, 0.0), (0.24, 10.0), (0.50, 32.0), (0.70, 18.0), (length, 8.0))
+        bend = Track((0, 0.0), (0.22, 10.0), (0.50, 36.0), (0.70, 24.0), (length, 12.0))
+        feet = {"L": Steps(self.fig.stand["L"], (0.02, 0.27, (-0.36, -1.98, 20.0), 0.10), (0.48, 0.76, (foot["L"][0], foot["L"][2], 0.0), 0.08)),
+                "R": Steps(self.fig.stand["R"], (0.22, 0.50, (foot["R"][0] - 0.02, foot["R"][2], 6.0), 0.10))}
+        rise = Track((0, 0.0), (0.54, 0.0), (length, self._lift_of(to)))
+        eye = Track((0, (0.0, 0.6, -1.0)), (0.46, (0.0, 0.2, -1.5)), (length, (0.0, 0.9, 1.2)))
+        looks = Track((0, 0.0), (0.34, 0.85), (0.46, 1.0), (length, 1.0))
+        hang = {s: self.fig.hand(self.rest0, s) for s in ("L", "R")}
+        low = self.rails(self.home[1])
+        go = {"L": 0.50, "R": 0.54}
+        poses, marks = [], []
+        for t in times:
+            frame = [m.copy() for m in self.home]
+            gun(frame, self.home, back=0.0, lift_deg=rise(t))
+            rails = self.rails(frame[1])
+            body = self.fig.pose(hips=hips(t), turn=turn(t), tilt=tilt(t), bend=bend(t), look=eye(t), look_weight=looks(t),
+                                 feet={s: f(t) for s, f in feet.items()}, hands={s: (rails[s] if t >= go[s] else hang[s] + (low[s] - hang[s]) * smooth(t / go[s]), smooth(t / 0.12)) for s in rails})
+            w = smooth((t - 0.56) / (length - 0.56))
+            if w > 0:
+                feet_at = {s: at(body, LEGS[s][2]) * (1 - w) + foot[s] * w for s in LEGS}
+                body = self.b.between(body, to, w)
+                body[man("Hat")] = body[man("Bip01 Head")] @ np.linalg.inv(to[man("Bip01 Head")]) @ to[man("Hat")]
+                for s in LEGS:
+                    self.b.reach(body, LEGS[s], feet_at[s])
+                if 0 < w < 1:
+                    self.fig.follow(body, rails, feet_at)
+            p = self.whole(body, lift=rise(t))
+            if t == times[-1]:
+                p = [m.copy() for m in to]
+            poses.append(p)
+            marks.append({s: rails[s] for s in rails if t >= go[s]})
+        return times, self.settled(poses, marks)
+
+    def _lift_of(self, pose):
+        """The trail's lift in a pose, degrees."""
+        r = pose[1][:3, :3] @ self.home[1][:3, :3].T
+        return math.degrees(math.atan2(r[2, 1], r[1, 1])) * (1 if r[2, 1] > 0 else -1) if abs(r[2, 1]) < 1e-9 else \
+            math.degrees(math.atan2(r[2, 1], r[1, 1]))
+
+    def stop(self):
+        """From the march to his place: the trail set down, let go, and two steps back beside the wheel."""
+        from plasencia_figure import Steps, Track
+        frm = self._marching()
+        length = STOP_LENGTH
+        times = self.times(length)
+        a, b = at(frm, "Bip01 Pelvis"), self.fig.hips
+        foot = {s: at(frm, LEGS[s][2]) for s in LEGS}
+        hips = Track((0, a), (0.20, (a[0], a[1] - 0.16, a[2] + 0.01)), (0.34, (a[0] - 0.03, b[1] - 0.28, a[2] + 0.02)),
+                     (0.52, (a[0] - 0.32, b[1] - 0.14, a[2] + 0.20)), (0.72, (b[0] + 0.05, b[1] - 0.03, b[2] - 0.09)), (length, b))
+        turn = Track((0, 0.0), (0.34, -8.0), (0.54, -14.0), (0.78, 0.0), (length, 0.0))
+        tilt = Track((0, 8.0), (0.34, 32.0), (0.56, 10.0), (0.78, 0.0), (length, 0.0))
+        bend = Track((0, 12.0), (0.34, 36.0), (0.56, 14.0), (0.78, 0.0), (length, 0.0))
+        # both feet out from under the trail before it is down, then back beside the wheel
+        feet = {"R": Steps((foot["R"][0], foot["R"][2], 0.0), (0.10, 0.30, (-0.26, -2.10, 0.0), 0.05), (0.37, 0.64, (-0.90, -1.52, -8.0), 0.11),
+                           (0.70, 0.84, self.fig.stand["R"], 0.05)),
+                "L": Steps((foot["L"][0], foot["L"][2], 0.0), (0.02, 0.18, (foot["L"][0] - 0.02, -2.00, 0.0), 0.05),
+                           (0.54, 0.80, self.fig.stand["L"], 0.12))}
+        rise = Track((0, self._lift_of(frm)), (0.33, 0.0), (length, 0.0))
+        eye = Track((0, (0.0, 0.9, 1.2)), (0.34, (0.0, 0.15, -1.6)), (0.48, (-0.3, 0.5, -1.0)), (0.66, (b[0], 1.5, 3.0)), (length, (b[0], 1.6, 4.0)))
+        looks = Track((0, 1.0), (0.54, 1.0), (0.80, 0.0), (length, 0.0))
+        hang = {s: self.fig.hand(self.rest0, s) for s in ("L", "R")}
+        low = self.rails(self.home[1])
+        off = {"L": 0.36, "R": 0.33}
+        poses, marks = [], []
+        for t in times:
+            frame = [m.copy() for m in self.home]
+            gun(frame, self.home, back=0.0, lift_deg=rise(t))
+            rails = self.rails(frame[1])
+            body = self.fig.pose(hips=hips(t), turn=turn(t), tilt=tilt(t), bend=bend(t), look=eye(t), look_weight=looks(t),
+                                 feet={s: f(t) for s, f in feet.items()}, hands={s: (rails[s] if t <= off[s] else low[s] + (hang[s] - low[s]) * smooth((t - off[s]) / (length - 0.03 - off[s])),
+                                            1.0 - smooth((t - length + 0.14) / 0.14)) for s in rails})
+            w = 1.0 - smooth(t / 0.20)
+            if w > 0:
+                feet_at = {s: at(body, LEGS[s][2]) * (1 - w) + foot[s] * w for s in LEGS}
+                body = self.b.between(body, frm, w)
+                body[man("Hat")] = body[man("Bip01 Head")] @ np.linalg.inv(frm[man("Bip01 Head")]) @ frm[man("Hat")]
+                for s in LEGS:
+                    self.b.reach(body, LEGS[s], feet_at[s])
+                if 0 < w < 1:
+                    self.fig.follow(body, rails, feet_at)
+            p = self.whole(body, lift=rise(t))
+            if t == 0:
+                p = [m.copy() for m in frm]
+            poses.append(p)
+            marks.append({s: rails[s] for s in rails if t <= off[s]})
+        return times, self.settled(poses, marks)
+
+    def grips(self):
+        """What each palm holds and when, for check_anim's job (docs/animation-rules.md, `grips`)."""
+        from aoe3game import anim_check as ac
+        axes, unit = self.rig.basis.to(ac.METRES)       # the checker's space: a bone's own axes turn with it
+
+        def there(offset):
+            return (unit * (axes @ np.asarray(offset, np.float64))).tolist()
+        thrown = self.whole(self.rest0, back=RECOIL)
+        out = []
+
+        def held(clip, what, side, bone, frame, point, *when):
+            names = self.rig.names
+            out.append({"name": f"{'right' if side == 'L' else 'left'} palm on the {what}", "clips": [clip],
+                        "hand": {"bone": f"unit:{names[man(ARMS[side][2])]}", "offset": there(self.fig.palm[side])},
+                        "grip": {"bone": f"unit:{names[bone]}", "offset": there((np.linalg.inv(frame) @ np.append(point, 1.0))[:3])},
+                        "frames": [list(w) for w in when]})
+        rail = self.rails(self.home[1])
+        for side in ("L", "R"):
+            held("pm_act", "wheel's rim", side, 3, thrown[3], self.rim(side, RECOIL), (1.20, 2.29))
+            held("pm_roll", "trail", side, 1, self.home[1], rail[side], (0.0, 9.0))
+            held("pm_start", "trail", side, 1, self.home[1], rail[side], (0.56, START_LENGTH))
+            held("pm_stop", "trail", side, 1, self.home[1], rail[side], (0.0, 0.32))
+        held("pm_back", "breech's handle", "L", 6, np.eye(4), self.handle()[:3], (0.47, 0.74), (1.67, 1.87))
+        return out
 
     # -- the change of mode: it starts and ends where he now rests
 

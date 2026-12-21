@@ -255,24 +255,33 @@ class Maker:
 
     # -- clips
 
-    def borrowed(self, model, clip, t0, t1, lead, tail=0.0, cannon=False, animal=False):
+    def borrowed(self, model, clip, t0, t1, lead, tail=0.0, cannon=False, animal=False, rate=1.0, planted=False):
         """Our poses over a stretch [t0, t1] of a stock clip: `lead` seconds of blend from our first
         pose, `tail` seconds of blend back to it (0: the clip ends where the stock one does)."""
         start = self.u.start[model]
-        n = int(round((t1 - t0) * FPS)) + 1
-        times = np.linspace(0.0, t1 - t0, n)
+        length = (t1 - t0) / rate                       # rate: how fast the stock clip is played
+        n = int(round(length * FPS)) + 1
+        times = np.linspace(0.0, length, n)
+        if planted:                                     # his feet stay where he stands: only his body gestures
+            from plasencia_moves import LEGS, Body
+            body = Body(self.u)
+            marks = {s: start[man(LEGS[s][2])].copy() for s in LEGS}
         S0 = self.s.pose(clip, t0)
         place = self.place_gunner(S0, start)
         ca = self.cannon_align(S0, start) if cannon else None
         aa = self.animal_align(S0, start) if animal else None
         poses = []
         for t in times:
-            S = self.s.pose(clip, t0 + t)
+            S = self.s.pose(clip, t0 + t * rate)
             pose = [m.copy() for m in start]
             w = smooth(t / lead) if lead > 0 else 1.0
             if tail > 0:
                 w = min(w, smooth((times[-1] - t) / tail))
             self.gunner(pose, S, place, start, w)
+            if planted:
+                for s, mark in marks.items():
+                    pose[man(LEGS[s][2])][:3, :3] = mark[:3, :3]
+                    body.reach(pose, LEGS[s], mark[:3, 3])
             if cannon:
                 d = self.carry(S0, S, "bone_cannonbody", ca)
                 for i in CANNON:
@@ -295,10 +304,10 @@ class Maker:
                              animal=True)
 
     def bored(self):
-        return self.borrowed("unit", "bombard_bored", 0.6, 3.4, 0.55, tail=0.55)
+        return self.borrowed("unit", "bombard_bored", 0.6, 3.4, 0.55, tail=0.55, planted=True)
 
     def cheer(self):
-        return self.borrowed("unit", "cheer", 0.3, 2.0, 0.40, tail=0.45)
+        return self.borrowed("unit", "cheer", 0.0, 2.0, 0.40, tail=0.60, rate=0.75, planted=True)
 
 
 # The change of mode as it is (pm_limber, pm_unlimber: the gunner swings the gun round while the mule
@@ -444,7 +453,8 @@ def write_clip(rig, name, times, poses, scales=None):
     return buf
 
 
-MOVES = {"pm_rest": "rest", "pm_act": "fire", "pm_back": "reload", "pm_roll": "march"}     # plasencia_moves.py
+MOVES = {"pm_rest": "rest", "pm_act": "fire", "pm_back": "reload", "pm_start": "start", "pm_roll": "march",
+         "pm_stop": "stop"}     # plasencia_moves.py
 LOOPS = ("pm_bored", "pm_rest", "pm_roll", "p500_harnessed", "p500_trot")
 CLIPS = {"pm_die": ("unit", "death"), "pm_die_tow": ("travel", "death_tow"), "pm_bored": ("unit", "bored"),
          "pm_cheer": ("unit", "cheer")}
@@ -489,6 +499,8 @@ def human_rig():
 
 # A limit raised for a clip, and why (the reason goes in the script too: docs/animation-rules.md, B)
 RAISED = {
+    "pm_start": ({"cross": 0.12}, "he goes sideways round the trail's end: his left foot passes behind his right one"),
+    "pm_roll": ({"angular_speed": 1600.0}, "the stock clip's own ankle as the foot leaves the ground (1531 deg/s)"),
     "p500_trot": ({"cross": 0.35}, "measured across the way he goes, each foot stays 16 cm to its own side; his "
                                    "hips are turned from it, so the length of the stride counts as crossing"),
     "pm_die": ({"cross": 0.40}, "the stock fall: he is thrown off his feet, his legs cross in the air"),
@@ -499,7 +511,7 @@ RAISED = {
 }
 
 
-def write_jobs(src, out, made):
+def write_jobs(src, out, made, grips=()):
     """check_anim's job files, one a model (docs/animation-rules.md, "The job file")."""
     import json
     paths = []
@@ -520,7 +532,8 @@ def write_jobs(src, out, made):
         job = {"fps": 30, "ground": 0.0,
                "actors": {"unit": {"model": os.path.abspath(os.path.join(src, MODEL_FILE[model])),
                                    "rig": human_rig()}},
-               "clips": clips}
+               "clips": clips,
+               "grips": [g for g in grips if set(g["clips"]) & set(clips)]}
         path = os.path.join(out, f"job-{model}.json")
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(job, fh, indent=1)
@@ -589,13 +602,14 @@ def main(argv=None):
     moves = None
     if a.moves:
         import plasencia_moves as pmv
-        moves = pmv.Moves(unit, unit._read)
+        moves = pmv.Moves(unit, unit._read, game)
         for name, fn in MOVES.items():
             if only and name not in only:
                 continue
             times, poses = getattr(moves, fn)()
+            rig = moves.props if name == "pm_back" else unit.rigs["unit"]      # the reload has the charge
             with open(os.path.join(a.out, name + ".gr2"), "wb") as fh:
-                fh.write(write_clip(unit.rigs["unit"], name, times, poses))
+                fh.write(write_clip(rig, name, times, poses))
             made[name] = ("unit", times[-1])
             print(f"{name}: {times[-1]:.3f} s, {len(times)} keys, the gunner beside the trail")
             if a.sheet:
@@ -629,7 +643,7 @@ def main(argv=None):
         print(f"{name}: {times[-1]:.3f} s, {len(times)} keys, {model}")
         if a.sheet:
             print("  ", sheet(a.src, a.out, name, model, a.moments))
-    for path in write_jobs(a.src, a.out, made):
+    for path in write_jobs(a.src, a.out, made, moves.grips() if moves is not None else ()):
         print(path)
     if a.stop0:
         made = [(n, "travel" if n in ("pm_limber", "pm_unlimber") else CLIPS.get(n, ("unit",))[0])
