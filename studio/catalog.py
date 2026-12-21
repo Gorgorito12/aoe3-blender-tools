@@ -1389,6 +1389,23 @@ TOOLS = [
               L("With a fix folder: one CSV row per file written.",
                 "Con una carpeta de corrección: una fila CSV por archivo escrito."), filters=(("CSV", "*.csv"),))],
          needs=("game",), outputs=("csv", "fix", "fix_list")),
+    Tool("add_attachpoints", "tools/add_attachpoints.py", "art",
+         L("Add attach points", "Añadir puntos de enganche"),
+         L("Adds bones no vertex is bound to, at the places you give, to a copy of a game model: muzzles for a "
+           "broadside (bone_muzzler01.. right, bone_muzzlel01.. left), launch points and the like. List first to "
+           "see the model's bones and size.",
+           "Añade huesos sin vértices, en los lugares que indiques, a una copia de un modelo del juego: bocas de "
+           "fuego para una andanada (bone_muzzler01.. a la derecha, bone_muzzlel01.. a la izquierda), puntos de "
+           "lanzamiento y similares. Lista primero para ver los huesos y el tamaño del modelo."),
+         [game_dir(flag=None),
+          Arg("model", None, "text", L("Model", "Modelo"), required=True,
+              placeholder="units\\cavalry\\war_wagon\\war_wagon_age2"),
+          Arg("list", "--list", "bool", L("Only list", "Solo listar")),
+          Arg("out", "--out", "save", L("Model to write", "Modelo a escribir"), filters=(("Granny", "*.gr2"),)),
+          Arg("bones", "--bones", "text", L("Bones", "Huesos"),
+              placeholder="bone_muzzler01 bone_Chasis 1.24 1.75 -2.7; bone_muzzlel01 bone_Chasis -1.24 1.75 -2.7")]
+         + granny_args(),
+         needs=("game",), outputs=("out",)),
     Tool("fit_borrowed", "tools/fit_borrowed.py", "art",
          L("Fit to a borrowed template or animation", "Ajustar a una plantilla o animación prestada"),
          L("Fits models that borrow another model's damage template or death animation: debris meshes "

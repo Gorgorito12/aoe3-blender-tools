@@ -64,7 +64,9 @@ def caption(subject, kind="icon", frame="gold", ground="dark", colours=""):
 
 
 def slug(subject):
-    return re.sub(r"\W+", "_", subject.lower()).strip("_") or "icon"
+    """A file name for a subject: at most 60 characters, so that a long description stays within
+    Windows' 260 for the whole path."""
+    return re.sub(r"\W+", "_", subject.lower())[:60].strip("_") or "icon"
 
 
 def ring(side):

@@ -454,6 +454,7 @@ class Lora(unittest.TestCase):
         self.assertEqual(icon_maker.caption("canoe", "tech", "none", "none"),
                          "aoe3ui, painted game upgrade icon of canoe")
         self.assertEqual(icon_maker.slug("Crossbow buckets!"), "crossbow_buckets")
+        self.assertLessEqual(len(icon_maker.slug("a mexican rural guard with a thick moustache " * 5)), 60)
 
     def test_the_frame_is_a_real_one_and_only_the_border_changes(self):
         rng = np.random.default_rng(4)
