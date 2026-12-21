@@ -145,17 +145,24 @@ class Unit:
 
 class Falconet:
     def __init__(self, game):
-        from aoe3game import gr2, gr2_anim as ga
+        from aoe3game import anim_check as ac, gr2, gr2_anim as ga
         self.game = game
-        self.rig = ga.Rig.of(gr2.load(game.granny(FALCONET + "falconet")).root())
+        root = gr2.load(game.granny(FALCONET + "falconet")).root()
+        self.rig, self.model = ga.Rig.of(root), ac.Model.of_root(root, name="falconet")
         self.clips = {}
 
     def pose(self, clip, t):
-        from aoe3game import gr2_anim as ga
+        """World frames by bone (lower case) with the runtime's scales, so a mirrored bone stays mirrored
+        (the horse's left legs are: without it their movement went to other axes)."""
+        from aoe3game import anim_check as ac, gr2
         if clip not in self.clips:
-            self.clips[clip] = ga.Animation.load(self.game.granny(FALCONET + "falconet_" + clip))
+            self.clips[clip] = ac.Clip.of_root(gr2.load(self.game.granny(FALCONET + "falconet_" + clip)).root(), clip)
         a = self.clips[clip]
-        return {n.lower(): rigid(np.array(w)) for n, w in zip(self.rig.names, self.rig.pose(a, min(t, a.duration)))}
+        out = {}
+        for n, w in zip(self.model.names, ac.pose(self.model, a, min(t, a.duration))):
+            w = np.array(w)
+            out[n.lower()] = rigid(w) if np.linalg.det(w[:3, :3]) > 0 else w
+        return out
 
     def duration(self, clip):
         self.pose(clip, 0.0)
@@ -482,8 +489,8 @@ def human_rig():
 
 # A limit raised for a clip, and why (the reason goes in the script too: docs/animation-rules.md, B)
 RAISED = {
-    "p500_trot": ({"cross": 0.20}, "each foot keeps its own line, 9 cm to its side; his hips are turned 24 degrees "
-                                   "from the way he walks, so the length of the stride counts as crossing"),
+    "p500_trot": ({"cross": 0.25}, "measured across the way he goes, each foot stays 14 to 26 cm to its own side; his "
+                                   "hips are turned from it, so the length of the stride counts as crossing"),
     "pm_die": ({"cross": 0.40}, "the stock fall: he is thrown off his feet, his legs cross in the air"),
     "pm_die_tow": ({"cross": 0.40, "angular_speed": 2200.0},
                    "the stock fall, and the stock horse's hoof flicks as it rears (2040 deg/s for a frame)"),

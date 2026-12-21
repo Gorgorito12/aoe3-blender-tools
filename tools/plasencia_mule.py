@@ -13,10 +13,11 @@ Then the mule is a similarity of the horse's own movement: SIZE about the ground
 until its hindquarters stand GAP ahead of the trail's eye. `nearer` is that map; it applies to the
 mule's bones in every clip of the tow and, fading along the traces, to the harness.
 
-The trot is made again as a true loop (`trot`). The first one was a stretch of 2.75 s with its last
-frame forced onto the first: 2.8 of the gunner's strides and 3.8 of the mule's, so both jumped part of
-a stride each time it came round. One stride of each is taken from it, closed, and played a whole
-number of times (3 and 4) while the wheels turn once.
+The trot is made again (`trot`). The first one stepped at 1.3 units a second while the unit moves at
+3.0, so hooves, feet and wheels slipped, and it was a stretch of 2.75 s cut in mid stride. The mule now
+has the stock falconet horse's own gait, which at its size steps at 2.9; the gunner jogs beside it on
+the legs of the stock rifleman's jog (3.0), his arms and back those of his old stride; and the wheels
+turn three times in two strides of the mule's gait (3.1).
 """
 import math
 import os
@@ -31,8 +32,13 @@ SIZE = 0.85                     # of the falconet horse's size: a mule's withers
 GAP = 0.12                      # between the swingletree and the hindmost hoof or thigh in the trot
 SKIN = "C:\\art\\units\\priests\\spanish_priest_donkey"          # stock textures, named, not copied
 HORSE_SCALE = 0.89              # the unit's horse against the stock one
-STRIDES = {"man": 3, "mule": 4}  # in a loop of the trot, the wheels turning once
-CLOSE = 0.12                    # seconds over which a stride is closed onto its own start
+JOG = "animation_library\\range\\jog_rifleman_a"
+JOGGER = "units\\infantry_ranged\\musketeer\\musketeer_2age"      # the skeleton that clip is made for
+GAITS = 2                       # turns of the horse's gait in the loop: the wheels then end as they began
+JOGS = 2                        # of the gunner's strides in one turn of the horse's gait
+WHEEL_TURNS = 3                 # in the loop
+LEAN = 7.0                      # degrees his back leans into the jog
+CLOSE = 0.12                    # seconds over which his old stride is closed onto its own start
 NAMES = [n.lower() for n in ANIMAL]
 TAIL = ("hs bone tail_01", "hs bone tail_02", "hs bone tail_03")
 ELSEWHERE = {"hs bone ear left": "hs bone head", "hs bone ear right": "hs bone head",
@@ -156,10 +162,11 @@ class Mule:
         """src: the unit's own uncompressed files, with the falconet's horse; game: make_gun_camel.Game."""
         from aoe3game import gr2, gr2_anim as ga
         from plasencia_unit import FALCONET
-        self.src, self.size = src, size
+        self.src, self.size, self.game = src, size, game
         self.travel = self._read("p500_travel")
         self.rig = ga.Rig.of(gr2.load(self.travel).root())
-        self.axes, self.rest = bone_axes(self.travel, game.granny(FALCONET + "falconet"))
+        self.stock = game.granny(FALCONET + "falconet")
+        self.axes, self.rest = bone_axes(self.travel, self.stock)
         self._mesh(game.granny(PRIEST))
         self.back = 0.0
         self.back = self._place(gap)
@@ -215,12 +222,13 @@ class Mule:
     def _place(self, gap):
         """How far to move it so that nothing but its tail comes nearer the swingletree than `gap`."""
         from aoe3game import gr2, gr2_anim as ga
-        clip = ga.Animation.load(self._read("p500_trot"))
         body = self.weights[:, [NAMES.index(t) for t in TAIL]].sum(1) < 0.5
-        hind = min(self.skin(self.move([list(self.rig.pose(clip, float(t)))])[0])[body, 2].min()
-                   for t in np.linspace(0.0, clip.duration, 40))
+        clip = ga.Animation.load(self._read("p500_harnessed"))
+        self.trot_times, self.trot_poses = self.trot()
+        stands = [[np.array(w) for w in self.rig.pose(clip, 0.0)]]
+        hind = min(self.skin(p)[body, 2].min() for p in self.move([[m.copy() for m in q] for q in stands + self.trot_poses]))
         tree = part_named(self.travel, "harness24")
-        frames = {n.lower(): np.array(w) for n, w in zip(self.rig.names, self.rig.pose(clip, 0.0))}
+        frames = {n.lower(): np.array(w) for n, w in zip(self.rig.names, stands[0])}
         hang = frames["pm_hitch"] @ np.linalg.inv(bind_frames(self.travel)["pm_hitch"])
         self.to_tow = hang
         front = (hang @ np.c_[tree["positions"], np.ones(len(tree["positions"]))].T)[2].max()
@@ -337,59 +345,115 @@ class Mule:
             bind.values["OBBMin"], bind.values["OBBMax"] = tuple(local.min(0).tolist()), tuple(local.max(0).tolist())
         return gr2_parts.gr2_write_serialize(root, doc)
 
+    def gait(self):
+        """(length, t -> the mule's bones on our rig, before `move`) of the stock horse's walk in the tow.
+        Its poses keep the runtime's scales: the left side's bones are mirrored by one."""
+        from aoe3game import anim_check as ac, gr2
+        from plasencia_unit import FALCONET
+        model = ac.Model.of_root(gr2.load(self.stock).root(), name="falconet")
+        clip = ac.Clip.of_root(gr2.load(self.game.granny(FALCONET + "falconet_walk")).root(), "falconet_walk")
+        at = [model.index[b] for b in NAMES]
+
+        def spine(pose):
+            return (pose[at[NAMES.index("hs bone chest")]][2, 3] + pose[at[NAMES.index("hs bone pelvis")]][2, 3]) / 2
+        middle = np.mean([spine(ac.pose(model, clip, t)) for t in np.linspace(0.0, clip.duration, 12, endpoint=False)])
+
+        def bones(t, where):
+            pose = ac.pose(model, clip, t)
+            out = []
+            for b, i in zip(NAMES, at):
+                m = np.eye(4)
+                m[:3, :3] = unscaled(pose[i])[0][:3, :3] @ self.axes[b].T
+                m[:3, 3] = HORSE_SCALE * pose[i][:3, 3] + (0.0, 0.0, where - HORSE_SCALE * middle)
+                out.append(m)
+            return out
+        return clip.duration, bones
+
     def trot(self):
-        """(times, poses) of the trot as a true loop, before `move`."""
-        from aoe3game import gr2_anim as ga
-        from plasencia_unit import FIRST_MAN, FPS, Unit, blend, smooth
+        """(times, poses) of the tow on the move, before `move`: a true loop at the unit's speed."""
+        from aoe3game import gr2, gr2_anim as ga
+        from plasencia_moves import Body, rot_x
+        from plasencia_unit import FIRST_MAN, FPS, MIRROR, Unit, blend, man, rigid, smooth
         clip = ga.Animation.load(self._read("p500_trot"))
         usable = clip.duration - 2 * clip.timestep               # its last frame is the first one, forced
         unit = Unit(self.src)
+        body = Body(unit)
 
         def raw(t):
             return [np.array(w) for w in self.rig.pose(clip, float(np.clip(t, 0.0, usable)))]
+        home = raw(0.0)
+        people = list(range(FIRST_MAN, FIRST_ANIMAL))
 
         class Track:
             length = usable
 
-            def __init__(self, bones):
-                self.bones = bones
-
             def __call__(self, t):
                 p = raw(t)
-                return np.array([p[i][:3, 3] for i in self.bones])
-        people = range(FIRST_MAN, FIRST_ANIMAL)
-        beasts = range(FIRST_ANIMAL, HITCH)
-        periods = {"man": period(Track(people), 0.8, 1.2), "mule": period(Track(beasts), 0.6, 0.85)}
-        length = float(np.mean([periods[k] * STRIDES[k] for k in STRIDES]))
-        self.trot_report = {**periods, "length": length}
-        n = int(round(length * FPS))
-        times = np.linspace(0.0, length, n + 1)
-        home = raw(0.0)
-        roll = -2 * math.pi / length
+                return np.array([p[i][:3, 3] for i in people])
+        stride = period(Track(), 0.8, 1.2)
+
+        def old(phase):
+            """His old stride at a part (0 to 1) of it, closed."""
+            t = phase % 1.0 * stride
+            now, left = raw(CLOSE + t), stride - t
+            if left < CLOSE:
+                before = raw(CLOSE - left)
+                for i in people:
+                    now[i] = blend(now[i], before[i], smooth(1.0 - left / CLOSE))
+            return now
+
+        jog = ga.Animation.load(self.game.granny(JOG))
+        stock = ga.Rig.of(gr2.load(self.game.granny(JOGGER)).root())
+        index = {n.lower(): i for i, n in enumerate(stock.names)}
+        legs = [f"Bip01 {s} {b}" for s in "LR" for b in ("Thigh", "Calf", "Foot")]
+
+        def jogging(phase):
+            w = stock.pose(jog, phase % 1.0 * jog.duration)
+            return {n: MIRROR @ rigid(np.array(w[index[n.lower()]])) @ MIRROR for n in ["Bip01 Pelvis"] + legs}
+        # the two strides brought into step: where the foot is furthest ahead of the hips
+        parts = np.linspace(0.0, 1.0, 48, endpoint=False)
+
+        def ahead(poses):
+            return parts[int(np.argmax([p["Bip01 L Foot"][2, 3] - p["Bip01 Pelvis"][2, 3] for p in poses]))]
+        shift = ahead([{n: old(p)[man(n)] for n in ("Bip01 L Foot", "Bip01 Pelvis")} for p in parts]) - \
+            ahead([jogging(p) for p in parts])
+        height = np.mean([jogging(p)["Bip01 Pelvis"][1, 3] for p in parts[::4]])
+        stands = float(np.mean([old(p)[man("Bip01 Pelvis")][1, 3] for p in parts[::4]]))
+
+        def runner(phase):
+            pose, j = old(phase + shift), jogging(phase)
+            pel = man("Bip01 Pelvis")
+            pose[pel][1, 3] = stands + (j["Bip01 Pelvis"][1, 3] - height)
+            pose[pel][:3, :3] = j["Bip01 Pelvis"][:3, :3]
+            for n in legs:
+                pose[man(n)][:3, :3] = j[n][:3, :3]
+            unit.chain(pose)
+            body.turn(pose, "Bip01 Spine", rot_x(math.radians(LEAN))[:3, :3])
+            body.turn(pose, "Bip01 Neck", rot_x(math.radians(-LEAN))[:3, :3])
+            return pose
+        sole = min(runner(p)[man(f"Bip01 {s} Foot")][1, 3] for p in parts for s in "LR")
+        ground = min(old(p)[man(f"Bip01 {s} Foot")][1, 3] for p in parts for s in "LR")
+
+        gait, beast = self.gait()
+        length = gait * GAITS
+        where = float((home[FIRST_ANIMAL + NAMES.index("hs bone chest")][2, 3]
+                       + home[FIRST_ANIMAL + NAMES.index("hs bone pelvis")][2, 3]) / 2)
+        times = np.linspace(0.0, length, int(round(length * FPS)) + 1)
         poses = []
         for t in times:
+            u = 0.0 if t == times[-1] else t / length
             pose = [m.copy() for m in home]
-            for who, bones in (("man", people), ("mule", beasts)):
-                p = periods[who]
-                phase = (t / length * STRIDES[who]) % 1.0 * p
-                if t == times[-1]:
-                    phase = 0.0
-                now = raw(CLOSE + phase)
-                left = p - phase
-                if left < CLOSE:                                  # onto the stretch before the stride's start
-                    before = raw(CLOSE - left)
-                    w = smooth(1.0 - left / CLOSE)
-                    for i in bones:
-                        now[i] = blend(now[i], before[i], w)
-                for i in bones:
-                    pose[i] = now[i]
-            unit.chain(pose)
-            c, s = math.cos(roll * t), math.sin(roll * t)
-            turn = np.array([[1.0, 0.0, 0.0], [0.0, c, -s], [0.0, s, c]])
+            he = runner(u * JOGS * GAITS)
+            for i in people:
+                pose[i] = he[i]
+                pose[i][1, 3] += ground - sole
+            for j, m in enumerate(beast(u * GAITS % 1.0 * gait, where)):
+                pose[FIRST_ANIMAL + j] = m
+            turn = rot_x(2 * math.pi * WHEEL_TURNS * t / length)[:3, :3]       # rolling towards +z
             for i in (2, 3):
-                pose[i] = home[i].copy()
                 pose[i][:3, :3] = turn @ home[i][:3, :3]
             poses.append(pose)
+        self.trot_report = {"length": length, "his old stride": stride}
         return times, poses
 
     def write(self, folder):
@@ -407,7 +471,7 @@ class Mule:
         made = {}
         for name in ("p500_harnessed", "p500_trot"):
             if name == "p500_trot":
-                times, poses = self.trot()
+                times, poses = self.trot_times, self.trot_poses
             else:
                 clip = ga.Animation.load(self._read(name))
                 n = max(1, int(round(clip.duration / clip.timestep)))
