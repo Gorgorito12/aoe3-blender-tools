@@ -489,7 +489,7 @@ def human_rig():
 
 # A limit raised for a clip, and why (the reason goes in the script too: docs/animation-rules.md, B)
 RAISED = {
-    "p500_trot": ({"cross": 0.25}, "measured across the way he goes, each foot stays 9 to 22 cm to its own side; his "
+    "p500_trot": ({"cross": 0.35}, "measured across the way he goes, each foot stays 16 cm to its own side; his "
                                    "hips are turned from it, so the length of the stride counts as crossing"),
     "pm_die": ({"cross": 0.40}, "the stock fall: he is thrown off his feet, his legs cross in the air"),
     "pm_die_tow": ({"cross": 0.40, "angular_speed": 2200.0},
@@ -582,7 +582,7 @@ def main(argv=None):
             shutil.copyfile(os.path.join(a.src, name), os.path.join(a.out, name))
         print(f"mule: {len(mule.triangles)} triangles, {mule.size:.2f} of the horse's size, moved {mule.back:+.2f}, "
               f"withers at {pmu.withers(mule, Unit(a.src).start['travel']):.2f}; trot "
-              + ", ".join(f"{k} {v:.3f} s" for k, v in mule.trot_report.items()))
+              + ", ".join(f"{k} {v:.2f}" for k, v in mule.trot_report.items()))
     unit = Unit(a.src)
     maker = Maker(unit, Falconet(game))
     only = {c for c in a.only.split(",") if c}

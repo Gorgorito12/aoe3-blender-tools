@@ -15,9 +15,11 @@ mule's bones in every clip of the tow and, fading along the traces, to the harne
 
 The trot is made again (`trot`). The first one stepped at 1.3 units a second while the unit moves at
 3.0, so hooves, feet and wheels slipped, and it was a stretch of 2.75 s cut in mid stride. The mule now
-has the stock falconet horse's own gait, which at its size steps at 2.9; the gunner walks beside it with
-the stock settler's firm walk, whole (3.2: legs, back and arms of one clip; a jog's legs under another
-walk's arms looked wrong); and the wheels turn three times in two strides of the mule's gait (3.1).
+has the stock falconet horse's own gait, which at its size steps at 2.9; the gunner marches beside it
+with the stock rifleman's march in formation, whole (a jog's legs under another walk's arms looked
+wrong, and a settler's walk looked like a settler), its steps lengthened (2.6); the hand that carried
+the rifle holds the mule's trace (`lead`); and the wheels turn three times in two strides of the mule's
+gait (3.1).
 """
 import math
 import os
@@ -32,10 +34,14 @@ SIZE = 0.85                     # of the falconet horse's size: a mule's withers
 GAP = 0.12                      # between the swingletree and the hindmost hoof or thigh in the trot
 SKIN = "C:\\art\\units\\priests\\spanish_priest_donkey"          # stock textures, named, not copied
 HORSE_SCALE = 0.89              # the unit's horse against the stock one
-WALK = "animation_library\\villager\\villager_male_walk2"
+WALK = "animation_library\\range\\march_rifleman"
 WALKER = "units\\infantry_ranged\\musketeer\\musketeer_2age"     # a stock man's skeleton to read it on
 GAITS = 2                       # turns of the horse's gait in the loop: the wheels then end as they began
-WALKS = 4                       # of the gunner's strides in the loop
+WALKS = 5                       # of the gunner's strides in the loop
+REACH = 1.25                    # his steps against the clip's
+DIP = 0.02                      # his hips lower for it
+SWING = 0.72                    # of the free arm's swing (the clip's goes up to the shoulder)
+ASIDE = 0.80                    # how far from the mule's middle he marches
 WHEEL_TURNS = 3                 # in the loop
 NAMES = [n.lower() for n in ANIMAL]
 TAIL = ("hs bone tail_01", "hs bone tail_02", "hs bone tail_03")
@@ -357,7 +363,7 @@ class Mule:
     def trot(self):
         """(times, poses) of the tow on the move, before `move`: a true loop at the unit's speed."""
         from aoe3game import gr2, gr2_anim as ga
-        from plasencia_moves import rot_x
+        from plasencia_moves import LEGS, Body, at, rot_x
         from plasencia_unit import FIRST_MAN, FPS, MIRROR, PEOPLE, Unit, man, rigid, stock_bone
         old = ga.Animation.load(self._read("p500_trot"))
         home = [np.array(w) for w in self.rig.pose(old, 0.0)]
@@ -368,6 +374,7 @@ class Mule:
         index = {n.lower(): i for i, n in enumerate(stock.names)}
         clip = ga.Animation.load(self.game.granny(WALK))
         pel = man("Bip01 Pelvis")
+        body = Body(unit)
 
         def walker(phase):
             """The settler's pose on our gunner (a stock man mirrored), his hips where they were."""
@@ -376,8 +383,14 @@ class Mule:
             for n in PEOPLE:
                 if n != "Hat":
                     pose[man(n)] = MIRROR @ rigid(np.array(w[index[stock_bone(n)]])) @ MIRROR
-            pose[pel][0, 3], pose[pel][2, 3] = home[pel][0, 3], home[pel][2, 3]
+            pose[pel][0, 3], pose[pel][2, 3] = ASIDE, home[pel][2, 3]
             unit.chain(pose)
+            feet = {s: at(pose, LEGS[s][2]) for s in LEGS}
+            pose[pel][1, 3] -= DIP
+            unit.chain(pose)
+            for s, foot in feet.items():
+                foot[2] = pose[pel][2, 3] + (foot[2] - pose[pel][2, 3]) * REACH
+                body.reach(pose, LEGS[s], foot)
             pose[man("Hat")] = pose[man("Bip01 Head")] @ hat
             return pose
 
@@ -408,6 +421,40 @@ class Mule:
         self.trot_report = {"length": length, "his stride": length / WALKS}
         return times, poses
 
+    def trace_at(self, z):
+        """The middle of the trace on the gunner's side at a depth z of the tow, the harness fitted."""
+        best = None
+        for name in ("harness22", "harness23"):
+            p = self._harness(np.asarray(part_named(self.travel, name)["positions"]))
+            w = (self.to_tow @ np.c_[p, np.ones(len(p))].T).T[:, :3]
+            if w[:, 0].mean() > 0:
+                order = np.argsort(w[:, 2])
+                best = np.array([np.interp(z, w[order, 2], np.convolve(np.pad(w[order, k], 6, mode="edge"),
+                                                                       np.ones(13) / 13, mode="valid"))
+                                 for k in range(3)])
+        return best
+
+    def lead(self, poses):
+        """His hand on the mule's side, the still one of the march, on the trace; the free arm's swing
+        brought down to SWING of the clip's."""
+        from plasencia_moves import ARMS, Body, at, turn_onto
+        from plasencia_unit import Unit
+        body = Body(Unit(self.src))
+        side = min(ARMS, key=lambda s: at(poses[0], ARMS[s][0])[0])            # the shoulder nearer the mule
+        z = float(np.mean([at(p, ARMS[side][0])[2] for p in poses])) + 0.12
+        grip = self.trace_at(z) + (0.05, 0.07, 0.0)                            # the wrist above and outside it
+        free = "R" if side == "L" else "L"
+        down = np.array([0.12, -1.0, 0.0])
+        down /= np.linalg.norm(down)
+        gap = 0.0
+        for p in poses:
+            arm = at(p, ARMS[free][2]) - at(p, ARMS[free][0])                  # turned whole, from the shoulder
+            body.turn(p, ARMS[free][0], turn_onto(arm, down + (arm / np.linalg.norm(arm) - down) * SWING))
+            body.reach(p, ARMS[side], grip, keep_end=False)
+            gap = max(gap, float(np.linalg.norm(at(p, ARMS[side][2]) - grip)))
+        self.trot_report["his hand from the trace, cm"] = gap * 100
+        return poses
+
     def write(self, folder):
         """The unit's files in `folder`, as --src had them, with the tow model, its idle and its trot
         made again for the mule. The changes of mode are left as they were (full_size_tow reads them)."""
@@ -423,7 +470,7 @@ class Mule:
         made = {}
         for name in ("p500_harnessed", "p500_trot"):
             if name == "p500_trot":
-                times, poses = self.trot_times, self.trot_poses
+                times, poses = self.trot_times, self.lead(self.trot_poses)
             else:
                 clip = ga.Animation.load(self._read(name))
                 n = max(1, int(round(clip.duration / clip.timestep)))
