@@ -19,6 +19,7 @@ from plasencia_unit import man, smooth
 
 RIGHT, LEFT = "L", "R"          # his right hand is the arm of the "L" bones
 HEAD_YAW, HEAD_PITCH = 62.0, 30.0
+SHIFT = 0.22                    # how far his hips go over the foot he stands on while the other steps
 LEND = 0.24                     # how far his hips and shoulders go after a hand that does not reach
 
 
@@ -182,6 +183,10 @@ class Figure:
         """`_pose`, the body lent to a hand that falls short: his hips go towards what it holds, and his
         back bends for what is low, until the palm is there (or LEND is spent)."""
         hips = np.array(self.hips if hips is None else hips, np.float64)
+        for s, ((_x, _z, _y), height, _p) in (state.get("feet") or {}).items():
+            if height > 0:                          # a foot in the air: his weight goes over the other one
+                x, z, _ = state["feet"][LEFT if s == RIGHT else RIGHT][0]
+                hips = hips + np.array([x - hips[0], 0.0, z - hips[2]]) * min(1.0, height / 0.08) * SHIFT
         moved, more = np.zeros(3), 0.0
         p = self._pose(hips=hips, bend=bend, hands=hands, **state)
         for _ in range(7):

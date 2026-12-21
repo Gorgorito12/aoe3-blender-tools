@@ -499,7 +499,9 @@ def human_rig():
 
 # A limit raised for a clip, and why (the reason goes in the script too: docs/animation-rules.md, B)
 RAISED = {
-    "pm_start": ({"cross": 0.12}, "he goes sideways round the trail's end: his left foot passes behind his right one"),
+    "pm_start": ({"cross": 0.16, "angular_speed": 1700.0}, "he goes sideways round the trail's end, his left foot passing "
+                                                           "behind his right one, and he hurries: the game holds his order"),
+    "pm_stop": ({"angular_speed": 1700.0}, "he hurries back to his place"),
     "pm_roll": ({"angular_speed": 1600.0}, "the stock clip's own ankle as the foot leaves the ground (1531 deg/s)"),
     "p500_trot": ({"cross": 0.35}, "measured across the way he goes, each foot stays 16 cm to its own side; his "
                                    "hips are turned from it, so the length of the stride counts as crossing"),
@@ -534,6 +536,9 @@ def write_jobs(src, out, made, grips=()):
                                    "rig": human_rig()}},
                "clips": clips,
                "grips": [g for g in grips if set(g["clips"]) & set(clips)]}
+        if grips and model == "unit":
+            import plasencia_cord
+            job["speed_exempt"] = [f"unit:{b}" for b in plasencia_cord.BONES]             # a rope, not a limb
         path = os.path.join(out, f"job-{model}.json")
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(job, fh, indent=1)
@@ -596,6 +601,21 @@ def main(argv=None):
         print(f"mule: {len(mule.triangles)} triangles, {mule.size:.2f} of the horse's size, moved {mule.back:+.2f}, "
               f"withers at {pmu.withers(mule, Unit(a.src).start['travel']):.2f}; trot "
               + ", ".join(f"{k} {v:.2f}" for k, v in mule.trot_report.items()))
+    if a.moves:
+        import shutil
+        import plasencia_cord
+        if mule is None:
+            src, a.src = a.src, tempfile.mkdtemp(prefix="plasencia-src-")
+            for f in os.listdir(src):
+                if f.lower().endswith(".gr2"):
+                    shutil.copyfile(os.path.join(src, f), os.path.join(a.src, f))
+        for name in ("p500_unit.gr2", "p500_props.gr2"):                          # the lanyard
+            path = os.path.join(a.src, name)
+            with open(path, "rb") as fh:
+                data = plasencia_cord.add(fh.read())
+            for to in (path, os.path.join(a.out, name)):
+                with open(to, "wb") as fh:
+                    fh.write(data)
     unit = Unit(a.src)
     maker = Maker(unit, Falconet(game))
     only = {c for c in a.only.split(",") if c}
@@ -608,6 +628,7 @@ def main(argv=None):
                 continue
             times, poses = getattr(moves, fn)()
             rig = moves.props if name == "pm_back" else unit.rigs["unit"]      # the reload has the charge
+            moves.cord.tie(rig.names, poses, times, loop=name in LOOPS)
             with open(os.path.join(a.out, name + ".gr2"), "wb") as fh:
                 fh.write(write_clip(rig, name, times, poses))
             made[name] = ("unit", times[-1])
@@ -637,6 +658,8 @@ def main(argv=None):
             poses, report = settle(unit, model, name, times, poses)
             for body, (lowest, last, most) in report.items():
                 print(f"   {body}: lowest {lowest:+.3f} m, at the end {last:+.3f} m, moved up to {most:.3f} m")
+        if moves is not None and model == "unit":
+            moves.cord.tie(unit.rigs["unit"].names, poses, times, loop=name in LOOPS, slips=(0.35, 0.80) if "die" in name else None)
         with open(os.path.join(a.out, name + ".gr2"), "wb") as fh:
             fh.write(write_clip(unit.rigs[model], name, times, poses))
         made[name] = (model, times[-1])

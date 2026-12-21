@@ -211,6 +211,8 @@ class Moves:
         stands = self.standing(was)
         self.fig = Figure(self.b, stands, palms(model, self.rig.names))
         self.rest0 = self.whole(self.fig.pose())
+        from plasencia_cord import Cord
+        self.cord = Cord(self.home[1], self.fig.palm["L"], man(ARMS["L"][2]))
         self._pouch = self._point(model, "soldier14", "Bip01 Pelvis")
         self._grip = self._point(model, "breech_grip", None)
         self.held = None                                # the fire clip's last figure, once made
@@ -312,9 +314,9 @@ class Moves:
         hips = Track((0, (hx, hy, hz)), (0.32, (hx - 0.01, hy - 0.055, hz - 0.09)), (0.50, (hx - 0.01, hy - 0.06, hz - 0.10)),
                      (0.60, (hx - 0.02, hy - 0.075, hz - 0.13)), (0.72, (hx - 0.05, hy - 0.12, hz - 0.15)),
                      (0.92, (hx + 0.01, hy - 0.10, hz - 0.09)), (1.15, (hx + 0.06, hy - 0.17, hz - 0.02)),
-                     (1.45, (hx + 0.06, hy - 0.19, hz + 0.09)), (1.80, (hx + 0.05, hy - 0.15, hz + 0.30)),
-                     (2.05, (hx + 0.04, hy - 0.10, hz + 0.41)), (length, (hx + 0.04, hy - 0.08, hz + 0.42)))
-        turn = Track((0, 0.0), (0.35, 14.0), (0.55, 12.0), (0.72, 2.0), (0.95, 12.0), (1.2, 20.0), (1.9, 16.0), (length, 18.0))
+                     (1.45, (hx + 0.06, hy - 0.19, hz + 0.09)), (1.80, (hx + 0.05, hy - 0.15, hz + 0.27)),
+                     (2.05, (hx + 0.06, hy - 0.11, hz + 0.35)), (length, (hx + 0.08, hy - 0.09, hz + 0.35)))
+        turn = Track((0, 0.0), (0.35, 14.0), (0.55, 12.0), (0.72, 2.0), (0.95, 12.0), (1.2, 20.0), (1.9, 18.0), (length, 26.0))
         tilt = Track((0, 0.0), (0.4, 3.0), (0.58, -2.0), (0.74, 5.0), (1.15, 14.0), (1.5, 20.0), (1.95, 13.0), (length, 9.0))
         bend = Track((0, 0.0), (0.4, 6.0), (0.56, -3.0), (0.72, 17.0), (0.92, 12.0), (1.15, 24.0), (1.5, 24.0), (2.0, 20.0), (length, 17.0))
         twist = Track((0, 0.0), (0.40, 10.0), (0.57, -10.0), (0.74, -14.0), (1.0, 4.0), (1.2, 8.0), (length, 8.0))
@@ -323,9 +325,9 @@ class Moves:
         look = Track((0, (hx, hy + 0.6, 3.0)), (0.22, muzzle), (0.57, muzzle), (0.70, (-0.9, 0.35, -0.2)), (0.95, wheel),
                      (1.35, wheel + (0, 0.1, 0.1)), (1.9, (RIM_X, 1.0, 0.0)), (length, (RIM_X + 0.1, 1.0, 0.0)))
         looks = Track((0, 0.0), (0.18, 1.0), (length, 1.0))
-        feet = {"R": Steps(left, (0.08, 0.32, (left[0] - 0.05, left[1] - 0.22, -4.0)), (1.30, 1.56, (left[0] + 0.02, left[1] + 0.26, 6.0)),
-                           (1.86, 2.12, (left[0] + 0.02, left[1] + 0.42, 8.0), 0.06)),
-                "L": Steps(right, (0.92, 1.14, (right[0] + 0.01, right[1] + 0.08, 10.0), 0.05), (1.58, 1.84, (right[0] + 0.02, right[1] + 0.50, 12.0)))}
+        feet = {"R": Steps(left, (0.08, 0.32, (left[0] - 0.05, left[1] - 0.22, -4.0)), (1.28, 1.54, (-0.88, -0.93, 4.0)),
+                           (1.86, 2.10, (-0.80, -0.75, 14.0), 0.06)),
+                "L": Steps(right, (0.92, 1.14, (right[0] + 0.01, right[1] + 0.08, 10.0), 0.05), (1.57, 1.83, (-0.61, -1.01, 24.0)))}
         # the gun: thrown back, fastest at once, easing out; its trail up about the axle and down
         gone = Track((1.17, RECOIL), (1.30, RECOIL * 0.965), (1.60, RECOIL * 0.56), (1.85, RECOIL * 0.17), (2.06, 0.0), (length, 0.0))
 
@@ -339,8 +341,8 @@ class Moves:
         def lift(t):
             v = (t - SHOT) / 0.34
             return LIFT * math.sin(math.pi * v ** 0.6) if 0.0 < v < 1.0 else 0.0
-        cord = Track((0, (-0.62, 0.95, -1.05)), (0.30, (-0.42, 1.02, -0.98)), (0.46, (-0.42, 1.03, -0.97)),
-                     (SHOT, (-0.56, 1.08, -1.32)), (0.74, (-0.62, 1.02, -1.36)), (0.90, (-0.58, 0.98, -1.16)))
+        cord = Track((0, (-0.62, 0.95, -1.05)), (0.28, (-0.42, 1.02, -0.98)), (0.42, (-0.42, 1.03, -0.97)),
+                     (SHOT, (-0.69, 1.11, -1.44)), (0.72, (-0.68, 1.04, -1.40)), (0.90, (-0.58, 0.98, -1.16)))
         thigh = Track((0, (-1.03, 0.86, -1.13)), (0.35, (-1.06, 0.86, -1.10)), (0.62, (-1.07, 0.88, -1.08)), (0.84, (-0.98, 1.00, -0.98)),
                       (0.98, (-0.84, 0.96, -1.00)))
         arm = {"L": Track((0, 0.0), (0.28, 1.0), (length, 1.0)), "R": Track((0, 0.0), (0.45, 0.4), (0.84, 1.0), (length, 1.0))}
@@ -359,6 +361,8 @@ class Moves:
                          look_weight=looks(t), feet={s: f(t) for s, f in feet.items()}, hands=hands)
             body = self.fig.pose(**state)
             marks.append({s: self.rim(s, g) for s in take if t >= take[s][1]})
+            if 0.36 <= t <= SHOT + 0.06:
+                marks[-1]["L"] = hands["L"][0]                               # the jerk goes all the way
             poses.append(self.whole(body, back=g, lift=lift(t)))
         self.held = state
         return times, self.settled(poses, marks)
@@ -382,19 +386,19 @@ class Moves:
         length = self.old["pm_back"].duration
         times = self.times(length)
         end = self.fig.hips
-        work = np.array([-0.50, end[1] - 0.10, -1.00])
+        work = np.array([-0.54, end[1] - 0.10, -0.97])
         hips = Track((0, h["hips"]), (0.36, work + (-0.02, 0.0, 0.0)), (0.75, work), (1.10, work + (-0.03, 0.015, -0.02)),
                      (1.42, work + (0.04, -0.02, 0.02)), (1.62, work + (0.02, -0.01, 0.0)), (1.90, work + (0.02, 0.0, 0.0)),
                      (2.05, work + (-0.02, 0.01, -0.01)), (2.55, end + (0.0, -0.015, 0.0)), (length, end))
-        turn = Track((0, h["turn"]), (0.38, 50.0), (1.95, 50.0), (2.60, 0.0), (length, 0.0))
+        turn = Track((0, h["turn"]), (0.42, 50.0), (1.95, 50.0), (2.58, 0.0), (length, 0.0))
         tilt = Track((0, h["tilt"]), (0.4, 9.0), (1.0, 5.0), (1.45, 11.0), (1.9, 9.0), (2.5, 0.0), (length, 0.0))
         bend = Track((0, h["bend"]), (0.40, 22.0), (0.75, 20.0), (1.00, 13.0), (1.40, 26.0), (1.60, 22.0), (1.88, 25.0), (2.1, 14.0), (2.62, 0.0), (length, 0.0))
         twist = Track((0, h["twist"]), (0.40, 0.0), (0.75, -4.0), (1.0, -8.0), (1.42, 12.0), (1.62, 6.0), (1.88, -10.0), (2.1, -4.0), (2.6, 0.0), (length, 0.0))
         shrug = Track((0, 0.0), (1.70, 0.0), (1.86, 5.0), (2.05, 0.0), (length, 0.0))
         lb, rb = h["feet"]["L"][0], h["feet"]["R"][0]
         sl, sr = self.fig.stand["L"], self.fig.stand["R"]
-        feet = {"L": Steps(lb, (0.03, 0.25, (-0.50, -1.17, 52.0)), (2.24, 2.50, sl, 0.07)),
-                "R": Steps(rb, (0.18, 0.40, (-0.60, -0.84, 44.0)), (2.02, 2.28, sr, 0.07))}
+        feet = {"L": Steps(lb, (0.05, 0.25, (-0.47, -1.13, 54.0), 0.06), (2.30, 2.54, sl, 0.06)),
+                "R": Steps(rb, (0.28, 0.47, (-0.66, -0.87, 42.0), 0.05), (2.02, 2.28, sr, 0.08))}
         opened = Track((0, 0.0), (0.44, 0.0), (0.72, 1.0), (1.64, 1.0), (1.88, 0.0), (length, 0.0))
         mouth = np.array([0.0, 0.806, -0.66])
 
@@ -448,9 +452,9 @@ class Moves:
                     w = smooth((t - 1.38) / 0.14)
                     here = here * (1 - w) + inside * w
             whole = [m.copy() for m in base]
-            whole[:len(p)] = p
-            whole[-1] = base[-1].copy()
-            whole[-1][:3, 3] = here
+            for i, name in enumerate(self.rig.names):
+                whole[self.props.names.index(name)] = p[i]
+            whole[self.props.names.index("pm_prop")][:3, 3] = here
             self.charge.append(here)
             poses.append(whole)
             held = {"L": r} if 0.44 <= t < 0.76 or 1.64 <= t < 1.90 else {}
@@ -535,8 +539,8 @@ class Moves:
         turn = Track((0, 0.0), (0.22, 24.0), (0.44, 12.0), (0.60, 0.0), (length, 0.0))
         tilt = Track((0, 0.0), (0.24, 10.0), (0.50, 32.0), (0.70, 18.0), (length, 8.0))
         bend = Track((0, 0.0), (0.22, 10.0), (0.50, 36.0), (0.70, 24.0), (length, 12.0))
-        feet = {"L": Steps(self.fig.stand["L"], (0.02, 0.27, (-0.36, -1.98, 20.0), 0.10), (0.48, 0.76, (foot["L"][0], foot["L"][2], 0.0), 0.08)),
-                "R": Steps(self.fig.stand["R"], (0.22, 0.50, (foot["R"][0] - 0.02, foot["R"][2], 6.0), 0.10))}
+        feet = {"L": Steps(self.fig.stand["L"], (0.02, 0.26, (-0.36, -1.98, 20.0), 0.10), (0.50, 0.80, (foot["L"][0], foot["L"][2], 0.0), 0.08)),
+                "R": Steps(self.fig.stand["R"], (0.25, 0.50, (foot["R"][0] - 0.02, foot["R"][2], 6.0), 0.10))}
         rise = Track((0, 0.0), (0.54, 0.0), (length, self._lift_of(to)))
         eye = Track((0, (0.0, 0.6, -1.0)), (0.46, (0.0, 0.2, -1.5)), (length, (0.0, 0.9, 1.2)))
         looks = Track((0, 0.0), (0.34, 0.85), (0.46, 1.0), (length, 1.0))
@@ -581,15 +585,14 @@ class Moves:
         a, b = at(frm, "Bip01 Pelvis"), self.fig.hips
         foot = {s: at(frm, LEGS[s][2]) for s in LEGS}
         hips = Track((0, a), (0.20, (a[0], a[1] - 0.16, a[2] + 0.01)), (0.34, (a[0] - 0.03, b[1] - 0.28, a[2] + 0.02)),
-                     (0.52, (a[0] - 0.32, b[1] - 0.14, a[2] + 0.20)), (0.72, (b[0] + 0.05, b[1] - 0.03, b[2] - 0.09)), (length, b))
+                     (0.52, (a[0] - 0.27, b[1] - 0.15, a[2] + 0.16)), (0.72, (b[0] + 0.05, b[1] - 0.03, b[2] - 0.09)), (length, b))
         turn = Track((0, 0.0), (0.34, -8.0), (0.54, -14.0), (0.78, 0.0), (length, 0.0))
         tilt = Track((0, 8.0), (0.34, 32.0), (0.56, 10.0), (0.78, 0.0), (length, 0.0))
         bend = Track((0, 12.0), (0.34, 36.0), (0.56, 14.0), (0.78, 0.0), (length, 0.0))
         # both feet out from under the trail before it is down, then back beside the wheel
-        feet = {"R": Steps((foot["R"][0], foot["R"][2], 0.0), (0.10, 0.30, (-0.26, -2.10, 0.0), 0.05), (0.37, 0.64, (-0.90, -1.52, -8.0), 0.11),
-                           (0.70, 0.84, self.fig.stand["R"], 0.05)),
-                "L": Steps((foot["L"][0], foot["L"][2], 0.0), (0.02, 0.18, (foot["L"][0] - 0.02, -2.00, 0.0), 0.05),
-                           (0.54, 0.80, self.fig.stand["L"], 0.12))}
+        feet = {"R": Steps((foot["R"][0], foot["R"][2], 0.0), (0.17, 0.33, (-0.34, -2.04, 0.0), 0.07), (0.37, 0.61, self.fig.stand["R"], 0.12)),
+                "L": Steps((foot["L"][0], foot["L"][2], 0.0), (0.02, 0.17, (foot["L"][0] - 0.02, -2.00, 0.0), 0.07),
+                           (0.59, 0.82, self.fig.stand["L"], 0.12))}
         rise = Track((0, self._lift_of(frm)), (0.33, 0.0), (length, 0.0))
         eye = Track((0, (0.0, 0.9, 1.2)), (0.34, (0.0, 0.15, -1.6)), (0.48, (-0.3, 0.5, -1.0)), (0.66, (b[0], 1.5, 3.0)), (length, (b[0], 1.6, 4.0)))
         looks = Track((0, 1.0), (0.54, 1.0), (0.80, 0.0), (length, 0.0))
