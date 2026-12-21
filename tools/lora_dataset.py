@@ -7,7 +7,7 @@
         [--max 900] [--trigger aoe3bt] [--seed 1]
     venv\\Scripts\\python -I tools\\lora_dataset.py --origin stock <the game's bin folder> --out <folder>
         [--categories buildings,homecity,objects,nuggets[,units]] [--side 512] [--max 900] [--work 60]
-        [--folder-max 24] [--trigger aoe3bt] [--seed 1]
+        [--folder-max 24] [--trigger aoe3bt] [--seed 1] [--descriptions <said.json>]
 
 Without --origin, only textures tagged `own` are used: never the original game's, which are its publisher's. Only
 skins (role diffuse: a texture a model names), 512 pixels and up, so nothing is enlarged. A
@@ -21,6 +21,10 @@ sharp one. The textures of tools/lora_benchmark.json and everything like them st
 the LoRA. Building sites and ruins are at most --work, and no folder gives more than --folder-max.
 What each is made of comes from tools/lora_stock.json, written by a person looking at them. The
 list of what went in is dataset.json, and sheets\\sheet_*.png show it.
+
+--descriptions (icons): a JSON object {the icon's path in the game: what it shows, in plain words},
+written by a person looking at them; an icon in it is captioned with those words, the others with
+the words of their file names, which are often names SDXL does not know.
 
 Each piece is written as <n>.png with <n>.txt beside it: the trigger word, what it is for, the
 material when it is known. The folder holds the mod's or the game's art: it belongs outside any
@@ -285,9 +289,10 @@ def subject(path):
     return ""
 
 
-def icon_caption(record, trigger, rgba):
+def icon_caption(record, trigger, rgba, said=None):
+    """said: {path: what the icon shows}, in place of the words of its file name."""
     kind = {"portrait": "portrait icon", "tech": "upgrade icon"}.get(record["kind"], "icon")
-    what = subject(record["path"])
+    what = (said or {}).get(record["path"]) or subject(record["path"])
     words = [trigger, f"painted game {kind}" + (f" of {what}" if what else "")]
     if frame(rgba):
         words.append(f"{frame(rgba)} frame")
@@ -330,7 +335,7 @@ def pick_stock(records, out_names, held, work=60, folder_max=24, rng=None):
 
 
 def build_stock(game, out, categories, side=512, limit=900, trigger="aoe3bt", seed=1, work=60,
-                folder_max=24, notes=None, held=None, expected=stock.ARCHIVES):
+                folder_max=24, notes=None, held=None, expected=stock.ARCHIVES, said=None):
     """Writes the dataset. Returns (pieces, textures used, textures there were, enlarged pieces).
     categories ["icons"]: the icons and portraits, whole, for a LoRA of their own."""
     icons = list(categories) == ["icons"]
@@ -359,7 +364,7 @@ def build_stock(game, out, categories, side=512, limit=900, trigger="aoe3bt", se
             if own < side:
                 rgb = np.clip(airepaint.resize(rgb, side, side) + 0.5, 0, 255).astype(np.uint8)
             n = len(done) + 1
-            text = icon_caption(r, trigger, p) if icons else stock_caption(r, trigger, made_of, p, own < side)
+            text = icon_caption(r, trigger, p, said) if icons else stock_caption(r, trigger, made_of, p, own < side)
             with open(os.path.join(out, f"{n:05d}.png"), "wb") as fh:
                 fh.write(encode_png(rgb))
             with open(os.path.join(out, f"{n:05d}.txt"), "w", encoding="utf-8") as fh:
@@ -394,11 +399,15 @@ def main(argv):
             return 2
         if os.path.isdir(out) and any(f.endswith(".png") for f in os.listdir(out)):
             raise SystemExit(f"{out} already holds a dataset: choose another folder")
+        said = None
+        if opt("--descriptions"):
+            with open(opt("--descriptions"), encoding="utf-8") as fh:
+                said = json.load(fh)
         try:
             n, used, pool, grown = build_stock(
                 game, out, opt("--categories", ",".join(stock.CATEGORIES)).split(","), int(opt("--side", "512")),
                 int(opt("--max", "900")), opt("--trigger", "aoe3bt"), int(opt("--seed", "1")),
-                int(opt("--work", "60")), int(opt("--folder-max", "24")))
+                int(opt("--work", "60")), int(opt("--folder-max", "24")), said=said)
         except stock.NotTheOriginal as exc:
             print(f"REFUSED: {exc}")
             return 1

@@ -159,6 +159,14 @@ class Lora(unittest.TestCase):
         self.assertIn("muted colours", lora_dataset.state(grey.astype(np.uint8)))
         self.assertEqual(lora_dataset.state(np.zeros((256, 256, 3), np.uint8)), [])   # all unused ground
 
+    def test_an_icon_can_say_what_a_person_saw(self):
+        rec = {"path": "ui\\techs\\hackapell_icon_64", "kind": "tech"}
+        rgba = np.zeros((64, 64, 4), np.uint8)
+        self.assertIn("icon of hackapell,", lora_dataset.icon_caption(rec, "aoe3ui", rgba) + ",")
+        said = {rec["path"]: "a horseman in a fur hat with a sabre"}
+        self.assertIn("icon of a horseman in a fur hat with a sabre",
+                      lora_dataset.icon_caption(rec, "aoe3ui", rgba, said))
+
     def test_an_icon_says_what_is_behind_it(self):
         for light, said in ((0, "black background"), (50, "dark background"), (200, "")):
             icon = np.full((64, 64, 4), light, np.uint8)

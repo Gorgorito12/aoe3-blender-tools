@@ -6,6 +6,8 @@ three together).
 
 ## Unreleased
 
+- `lora_dataset.py --descriptions <json>`: icons captioned with what a person saw in them, in place of the words of
+  their file names.
 - `tools/icon_maker.py`: icons with a LoRA of the game's icons, several tries each, a real frame of the installed
   game pasted on and a local page to pick the best. In the studio as Icon maker; Blind test takes icons.
 - `airepaint.repaint(wear=)`, `ai_sweep.py --wear` and Wear in the panel's LoRA row: grain and duller colour after
