@@ -232,9 +232,13 @@ originals kept apart, 0 being the same:
 
 | | LoRA | SDXL alone |
 |---|---|---|
-| From words | 0.255 | 0.514 |
-| Repaint | 0.285 | 0.342 |
+| From words | 0.398 | 0.566 |
+| Repaint | 0.228 | 0.293 |
 | Dark ground painted where the original has one | 22 of 45 | 0 of 45 |
+
+Icons are measured at 128 px inside the frame, in 16 px squares, dark ground and all (`measure(icon=True)`).
+The first measure, in 32 px squares without the dark ground, left most icons with nothing to measure
+and called that a match: it gave 0.255 and 0.285 above, and favoured a LoRA that paints dark grounds.
 
 The captions say what is behind the drawing (`black background`, `dark background`, from the
 corners inside the frame): without it the LoRA painted the dark ground 7 times in 45, and asking
@@ -265,6 +269,13 @@ Third round of icons, with `icon_maker.py`: the best of six tries and the game's
 against 24 more unseen originals. The owner marked only three as made (all three were, for a subject
 that did not read or a poorer drawing); the other 21 passed for the game's own. 27 of 48 right
 (56.2 %, 24 in 100 by guessing). The three rounds: 62.5 %, 58.3 %, 56.2 %.
+
+Captions from what a person saw (`lora_dataset.py --descriptions`, 1,630 icons described in plain
+words, the same 1,606 pieces in the same order): drawn from those plain words, the 24 benchmark icons
+came out nearly the same with the LoRA trained on file names and with the one trained on the words
+(score 0.402 and 0.381 at 2,500 steps; a cavalry helmet, a covered wagon and an anchor in ice read
+better). What made the subjects read was the prompt, not the training: SDXL knows "a red torii gate
+on green grass" and not "hackapell". So in `icon_maker.py --subjects`, say what the icon shows.
 
 ## Sizes
 

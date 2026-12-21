@@ -4,7 +4,7 @@ of the game's icons (tools/lora_dataset.py --icons, tools/train_lora.py), each b
 size, sharpened and given a real frame of the game, then a page to pick the best of each.
 
     venv\\Scripts\\python -I tools\\icon_maker.py <the game's bin folder> --out <folder>
-        --subjects "spy; arsonist; canoe" [--kind icon|portrait|tech] [--frame gold] [--ground dark]
+        --subjects "a spy in a long coat; a canoe" [--kind icon|portrait|tech] [--frame gold] [--ground dark]
         [--colours "brown and orange"] [--tries 4] [--lora aoe3ui_v2.safetensors]
         [--lora-strength 0.8] [--seed 1] [--crisp 1] [--url http://127.0.0.1:8189]
         [--pick] [--port 8191] [--no-open]
@@ -17,6 +17,9 @@ that colour and size share; nothing of the game is stored here. --ground: dark, 
 Writes <out>/<subject>_<try>.png. --pick then opens a page (127.0.0.1 only) with the tries of each
 subject side by side: a click copies the chosen one to <out>/chosen/<subject>.png. --pick without
 --subjects picks among what <out> already holds (the game folder is then not needed).
+
+Say what each icon shows in plain words ("a horseman in a fur hat with a sabre"), not a unit's name:
+SDXL draws what it knows, and that, more than retraining, is what made the subjects read.
 
 Why tries and a pick: in a blind test, icons drawn once were told from the game's by their drawing
 (an eye, a hand, a subject that does not read) at 62.5 %; the best of four, picked by eye, were not

@@ -329,6 +329,16 @@ class Lora(unittest.TestCase):
         self.assertLess(dull[0, 0, 0] - dull[0, 0, 2], 120 - 50)               # half the colour gone
         self.assertAlmostEqual(dull.mean(), wall.mean(), delta=12)
 
+    def test_an_icon_on_a_dark_ground_is_measured_not_taken_for_a_match(self):
+        rng = np.random.default_rng(5)
+        icon = np.zeros((64, 64, 3), np.uint8)
+        icon[16:48, 16:48] = rng.integers(60, 200, (32, 32, 3))          # a figure on black
+        flat = icon.copy()
+        flat[16:48, 16:48] = 128                                          # the same, without its detail
+        self.assertEqual(lora_eval.measure(flat, icon)["score"], 0.0)     # the old way saw nothing in either
+        self.assertGreater(lora_eval.measure(flat, icon, icon=True)["score"], 0.5)
+        self.assertEqual(lora_eval.measure(icon, icon, icon=True)["score"], 0.0)
+
     def test_crisp_sharpens_and_nothing_else(self):
         flat, rough = np.full((32, 32, 3), 90, np.uint8), picture(5)[:, :, :3]
         self.assertTrue((lora_eval.airepaint.crisp(flat) == flat).all())

@@ -82,9 +82,16 @@ def simplified(rgb, levels=8):
     return np.clip(a * np.maximum(np.round(lum / step) * step, 10.0) / lum, 0, 255).astype(np.uint8)
 
 
-def measure(new, true):
-    """How far `new` is from `true`, both at the game's size. See the module's text."""
-    a, b = np.maximum(lora_dataset.surface(new), 1e-3), np.maximum(lora_dataset.surface(true), 1e-3)
+def measure(new, true, icon=False):
+    """How far `new` is from `true`, both at the game's size. See the module's text. icon: both are
+    measured at 128 px inside the frame, in 16 px squares, dark ground and all: 32 px squares
+    without the ground left a 64 px icon on a dark ground with nothing to measure, and that read as
+    a perfect match."""
+    if icon:
+        new, true = (shrink(x[:, :, :3], 128)[10:-10, 10:-10] for x in (new, true))
+        a, b = (np.maximum(lora_dataset.surface(x, 16, ground=False), 1e-3) for x in (new, true))
+    else:
+        a, b = np.maximum(lora_dataset.surface(new), 1e-3), np.maximum(lora_dataset.surface(true), 1e-3)
     ratio = a / b
     out = {k: round(float(v), 3) for k, v in zip(("grain", "middle", "broad", "contrast", "saturation"), ratio)}
     out["colour"] = round(float(np.linalg.norm(new[:, :, :3].reshape(-1, 3).mean(0)
@@ -177,7 +184,7 @@ def main(argv):
                     drew += 1
                 new = airepaint.crisp(load(path), sharp)
                 rows.append({"lora": tag, "of": kinds[i], "test": "text", "item": i, "seed": seed, "shift": (0, 0),
-                             "nearest": nearest(new, sigs), **measure(new, truth[i])})
+                             "nearest": nearest(new, sigs), **measure(new, truth[i], icons)})
             seed = bench["seeds"][0]
             path = os.path.join(out, tag, f"repaint_{i:02d}_{denoise:g}.png")
             if not os.path.exists(path):
@@ -191,12 +198,12 @@ def main(argv):
             new = airepaint.crisp(load(path), sharp)
             rows.append({"lora": tag, "of": kinds[i], "test": "repaint", "item": i, "seed": seed,
                          "shift": airepaint.edge_shift(truth[i], new), "nearest": nearest(new, sigs),
-                         **measure(new, truth[i])})
+                         **measure(new, truth[i], icons)})
         print(f"{tag}: {drew} pictures drawn so far, {time.time() - t0:.0f} s", flush=True)
 
     for i in wanted:                                # what the repaint starts from, as the floor
         rows.append({"lora": "(before the repaint)", "of": kinds[i], "test": "repaint", "item": i, "seed": 0,
-                     "shift": (0, 0), "nearest": 0.0, **measure(simplified(truth[i]), truth[i])})
+                     "shift": (0, 0), "nearest": 0.0, **measure(simplified(truth[i]), truth[i], icons)})
     text = table(rows)
     with open(os.path.join(out, "report.json"), "w", encoding="utf-8") as fh:
         json.dump(rows, fh, indent=0)

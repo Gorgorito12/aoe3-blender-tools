@@ -175,17 +175,18 @@ def first(table, text):
 LUM = np.array([0.299, 0.587, 0.114], np.float32)
 
 
-def surface(rgb, side=32):
-    """What the surfaces of a texture are like, whatever its layout: the medians over its 32 px
+def surface(rgb, side=32, ground=True):
+    """What the surfaces of a texture are like, whatever its layout: the medians over its `side` px
     squares of the detail at three scales (over the square's brightness), the contrast and the
     saturation. Squares with unused ground in them (black or white) do not count, so that a sheet
-    of parts and a plain wall can be compared."""
+    of parts and a plain wall can be compared; ground=False counts them (an icon's dark ground is
+    part of its drawing)."""
     a = rgb[:, :, :3].astype(np.float32)
     lum, rows = a @ LUM, []
     for y in range(0, a.shape[0] - side + 1, side):
         for x in range(0, a.shape[1] - side + 1, side):
             part, p = lum[y:y + side, x:x + side], a[y:y + side, x:x + side]
-            if ((part < 8) | (part > 250)).mean() > 0.1:
+            if ground and ((part < 8) | (part > 250)).mean() > 0.1:
                 continue
             mean, detail = max(float(part.mean()), 1.0), []
             for _ in range(3):

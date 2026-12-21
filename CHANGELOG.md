@@ -6,6 +6,8 @@ three together).
 
 ## Unreleased
 
+- `lora_eval.py --icons` measures icons at 128 px inside the frame, in 16 px squares with their dark ground: the old
+  measure found nothing to measure in most icons and called that a match.
 - `lora_dataset.py --descriptions <json>`: icons captioned with what a person saw in them, in place of the words of
   their file names.
 - `tools/icon_maker.py`: icons with a LoRA of the game's icons, several tries each, a real frame of the installed
