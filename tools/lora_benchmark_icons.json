@@ -1,0 +1,132 @@
+{
+ "_": "The fixed test of the icon LoRA: original icons kept out of its training, the words that describe each and the seeds. Names and words only, never the pictures.",
+ "trigger": "aoe3ui",
+ "side": 128,
+ "seeds": [
+  101,
+  202,
+  303
+ ],
+ "reserved": [
+  {
+   "path": "buildings\\wonders\\taj_mahal\\taj_mahal_icon_portrait",
+   "what": "portrait",
+   "prompt": "a white marble domed palace with minarets"
+  },
+  {
+   "path": "buildings\\wonders\\torii_gates\\torii_gates_icon_portrait",
+   "what": "portrait",
+   "prompt": "a red wooden gate with a stone path and grass"
+  },
+  {
+   "path": "objects\\treasure\\treasure_portrait",
+   "what": "portrait",
+   "prompt": "an open treasure chest full of gold coins"
+  },
+  {
+   "path": "ui\\buildings\\corral_portrait",
+   "what": "portrait",
+   "prompt": "a brown horse's head inside a horseshoe"
+  },
+  {
+   "path": "ui\\buildings\\fire_pit_icon",
+   "what": "icon",
+   "prompt": "a campfire in a ring of stones"
+  },
+  {
+   "path": "ui\\buildings\\market_portrait",
+   "what": "portrait",
+   "prompt": "a pair of brass scales with red fruit"
+  },
+  {
+   "path": "ui\\buildings\\war_hut_icon",
+   "what": "icon",
+   "prompt": "two crossed axes"
+  },
+  {
+   "path": "ui\\command\\generate_coin_portrait",
+   "what": "portrait",
+   "prompt": "a wooden crate full of gold coins"
+  },
+  {
+   "path": "ui\\techs\\gas_lighting\\gas_lighting",
+   "what": "tech",
+   "prompt": "a street lantern"
+  },
+  {
+   "path": "ui\\techs\\great_coat\\great_coat_64x64",
+   "what": "tech",
+   "prompt": "a brown wool coat with a cape"
+  },
+  {
+   "path": "ui\\techs\\hc_advanced_spyglass\\hc_advanced_spyglass",
+   "what": "tech",
+   "prompt": "a brass and red leather spyglass"
+  },
+  {
+   "path": "ui\\techs\\hc_block_house_cannon\\hc_block_house_cannon",
+   "what": "tech",
+   "prompt": "an iron mortar on a carriage"
+  },
+  {
+   "path": "ui\\techs\\hc_cold_water_port\\hc_cold_water_port",
+   "what": "tech",
+   "prompt": "a ship's anchor covered with ice"
+  },
+  {
+   "path": "ui\\techs\\hc_conestoga_wagons\\hc_conestoga_wagons",
+   "what": "tech",
+   "prompt": "a covered wagon with red wheels"
+  },
+  {
+   "path": "ui\\techs\\hc_dragoon_combat\\hc_dragoon_combat",
+   "what": "tech",
+   "prompt": "a golden cavalry helmet with a plume"
+  },
+  {
+   "path": "ui\\techs\\native_mustangs\\nat_mustangs",
+   "what": "tech",
+   "prompt": "two horses running on grass"
+  },
+  {
+   "path": "ui\\techs\\steel_traps\\steel_traps",
+   "what": "tech",
+   "prompt": "an iron animal trap"
+  },
+  {
+   "path": "ui\\techs\\team_bears",
+   "what": "tech",
+   "prompt": "a black bear's head"
+  },
+  {
+   "path": "ui\\techs\\team_monitors",
+   "what": "tech",
+   "prompt": "a sailing ship on blue water"
+  },
+  {
+   "path": "units\\asians\\japanese\\ashigaru\\ashigaru_icon_portrait",
+   "what": "portrait",
+   "prompt": "a soldier with a straw conical hat and a musket"
+  },
+  {
+   "path": "units\\asians\\japanese\\daimyo_kiyomasa\\daimyo_kiyomasa_icon_portrait",
+   "what": "portrait",
+   "prompt": "a samurai in red armour"
+  },
+  {
+   "path": "units\\asians\\indians\\monk\\indian_monk_icon_portrait",
+   "what": "portrait",
+   "prompt": "an old man with a turban and a long white beard"
+  },
+  {
+   "path": "units\\asians\\natives\\conquistador\\conquistador_icon_portrait",
+   "what": "portrait",
+   "prompt": "a conquistador with a steel helmet and breastplate"
+  },
+  {
+   "path": "units\\asians\\naval\\fishing_boat_asian\\chinese_fishing_boat_icon_portrait",
+   "what": "portrait",
+   "prompt": "a man on a wooden raft on blue water"
+  }
+ ]
+}

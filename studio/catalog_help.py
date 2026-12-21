@@ -120,6 +120,23 @@ HELP = {
         'check_only': ("Prints the checks and writes nothing.", "Muestra las comprobaciones y no escribe nada."),
     },
     'ai_sweep': {
+        'draw': (
+            "The size each tile is painted at. Use 512 with a LoRA trained at 512. Default 1024.",
+            "El tamaño al que se pinta cada fragmento. Usa 512 con un LoRA entrenado a 512. Por defecto 1024."),
+        'crisp': (
+            "How much the paint is sharpened afterwards. 1 suits a LoRA of the original game. Default 0.",
+            "Cuánto se afila la pintura después. 1 va bien con un LoRA del juego original. Por defecto 0."),
+        'wear': (
+            "Grain added and colour taken away after the sharpening. 0.15 suits a LoRA of the original game. "
+            "Default 0.",
+            "Grano que se añade y color que se quita después de afilar. 0.15 va bien con un LoRA del juego "
+            "original. Por defecto 0."),
+        'lora': (
+            "A file of ComfyUI's loras folder to repaint with. Empty: none.",
+            "Un archivo de la carpeta loras de ComfyUI con el que repintar. Vacío: ninguno."),
+        'lora_strength': (
+            "How strongly that LoRA is used, from 0 to 1. Default 0.8.",
+            "Con cuánta fuerza se usa ese LoRA, de 0 a 1. Por defecto 0.8."),
         'presets': (
             "Comma-separated presets to repaint. Empty: COLONIAL_HOUSE, COLONIAL_TRADING_HOUSE, TIMBER_HOUSE, TIMBER_INN and WHITE_HOUSE.",
             "Presets a repintar, separados por comas. Vacío: COLONIAL_HOUSE, COLONIAL_TRADING_HOUSE, TIMBER_HOUSE, TIMBER_INN y WHITE_HOUSE."),
@@ -408,6 +425,174 @@ HELP = {
         'reference': (
             "The original game's folder: a grouping whose text is also there counts as stock, the rest as the mod's own.",
             "La carpeta del juego original: un grouping cuyo texto también está ahí cuenta como del juego, el resto como propio del mod."),
+    },
+    'lora_dataset_stock': {
+        'game': (
+            "The original game's bin folder. It is only read: five archives, whose bytes are checked first.",
+            "La carpeta bin del juego original. Solo se lee: cinco archivos, cuyo contenido se comprueba antes."),
+        'categories': (
+            "Comma-separated art categories. Empty: buildings, homecity, objects and nuggets. icons, alone: the icons and portraits.",
+            "Categorías de arte separadas por comas. Vacío: buildings, homecity, objects y nuggets. icons, sola: los iconos y retratos."),
+        'side': (
+            "Side of each piece, in pixels. Smaller textures are enlarged to it and their caption says so. Default 512.",
+            "Lado de cada fragmento, en píxeles. Las texturas más pequeñas se amplían hasta él y su descripción lo dice. Por defecto 512."),
+        'max': (
+            "Stops after writing this many pieces. Default 900.",
+            "Se detiene tras escribir esta cantidad de fragmentos. Por defecto 900."),
+        'work': (
+            "How many unfinished or ruined buildings may go in, so that they do not take over. Default 60.",
+            "Cuántos edificios en obra o en ruinas pueden entrar, para que no dominen. Por defecto 60."),
+        'folder_max': (
+            "How many textures one folder of the game may give. Default 24.",
+            "Cuántas texturas puede dar una carpeta del juego. Por defecto 24."),
+        'trigger': (
+            "The word every caption starts with. Default aoe3bt.",
+            "La palabra con la que empieza cada descripción. Por defecto aoe3bt."),
+        'seed': (
+            "The same seed gives the same dataset. Default 1.",
+            "La misma semilla da el mismo dataset. Por defecto 1."),
+    },
+    'stock_textures': {
+        'game': (
+            "The original game's bin folder. It is only read: five archives, whose bytes are checked first.",
+            "La carpeta bin del juego original. Solo se lee: cinco archivos, cuyo contenido se comprueba antes."),
+        'categories': (
+            "Comma-separated art categories. Empty: buildings, homecity, objects and nuggets. icons, alone: the icons and portraits.",
+            "Categorías de arte separadas por comas. Vacío: buildings, homecity, objects y nuggets. icons, sola: los iconos y retratos."),
+        'side': (
+            "Textures with a side shorter than this are left out. Default 256.",
+            "Las texturas con un lado menor se dejan fuera. Por defecto 256."),
+        'sheets': (
+            "Where the sheets and index.json (the path of each number) are written.",
+            "Dónde se escriben las hojas e index.json (la ruta de cada número)."),
+    },
+    'train_lora_toolkit': {
+        'dataset': (
+            "A folder of pictures with a .txt caption beside each.",
+            "Una carpeta de imágenes con su descripción .txt al lado."),
+        'trainer': (
+            "The folder of ai-toolkit, with its own Python in venv.",
+            "La carpeta de ai-toolkit, con su propio Python en venv."),
+        'model': (
+            "The SDXL base 1.0 file the LoRA is trained on.",
+            "El archivo de SDXL base 1.0 sobre el que se entrena."),
+        'name': (
+            "The name of the LoRA and of its folder.",
+            "El nombre del LoRA y de su carpeta."),
+        'steps': (
+            "Training steps in all. Try 50 first to see whether it fits. Default 3000.",
+            "Pasos en total. Prueba antes con 50 para ver si cabe. Por defecto 3000."),
+        'save_every': (
+            "Keeps a version every so many steps; none is deleted. Default 500.",
+            "Guarda una versión cada tantos pasos; no se borra ninguna. Por defecto 500."),
+        'rank': (
+            "How much the LoRA can hold. Default 16.",
+            "Cuánto puede guardar el LoRA. Por defecto 16."),
+        'lr': (
+            "How fast it learns, written as 1e-4 (the default).",
+            "Lo rápido que aprende, escrito como 1e-4 (el valor por defecto)."),
+        'batch': (
+            "Pictures per step. Default 1.",
+            "Imágenes por paso. Por defecto 1."),
+        'accumulate': (
+            "Steps added together before each change. Default 1.",
+            "Pasos que se suman antes de cada cambio. Por defecto 1."),
+        'seed': (
+            "Random seed. Default 1.",
+            "Semilla aleatoria. Por defecto 1."),
+        'min_free': (
+            "If the PC's free memory falls below this many GB, the training is stopped. Default 2.5.",
+            "Si la memoria libre del PC baja de estos GB, el entrenamiento se detiene. Por defecto 2.5."),
+        'loras': (
+            "Copies every version here when it ends. Empty: they stay in the output folder.",
+            "Copia aquí cada versión al terminar. Vacío: se quedan en la carpeta de salida."),
+        'resume': (
+            "Goes on with a training of the same name that was stopped.",
+            "Continúa un entrenamiento del mismo nombre que se detuvo."),
+    },
+    'lora_eval': {
+        'game': (
+            "The original game's bin folder. It is only read: five archives, whose bytes are checked first.",
+            "La carpeta bin del juego original. Solo se lee: cinco archivos, cuyo contenido se comprueba antes."),
+        'dataset': (
+            "The folder the LoRA was trained on: each result is compared with it, to find copies.",
+            "La carpeta con la que se entrenó el LoRA: cada resultado se compara con ella para detectar copias."),
+        'loras': (
+            "Comma-separated files of ComfyUI's loras folder. SDXL without a LoRA is always measured too.",
+            "Archivos de la carpeta loras de ComfyUI, separados por comas. SDXL sin LoRA siempre se mide también."),
+        'strength': (
+            "How strongly the LoRA is used, from 0 to 1. Default 0.8.",
+            "Con cuánta fuerza se usa el LoRA, de 0 a 1. Por defecto 0.8."),
+        'denoise': (
+            "How much the repaint test may change the picture, from 0 to 1. Default 0.5.",
+            "Cuánto puede cambiar la imagen la prueba de repintado, de 0 a 1. Por defecto 0.5."),
+        'side': (
+            "The size the results are compared at: the game's buildings are 256. Default 256.",
+            "El tamaño al que se comparan: los edificios del juego son de 256. Por defecto 256."),
+        'only': ("Only the benchmark's buildings or its units. Empty: both.",
+                 "Solo los edificios o solo las unidades de la prueba. Vacío: ambos."),
+        'icons': ("Measure an icon LoRA: 24 original icons and portraits instead of the textures.",
+                  "Medir un LoRA de iconos: 24 iconos y retratos originales en vez de las texturas."),
+        'size': ("The size a picture is drawn at before it is reduced. A LoRA trained at 512 paints best at 512. Default 512.",
+                 "El tamaño al que se dibuja antes de reducirlo. Un LoRA entrenado a 512 pinta mejor a 512. Por defecto 512."),
+        'crisp': ("How much each result is sharpened before it is measured, as the originals were. 0 for none. Default 1.",
+                  "Cuánto se afila cada resultado antes de medirlo, como se hizo con los originales. 0 para nada. Por defecto 1."),
+        'only_report': (
+            "Draws nothing: measures the pictures already there.",
+            "No dibuja nada: mide las imágenes que ya hay."),
+        'url': (
+            "The address where ComfyUI answers. Empty: http://127.0.0.1:8188.",
+            "La dirección donde responde ComfyUI. Vacío: http://127.0.0.1:8188."),
+    },
+    'icon_maker': {
+        'game': (
+            "The original game's bin folder, read for the frame. Not needed to pick among tries already drawn.",
+            "La carpeta bin del juego original, de donde se lee el marco. No hace falta para elegir entre "
+            "intentos ya dibujados."),
+        'subjects': (
+            "What each icon shows, in English, separated by semicolons. Empty: only pick.",
+            "Lo que muestra cada icono, en inglés, separado por punto y coma. Vacío: solo elegir."),
+        'kind': ("portrait: 128 px. tech (an upgrade) and icon: 64 px.",
+                 "portrait: 128 px. tech (una mejora) e icon: 64 px."),
+        'frame': ("gold, silver, blue or green at 64 px, olive at 128. none keeps the drawn one.",
+                  "gold, silver, blue o green a 64 px, olive a 128. none deja el dibujado."),
+        'tries': ("How many tries of each. Four picked by eye were no longer told from the game's own.",
+                  "Cuántos intentos de cada uno. Con cuatro, elegidos a ojo, ya no se distinguían de los del juego."),
+        'pick': ("Opens a page with the tries side by side; a click copies one to chosen\\.",
+                 "Abre una página con los intentos en fila; un clic copia uno a chosen\\."),
+    },
+    'blind_test': {
+        'game': (
+            "The original game's bin folder. It is only read: five archives, whose bytes are checked first.",
+            "La carpeta bin del juego original. Solo se lee: cinco archivos, cuyo contenido se comprueba antes."),
+        'made': (
+            "A folder of generated pictures, such as one that Measure a LoRA writes.",
+            "Una carpeta de imágenes generadas, como las que escribe Medir un LoRA."),
+        'out': (
+            "The JSON file your answers are kept in, after each one.",
+            "El archivo JSON donde se guardan tus respuestas, una a una."),
+        'pattern': (
+            "Only pictures whose name starts with this. Default text_.",
+            "Solo las imágenes cuyo nombre empieza así. Por defecto text_."),
+        'only': ("The benchmark's buildings (the default) or its units.",
+                 "Los edificios de la prueba (por defecto) o sus unidades."),
+        'crisp': ("How much the generated ones are sharpened, as the originals were. 0 for none. Default 1.",
+                  "Cuánto se afilan las generadas, como se hizo con las originales. 0 para nada. Por defecto 1."),
+        'count': (
+            "How many pictures to judge, half of them originals. Default 60.",
+            "Cuántas imágenes juzgar, la mitad originales. Por defecto 60."),
+        'seed': (
+            "Another seed gives another selection and order. Default 1.",
+            "Otra semilla da otra selección y otro orden. Por defecto 1."),
+        'port': (
+            "The local port of the page. Default 8190.",
+            "El puerto local de la página. Por defecto 8190."),
+        'sheet': (
+            "Writes the pictures numbered, 20 to a file, instead of opening the page: for someone at another device.",
+            "Escribe las imágenes numeradas, 20 por archivo, en vez de abrir la página: para alguien en otro dispositivo."),
+        'originals': (
+            "Counts the answers of the sheets: the numbers taken for originals, with the same other options.",
+            "Cuenta las respuestas de las hojas: los números que se dieron por originales, con las mismas opciones."),
     },
     'lora_dataset': {
         'categories': (

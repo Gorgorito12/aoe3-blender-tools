@@ -1,0 +1,190 @@
+{
+ "_": "What tools/lora_eval.py measures every LoRA on. `reserved` are textures of the original game (names only, never a picture) that tools/lora_dataset.py keeps out of the training with everything like them; prompts[i] describes reserved[i].",
+ "seeds": [
+  101,
+  202,
+  303
+ ],
+ "reserved": [
+  {
+   "path": "buildings\\arsenal\\east\\age_3\\east arsenal age3",
+   "what": "a building",
+   "prompt": "orange brick wall with white stone corners, sash windows, grey slate roof"
+  },
+  {
+   "path": "buildings\\artillery_depot\\med\\age_2\\med_artillery_depot_age2",
+   "what": "a building",
+   "prompt": "cracked cream plaster wall, terracotta roof tiles"
+  },
+  {
+   "path": "buildings\\artillery_depot\\west\\age_3\\west_artillerydepot_age3",
+   "what": "a building",
+   "prompt": "cream plaster with brown timber framing, rubble stone, leaded windows"
+  },
+  {
+   "path": "buildings\\asian_civs\\castle\\indian\\india_castle_age4_diffuse",
+   "what": "a building",
+   "prompt": "white carved marble with a pointed arch, brass details"
+  },
+  {
+   "path": "buildings\\asian_civs\\dock\\japan\\age_2\\japan_dock_age2",
+   "what": "a building",
+   "prompt": "dark timber frame with cream plaster panels, dark roof tiles"
+  },
+  {
+   "path": "buildings\\asian_civs\\monastery\\china\\age_1\\china_monastery_age1",
+   "what": "a building",
+   "prompt": "pink sandstone blocks with a carved doorway"
+  },
+  {
+   "path": "buildings\\barracks\\east\\age_2\\east_barracks_age2",
+   "what": "a building",
+   "prompt": "red-stained wooden planks, pale stone blocks, plank door"
+  },
+  {
+   "path": "buildings\\church\\dutch_church",
+   "what": "a building",
+   "prompt": "red brick with white stone trim, arched windows"
+  },
+  {
+   "path": "buildings\\church\\spanish_church_age2",
+   "what": "a building",
+   "prompt": "brown plaster with small windows, terracotta roof tiles"
+  },
+  {
+   "path": "buildings\\house\\east\\age_2\\east_quarters_age2",
+   "what": "a building",
+   "prompt": "yellow clapboard siding, thatch roof"
+  },
+  {
+   "path": "buildings\\house\\west\\age_2\\west quarters age2 a",
+   "what": "a building",
+   "prompt": "half-timbered plaster with yellow stone, coloured slates"
+  },
+  {
+   "path": "buildings\\native_civs\\house\\iro\\iro_house_1",
+   "what": "a building",
+   "prompt": "tree bark sheets on a lattice of branches"
+  },
+  {
+   "path": "buildings\\native_settlement\\aztec_c",
+   "what": "a building",
+   "prompt": "mossy stone blocks with creeping plants"
+  },
+  {
+   "path": "buildings\\native_civs\\town_center\\lak\\lak_tc_2",
+   "what": "a building",
+   "prompt": "painted hide with stitched leather"
+  },
+  {
+   "path": "buildings\\spc\\fort\\spc_ft_wall_large",
+   "what": "a building",
+   "prompt": "grey rubble stone wall with a gate"
+  },
+  {
+   "path": "buildings\\wall\\wall_wooden",
+   "what": "a building",
+   "prompt": "upright wooden logs of a palisade"
+  },
+  {
+   "path": "buildings\\wonders\\taj_mahal\\taj_mahal",
+   "what": "a building",
+   "prompt": "white marble inlaid with flowers"
+  },
+  {
+   "path": "buildings\\wonders\\temple_of_heaven\\temple_of_heaven",
+   "what": "a building",
+   "prompt": "red lacquered wood, gold trim, blue glazed roof tiles"
+  },
+  {
+   "path": "homecity\\buildings_east\\ee_harbor_a_colormap",
+   "what": "a building",
+   "prompt": "weathered brick warehouse with large windows, green copper roof"
+  },
+  {
+   "path": "homecity\\buildings_med\\med_nwtc_orange1",
+   "what": "a building",
+   "prompt": "worn orange plaster, patterned roof tiles, balconies"
+  },
+  {
+   "path": "homecity\\buildings_west\\french_notredame_blue_white1",
+   "what": "a building",
+   "prompt": "gothic stone facade with a rose window"
+  },
+  {
+   "path": "homecity\\china\\waterbuilding",
+   "what": "a building",
+   "prompt": "dark roof tiles, red wooden columns, grey stone"
+  },
+  {
+   "path": "homecity\\aztec\\city_wall",
+   "what": "a building",
+   "prompt": "stone blocks with painted coloured bands"
+  },
+  {
+   "path": "nuggets\\asian\\wagon\\nugget_wagon_asian",
+   "what": "a building",
+   "prompt": "canvas, wagon wheels and planks"
+  },
+  {
+   "path": "units\\animals\\guanaco\\guanaco_diffuse",
+   "what": "a wild animal",
+   "prompt": "orange and white fur with a long neck"
+  },
+  {
+   "path": "units\\asians\\naval\\fishing_boat_asian\\fishing_boat_asian_c",
+   "what": "a fishing boat",
+   "prompt": "wooden hull planks, deck boards and rope"
+  },
+  {
+   "path": "units\\asians\\spc\\arsonist\\arsonist_c",
+   "what": "a person",
+   "prompt": "bare skin, loose olive trousers, yellow cloth"
+  },
+  {
+   "path": "units\\asians\\spc\\sepoy\\sepoy_c",
+   "what": "a soldier",
+   "prompt": "red wool coat with white belts and gold trim, black boots"
+  },
+  {
+   "path": "units\\asians\\spc\\kichiro\\kichiro",
+   "what": "a samurai",
+   "prompt": "dark red lacquered armour, braided cords, silk cloth"
+  },
+  {
+   "path": "units\\hc_politicians\\sioux\\war_leader\\war_leader_gear",
+   "what": "a native warrior",
+   "prompt": "feathers, beads, a red sash and buckskin"
+  },
+  {
+   "path": "units\\naval\\ironclad\\ironclad",
+   "what": "a warship",
+   "prompt": "riveted iron plates, grey armour"
+  },
+  {
+   "path": "units\\spc\\custer\\horse_custer",
+   "what": "a horse",
+   "prompt": "brown horse hide with painted muscles, leather saddle"
+  },
+  {
+   "path": "units\\spc\\george_washington\\igc_george_washington",
+   "what": "an officer",
+   "prompt": "blue and buff uniform coat, white cravat"
+  },
+  {
+   "path": "units\\spc\\sahin\\igc_sahin",
+   "what": "a nobleman",
+   "prompt": "red and brown robe with fur trim, beard"
+  },
+  {
+   "path": "units\\trade\\stagecoach",
+   "what": "a stagecoach",
+   "prompt": "black and gold coach panels, red seats, spoked wheel"
+  },
+  {
+   "path": "units\\trains\\wood_car\\wood_car",
+   "what": "a railway car",
+   "prompt": "dark red wooden planks, stacked logs, iron wheels"
+  }
+ ]
+}
