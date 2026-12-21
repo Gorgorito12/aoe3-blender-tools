@@ -438,7 +438,7 @@ def write_clip(rig, name, times, poses, scales=None):
 
 
 MOVES = {"pm_rest": "rest", "pm_act": "fire", "pm_back": "reload", "pm_roll": "march"}     # plasencia_moves.py
-LOOPS = ("pm_bored", "pm_rest", "pm_roll")
+LOOPS = ("pm_bored", "pm_rest", "pm_roll", "p500_harnessed", "p500_trot")
 CLIPS = {"pm_die": ("unit", "death"), "pm_die_tow": ("travel", "death_tow"), "pm_bored": ("unit", "bored"),
          "pm_cheer": ("unit", "cheer")}
 MODEL_FILE = {"unit": "p500_unit.gr2", "travel": "p500_travel.gr2"}
@@ -482,6 +482,8 @@ def human_rig():
 
 # A limit raised for a clip, and why (the reason goes in the script too: docs/animation-rules.md, B)
 RAISED = {
+    "p500_trot": ({"cross": 0.20}, "each foot keeps its own line, 9 cm to its side; his hips are turned 24 degrees "
+                                   "from the way he walks, so the length of the stride counts as crossing"),
     "pm_die": ({"cross": 0.40}, "the stock fall: he is thrown off his feet, his legs cross in the air"),
     "pm_die_tow": ({"cross": 0.40, "angular_speed": 2200.0},
                    "the stock fall, and the stock horse's hoof flicks as it rears (2040 deg/s for a frame)"),
@@ -552,17 +554,31 @@ def main(argv=None):
     ap.add_argument("--moves", action="store_true",
                     help="also the gunner beside the trail: pm_rest, pm_act, pm_back, pm_roll made again from "
                          "the first ones in --src, and every other clip starting from the new rest")
+    ap.add_argument("--mule", action="store_true",
+                    help="the stock Missionary's mule in place of the falconet's horse, nearer the gun: p500_travel, "
+                         "p500_harnessed and p500_trot written too, and every tow clip made for it")
     ap.add_argument("--sheet", action="store_true", help="a contact sheet of each clip")
     ap.add_argument("--stop0", action="store_true", help="one picture of every clip at a few moments")
     ap.add_argument("--moments", type=int, default=5)
     a = ap.parse_args(argv)
     import make_gun_camel as mgc
     game = mgc.Game(a.game, a.granny_helper, tempfile.mkdtemp(prefix="plasencia-"))
+    os.makedirs(a.out, exist_ok=True)
+    made, mule = {}, None
+    if a.mule:
+        import shutil
+        import plasencia_mule as pmu
+        mule = pmu.Mule(a.src, game)
+        a.src = tempfile.mkdtemp(prefix="plasencia-mule-")
+        made = mule.write(a.src)
+        for name in [MODEL_FILE["travel"]] + [n + ".gr2" for n in made]:
+            shutil.copyfile(os.path.join(a.src, name), os.path.join(a.out, name))
+        print(f"mule: {len(mule.triangles)} triangles, {mule.size:.2f} of the horse's size, moved {mule.back:+.2f}, "
+              f"withers at {pmu.withers(mule, Unit(a.src).start['travel']):.2f}; trot "
+              + ", ".join(f"{k} {v:.3f} s" for k, v in mule.trot_report.items()))
     unit = Unit(a.src)
     maker = Maker(unit, Falconet(game))
-    os.makedirs(a.out, exist_ok=True)
     only = {c for c in a.only.split(",") if c}
-    made = {}
     moves = None
     if a.moves:
         import plasencia_moves as pmv
@@ -582,6 +598,8 @@ def main(argv=None):
         if (only and name not in only) or not os.path.isfile(os.path.join(a.src, name + ".gr2")):
             continue
         times, poses, scales = full_size_tow(unit, name, reverse)
+        if mule is not None:
+            poses = mule.move(poses)
         if moves is not None:
             poses = moves.join(times, poses, at_start=not reverse)
         with open(os.path.join(a.out, name + ".gr2"), "wb") as fh:
