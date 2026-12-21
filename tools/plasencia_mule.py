@@ -41,7 +41,7 @@ WALKS = 5                       # of the gunner's strides in the loop
 REACH = 1.25                    # his steps against the clip's
 DIP = 0.02                      # his hips lower for it
 SWING = 0.72                    # of the free arm's swing (the clip's goes up to the shoulder)
-ASIDE = 0.80                    # how far from the mule's middle he marches
+ASIDE = 0.70                    # how far from the mule's middle he marches
 WHEEL_TURNS = 3                 # in the loop
 NAMES = [n.lower() for n in ANIMAL]
 TAIL = ("hs bone tail_01", "hs bone tail_02", "hs bone tail_03")
@@ -434,15 +434,31 @@ class Mule:
                                  for k in range(3)])
         return best
 
+    def palm(self, hand):
+        """The middle of a hand's skin in its own bone's space (`hand`: a name of the gunner's bones)."""
+        from aoe3game import gr2_parts
+        from plasencia_unit import man
+        bone = self.rig.names[man(hand)].lower()
+        frame = bind_frames(self.travel)[bone]
+        found = []
+        for part in gr2_parts.mesh_parts(self.travel):
+            names = [n.lower() for n in part["skin_names"]]
+            if bone in names:
+                on = np.asarray(part["vertex_bone"]) == names.index(bone)
+                found.append(np.asarray(part["positions"])[on])
+        p = np.concatenate(found)
+        return (np.linalg.inv(frame) @ np.append((p.min(0) + p.max(0)) / 2, 1.0))[:3]
+
     def lead(self, poses):
         """His hand on the mule's side, the still one of the march, on the trace; the free arm's swing
         brought down to SWING of the clip's."""
         from plasencia_moves import ARMS, Body, at, turn_onto
-        from plasencia_unit import Unit
+        from plasencia_unit import Unit, man
         body = Body(Unit(self.src))
         side = min(ARMS, key=lambda s: at(poses[0], ARMS[s][0])[0])            # the shoulder nearer the mule
         z = float(np.mean([at(p, ARMS[side][0])[2] for p in poses])) + 0.12
-        grip = self.trace_at(z) + (0.05, 0.07, 0.0)                            # the wrist above and outside it
+        grip = self.trace_at(z) + (0.0, 0.03, 0.0)                             # the palm on the top of the bar
+        palm = self.palm(ARMS[side][2])
         free = "R" if side == "L" else "L"
         down = np.array([0.12, -1.0, 0.0])
         down /= np.linalg.norm(down)
@@ -450,9 +466,12 @@ class Mule:
         for p in poses:
             arm = at(p, ARMS[free][2]) - at(p, ARMS[free][0])                  # turned whole, from the shoulder
             body.turn(p, ARMS[free][0], turn_onto(arm, down + (arm / np.linalg.norm(arm) - down) * SWING))
-            body.reach(p, ARMS[side], grip, keep_end=False)
-            gap = max(gap, float(np.linalg.norm(at(p, ARMS[side][2]) - grip)))
-        self.trot_report["his hand from the trace, cm"] = gap * 100
+            for _ in range(8):                                                 # the hand turns with the arm
+                hand = p[man(ARMS[side][2])]
+                body.reach(p, ARMS[side], grip - hand[:3, :3] @ palm, keep_end=False)
+            hand = p[man(ARMS[side][2])]
+            gap = max(gap, float(np.linalg.norm((hand @ np.append(palm, 1.0))[:3] - grip)))
+        self.trot_report["his palm from the trace, cm"] = gap * 100
         return poses
 
     def write(self, folder):
