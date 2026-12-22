@@ -16,8 +16,9 @@ that slid, a man who did not notice his own gun going off. They are written now 
   of the pouch on his belt, rams it with his palm, shuts the breech and steps back to his place.
 - `pm_start`, `pm_stop`: round to the trail's end, down with his knees, up with the trail; and back.
 - `pm_hurry`: the start in a fight, in two thirds of the time: he bends to the trail instead of squatting.
-- `pm_roll`: the legs and back of one stock clip, the men who push a petard (no mixing of clips), his
-  palms on the trail's rails, which rise and fall with his hips on an arc about the axle.
+- `pm_roll`: he pushes the gun by its trail, written stride by stride (`step`): the stock men who push
+  something walk on bent knees with the foot hanging, and he looked like an ostrich. His palms are on the
+  trail's rails, which rise and fall with his hips on an arc about the axle.
 """
 import math
 
@@ -38,11 +39,20 @@ GRIPS = {"L": 140.0, "R": 160.0}        # his palms on the left wheel's rim as h
 RIM = 0.565                             # ahead over the top; they ride the rim as it rolls home
 RIM_X = -0.485
 RAIL = (0.150, 0.165, -1.68)    # where the palms take the trail (the gun at rest; the other hand at -x)
-PUSH = "artillery\\petard\\petard01\\walk"     # animation_library: a man pushing, 2.6 units a second
-WALKER = "units\\infantry_ranged\\musketeer\\musketeer_2age"     # a stock man's skeleton to read it on
-STRIDES, TURNS = 3, 2           # of his legs and of the wheels in a loop of the march: 2.9 units a second
-BEHIND = -1.95                  # his hips behind the axle in the march
-LEAN = 20.0                     # degrees his back leans past the clip's, onto the trail
+PACE = 3.0                      # the unit's speed: what the march's ground goes by at
+STRIDES, TURNS = 5, 3           # of his legs and of the wheels in a loop of the march
+FIRST = 0.25                    # where in a stride the loop starts: on his right foot, the left one passing it
+STANCE = 0.5                    # the share of a stride a foot is on the ground
+AHEAD = 0.32                    # how far ahead of his hips the heel lands ...
+CLEAR = 0.05                    # ... and how high the foot goes on its way there: low, he has a load
+HEEL = 60.0                     # degrees the foot tips as it leaves: he drives from the ball of it ...
+BALL = (0.16, 0.11)             # ... which is this far ahead of the ankle, and below it
+BEHIND = -2.10                  # his hips behind the axle in the march
+TAKE = -1.95                    # ... and as he bends to take the trail or to set it down
+HIPS, RISE = 1.0, 0.033         # their height, and up and down with each step
+HIPS_TURN = 6.0                 # degrees his hips turn with the legs; his shoulders stay square to the trail
+LEAN = (16.0, 14.0)             # degrees forward: his hips, and his back past them
+SQUARE = -20.0                  # degrees that bring his shoulders square (at rest his right one is behind)
 HURRY_LENGTH = 0.55
 START_LENGTH, STOP_LENGTH = 0.90, 0.85      # shorter ones sent his hands about at 7 m/s
 SHOT = 0.583                    # the Attack tag of the anim file (0.254545 of the clip)
@@ -501,46 +511,61 @@ class Moves:
         inv = np.linalg.inv(self.home[1])
         return {s: (carried @ inv @ np.append((x, RAIL[1], RAIL[2]), 1.0))[:3] for s, x in (("L", RAIL[0]), ("R", -RAIL[0]))}
 
-    def march(self):
-        from aoe3game import gr2, gr2_anim as ga
-        from plasencia_figure import SLEEVES, calm
-        from plasencia_unit import MIRROR, PEOPLE, rigid, stock_bone
-        stock = ga.Rig.of(gr2.load(self.game.granny(WALKER)).root())
-        clip = ga.Animation.load(self.game.granny("animation_library\\" + PUSH))
-        index = {n.lower(): i for i, n in enumerate(stock.names)}
-        length = clip.duration * STRIDES
-        times = self.times(length)
-        hat = np.linalg.inv(self.home[man("Bip01 Head")]) @ self.home[man("Hat")]
+    def step(self, phase):
+        """One foot of the march at a phase of its stride (0: its heel lands): its ankle ahead of the hips and
+        above its place at rest, and its pitch in degrees (the toe down is positive)."""
+        pace = self.pace * self.stride
 
-        def walker(phase):
-            w = stock.pose(clip, phase % 1.0 * clip.duration)
-            p = [m.copy() for m in self.home]
-            for n in PEOPLE:
-                if n != "Hat":
-                    p[man(n)] = MIRROR @ rigid(np.array(w[index[stock_bone(n)]])) @ MIRROR
-            pel = p[man("Bip01 Pelvis")]
-            pel[0, 3], pel[2, 3] = -0.04, BEHIND
-            self.b.u.chain(p)
-            p[man("Hat")] = p[man("Bip01 Head")] @ hat
-            return p
-        parts = [walker(k / 40) for k in range(40)]
-        drop = min(at(p, LEGS[s][2])[1] for p in parts for s in LEGS) - min(self.fig.sole.values())
-        height = np.array([at(p, "Bip01 Pelvis")[1] for p in parts])
-        middle, swing = float(height.mean()), float(np.ptp(height) / 2)
-        arm = abs(RAIL[2])
+        def planted(x):
+            """On the ground, which goes back under him: the toe comes down, then the heel rises about the ball."""
+            w = x / STANCE
+            pitch = -12.0 * (1.0 - smooth(w / 0.16)) + HEEL * smooth((w - 0.5) / 0.56) ** 1.5
+            a, b = math.radians(max(pitch, 0.0)), math.radians(max(-pitch, 0.0))
+            ahead, high = BALL
+            return np.array([AHEAD - pace * x + ahead * (1 - math.cos(a)) + high * math.sin(a),
+                             ahead * math.sin(a) + high * (math.cos(a) - 1) + 0.07 * math.sin(b), pitch])
+        if phase <= STANCE:
+            return planted(phase)
+        # in the air: from one to the other, leaving and arriving as fast as the ground goes, low over it
+        e, air = 1e-3, 1.0 - STANCE
+        w = (phase - STANCE) / air
+        a, b = planted(STANCE), planted(0.0)
+        da, db = (a - planted(STANCE - e)) / e * air, (planted(e) - b) / e * air
+        da, db = da * (1.0, 0.35, 0.5), db * (1.0, 0.0, 0.0)
+        out = (2 * w ** 3 - 3 * w ** 2 + 1) * a + (w ** 3 - 2 * w ** 2 + w) * da + (3 * w ** 2 - 2 * w ** 3) * b + (w ** 3 - w ** 2) * db
+        out[1] = max(0.0, out[1]) + CLEAR * math.sin(math.pi * w) ** 1.2
+        return out
+
+    def march(self):
+        """He pushes the gun by its trail: his back leans and keeps still, the leg behind drives him from the
+        ball of its foot, the other goes ahead low over the ground."""
+        from plasencia_figure import SLEEVES, calm
+        round_ = TURNS * 2 * math.pi * self.u.wheel_radius
+        length = round(round_ / PACE * FPS) / FPS
+        self.pace, self.stride = round_ / length, length / STRIDES
+        times = self.times(length)
         poses, self.gaps = [], []
         for t in times:
-            p = walker(0.0 if t == times[-1] else t / clip.duration)
-            up = (at(p, "Bip01 Pelvis")[1] - middle) / swing
-            for i in range(man(PEOPLE[0]), man(PEOPLE[0]) + len(PEOPLE)):
-                p[i][1, 3] -= drop
-            gun(p, self.home, back=0.0, lift_deg=CARRY + math.degrees(BOB * up / arm))
+            phase = (FIRST + (0.0 if t == times[-1] else t / self.stride)) % 1.0     # his right foot ("L") lands at 0
+            q = 2 * math.pi * phase
+            sunk = math.cos(2 * (q - 0.38))                                  # 1 just after a foot lands: his lowest
+            turn = -HIPS_TURN * math.cos(q)                                  # the hip of the leg ahead goes with it
+            drive = 1.5 * math.cos(2 * (q - 0.13))
+            lift = CARRY - math.degrees(0.6 * BOB * sunk / abs(RAIL[2]))
+            frame = [m.copy() for m in self.home]
+            gun(frame, self.home, back=0.0, lift_deg=lift)
+            feet = {}
+            for s, side, late in (("L", 1.0, 0.0), ("R", -1.0, 0.5)):
+                z, up, pitch = self.step((phase + late) % 1.0)
+                heel = 0.17 * math.sin(math.radians(max(pitch, 0.0)))        # Figure adds it
+                feet[s] = ((-0.04 + side * 0.115, BEHIND + z, 4.0 * side), up - heel, pitch)
+            body = self.fig._pose(hips=(-0.04 + 0.025 * math.sin(q), HIPS - RISE * sunk, BEHIND + 0.012 * math.sin(2 * q)),
+                                  turn=turn, tilt=LEAN[0] + 0.5 * drive, bend=LEAN[1] + drive, roll=-1.5 * math.sin(q),
+                                  twist=SQUARE - 1.15 * turn, look=(0.0, 1.05, 5.0), look_weight=0.85, feet=feet,
+                                  hands={s: (point, 1.0) for s, point in self.rails(frame[1]).items()})
+            p = self.whole(body, lift=lift)
             for i in WHEELS:
                 p[i] = about(rot_x(2 * math.pi * TURNS * t / length), self.home[i][:3, 3]) @ self.home[i]
-            self.b.turn(p, "Bip01 Spine", rot_x(math.radians(LEAN))[:3, :3])
-            self.fig.look(p, (0.0, 0.9, 6.0), 0.8)                       # over the muzzle, not at his feet
-            for s, point in self.rails(p[1]).items():
-                self.fig.put_palm(p, s, point)
             poses.append(p)
         calm(self.b, poses, SLEEVES, passes=3, loop=True)
         for p in poses:
@@ -563,13 +588,13 @@ class Moves:
         times = self.times(length)
         a, b = self.fig.hips, at(to, "Bip01 Pelvis")
         foot = {s: at(to, LEGS[s][2]) for s in LEGS}
-        hips = Track((0, a), (0.20, (a[0] + 0.15, a[1] - 0.06, a[2] - 0.20)), (0.38, (b[0] - 0.20, a[1] - 0.20, b[2] + 0.02)),
-                     (0.52, (b[0] - 0.02, a[1] - 0.34, b[2])), (0.70, (b[0], b[1] - 0.12, b[2])), (length, b))
+        hips = Track((0, a), (0.20, (a[0] + 0.15, a[1] - 0.06, a[2] - 0.20)), (0.38, (b[0] - 0.20, a[1] - 0.20, TAKE + 0.02)),
+                     (0.52, (b[0] - 0.05, a[1] - 0.34, TAKE)), (0.70, (b[0] - 0.02, b[1] - 0.12, TAKE - 0.06)), (length, b))
         turn = Track((0, 0.0), (0.22, 24.0), (0.44, 12.0), (0.60, 0.0), (length, 0.0))
         tilt = Track((0, 0.0), (0.24, 10.0), (0.50, 32.0), (0.70, 18.0), (length, 8.0))
         bend = Track((0, 0.0), (0.22, 10.0), (0.50, 36.0), (0.70, 24.0), (length, 12.0))
-        feet = {"L": Steps(self.fig.stand["L"], (0.02, 0.26, (-0.36, -1.98, 20.0), 0.10), (0.50, 0.80, (foot["L"][0], foot["L"][2], 0.0), 0.08)),
-                "R": Steps(self.fig.stand["R"], (0.25, 0.50, (foot["R"][0] - 0.02, foot["R"][2], 6.0), 0.10))}
+        feet = {"L": Steps(self.fig.stand["L"], (0.02, 0.26, (-0.24, -1.98, 20.0), 0.10), (0.50, 0.80, (foot["L"][0], foot["L"][2], 0.0), 0.08)),
+                "R": Steps(self.fig.stand["R"], (0.25, 0.50, (foot["R"][0] - 0.08, foot["R"][2], 6.0), 0.10))}
         rise = Track((0, 0.0), (0.54, 0.0), (length, self._lift_of(to)))
         eye = Track((0, (0.0, 0.6, -1.0)), (0.46, (0.0, 0.2, -1.5)), (length, (0.0, 0.9, 1.2)))
         looks = Track((0, 0.0), (0.34, 0.85), (0.46, 1.0), (length, 1.0))
@@ -583,13 +608,13 @@ class Moves:
         length = HURRY_LENGTH
         a, b = self.fig.hips, at(to, "Bip01 Pelvis")
         foot = {s: at(to, LEGS[s][2]) for s in LEGS}
-        hips = Track((0, a), (0.12, (a[0] + 0.18, a[1] - 0.08, a[2] - 0.24)), (0.23, (b[0] - 0.15, a[1] - 0.20, b[2] + 0.02)),
-                     (0.31, (b[0] - 0.02, a[1] - 0.26, b[2])), (0.43, (b[0], b[1] - 0.09, b[2])), (length, b))
+        hips = Track((0, a), (0.12, (a[0] + 0.18, a[1] - 0.08, a[2] - 0.24)), (0.23, (b[0] - 0.15, a[1] - 0.20, TAKE + 0.02)),
+                     (0.31, (b[0] - 0.05, a[1] - 0.26, TAKE)), (0.43, (b[0] - 0.02, b[1] - 0.09, TAKE - 0.06)), (length, b))
         turn = Track((0, 0.0), (0.15, 18.0), (0.27, 9.0), (0.37, 0.0), (length, 0.0))
         tilt = Track((0, 0.0), (0.14, 14.0), (0.31, 34.0), (0.43, 18.0), (length, 8.0))
         bend = Track((0, 0.0), (0.14, 16.0), (0.31, 44.0), (0.43, 26.0), (length, 12.0))
-        feet = {"L": Steps(self.fig.stand["L"], (0.0, 0.16, (-0.36, -1.98, 20.0), 0.09), (0.31, 0.50, (foot["L"][0], foot["L"][2], 0.0), 0.07)),
-                "R": Steps(self.fig.stand["R"], (0.15, 0.31, (foot["R"][0] - 0.02, foot["R"][2], 6.0), 0.09))}
+        feet = {"L": Steps(self.fig.stand["L"], (0.0, 0.16, (-0.24, -1.98, 20.0), 0.09), (0.31, 0.50, (foot["L"][0], foot["L"][2], 0.0), 0.07)),
+                "R": Steps(self.fig.stand["R"], (0.15, 0.31, (foot["R"][0] - 0.08, foot["R"][2], 6.0), 0.09))}
         rise = Track((0, 0.0), (0.33, 0.0), (length, self._lift_of(to)))
         eye = Track((0, (0.0, 0.6, -1.0)), (0.28, (0.0, 0.2, -1.5)), (length, (0.0, 0.9, 1.2)))
         looks = Track((0, 0.0), (0.14, 0.2), (0.34, 1.0), (length, 1.0))
@@ -638,8 +663,8 @@ class Moves:
         times = self.times(length)
         a, b = at(frm, "Bip01 Pelvis"), self.fig.hips
         foot = {s: at(frm, LEGS[s][2]) for s in LEGS}
-        hips = Track((0, a), (0.20, (a[0], a[1] - 0.16, a[2] + 0.01)), (0.34, (a[0] - 0.03, b[1] - 0.28, a[2] + 0.02)),
-                     (0.52, (a[0] - 0.27, b[1] - 0.15, a[2] + 0.16)), (0.72, (b[0] + 0.05, b[1] - 0.03, b[2] - 0.09)), (length, b))
+        hips = Track((0, a), (0.20, (a[0], a[1] - 0.16, TAKE - 0.02)), (0.34, (a[0] - 0.03, b[1] - 0.28, TAKE + 0.02)),
+                     (0.52, (a[0] - 0.27, b[1] - 0.15, TAKE + 0.16)), (0.72, (b[0] + 0.05, b[1] - 0.03, b[2] - 0.09)), (length, b))
         turn = Track((0, 0.0), (0.34, -8.0), (0.54, -14.0), (0.78, 0.0), (length, 0.0))
         tilt = Track((0, 8.0), (0.34, 32.0), (0.56, 10.0), (0.78, 0.0), (length, 0.0))
         bend = Track((0, 12.0), (0.34, 36.0), (0.56, 14.0), (0.78, 0.0), (length, 0.0))
