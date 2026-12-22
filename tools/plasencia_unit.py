@@ -322,6 +322,8 @@ class Maker:
 # The change of mode as it is (pm_limber, pm_unlimber: the gunner swings the gun round while the mule
 # walks in from the side) with the mule at its full size all through: it shrank to a point in the
 # first 0.14 s of its way in (and the last of its way out).
+LIMBER_LENGTH = 4.0                         # the culverin's; pm_unlimber keeps its 2.0, the culverin's too
+LEVEL = (0.04, 0.50)                        # the tube comes down to the horizontal in this share of pm_limber
 TOW_ROOT = np.array([0.0, 0.0, 2.05])       # the point the mule was shrunk about, on its path
 
 
@@ -332,7 +334,7 @@ def tow_origin(s, reverse):
     return TOW_ROOT + np.array([-4.0 * (1 - t), 0.0, (1.6 if reverse else -1.68) * (1 - t * t)])
 
 
-def full_size_tow(unit, name, reverse):
+def full_size_tow(unit, name, reverse, finer=1):
     """(times, poses, scales) of a change of mode with the mule's size restored; the harness keeps
     its own growth onto the mule (its scale curve, as it was)."""
     from aoe3game import gr2, gr2_anim as ga
@@ -342,7 +344,7 @@ def full_size_tow(unit, name, reverse):
     clip = ga.Animation(root)
     curves = {tr.get("Name").lower(): ga.Curve.of(tr.get("ScaleShearCurve"))
               for tr in root.get("TrackGroups")[0].get("TransformTracks")}
-    n = int(round(clip.duration / clip.timestep)) + 1
+    n = finer * int(round(clip.duration / clip.timestep)) + 1
     times = np.linspace(0.0, clip.duration, n)
     poses, hitch = [], []
     for t in times:
@@ -619,6 +621,9 @@ def main(argv=None):
                 fh.write(write_clip(first.rigs["travel"], name, times, plasencia_tow.set_back(poses, back)))
         for name in [MODEL_FILE["travel"]] + [n + ".gr2" for n in made]:
             shutil.copyfile(os.path.join(a.src, name), os.path.join(a.out, name))
+        model = plasencia_tow.hung_from_the_muzzle(model)
+        with open(os.path.join(a.src, MODEL_FILE["travel"]), "wb") as fh:
+            fh.write(model)
         model, names = plasencia_tow.renamed(model)
         with open(os.path.join(a.out, MODEL_FILE["travel"]), "wb") as fh:
             fh.write(model)
@@ -630,15 +635,18 @@ def main(argv=None):
     if a.moves:
         import shutil
         import plasencia_cord
+        import plasencia_tow
         if mule is None:
             src, a.src = a.src, tempfile.mkdtemp(prefix="plasencia-src-")
             for f in os.listdir(src):
                 if f.lower().endswith(".gr2"):
                     shutil.copyfile(os.path.join(src, f), os.path.join(a.src, f))
-        for name in ("p500_unit.gr2",):                          # the lanyard: only the fire clip draws it
+        for name in ("p500_unit.gr2", "p500_props.gr2"):
             path = os.path.join(a.src, name)
             with open(path, "rb") as fh:
-                data = plasencia_cord.add(fh.read())
+                data = plasencia_tow.hung_from_the_muzzle(fh.read())
+            if name == "p500_unit.gr2":                          # the lanyard: only the fire clip draws it
+                data = plasencia_cord.add(data)
             for to in (path, os.path.join(a.out, name)):
                 with open(to, "wb") as fh:
                     fh.write(data)
@@ -666,7 +674,8 @@ def main(argv=None):
     for name, reverse in (("pm_limber", False), ("pm_unlimber", True)):
         if (only and name not in only) or not os.path.isfile(os.path.join(a.src, name + ".gr2")):
             continue
-        times, poses, scales = full_size_tow(unit, name, reverse)
+        slower = 1.0 if reverse else LIMBER_LENGTH / 2.0
+        times, poses, scales = full_size_tow(unit, name, reverse, finer=int(math.ceil(slower)))
         if mule is not None:
             poses = mule.move(poses)
         if moves is not None:
@@ -674,6 +683,13 @@ def main(argv=None):
         if mule is not None:
             import plasencia_moves as pmv
             poses = plasencia_tow.set_back_changing(pmv.Body(unit), times, poses, back, reverse)
+        if moves is not None:                                    # the tube by itself: up in the line, level in tow
+            import plasencia_moves as pmv
+            for t, pose in zip(times, poses):
+                s = t / times[-1]
+                down = smooth(((1.0 - s if reverse else s) - LEVEL[0]) / (LEVEL[1] - LEVEL[0]))
+                pmv.raise_tube(pose, moves.level, pmv.RAISED * (1.0 - down))
+        times = times * slower
         with open(os.path.join(a.out, name + ".gr2"), "wb") as fh:
             fh.write(write_clip(unit.rigs["travel"], name, times, poses, scales))
         made[name] = ("travel", times[-1])

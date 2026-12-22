@@ -16,7 +16,8 @@ import numpy as np
 PREFIX = "towed_"
 GUN = ("maston_carriage", "stripe", "wheel_R", "wheel_R_spokes", "wheel_L", "wheel_L_spokes", "plasencia_tube",
        "breech_handle", "breech_grip", "tow_eye", "muzzle_sight_detail")
-STEPS = 3                   # sections that follow, the gun's the last: the falconet has three (see `sections`)
+TUBE = ("plasencia_tube", "muzzle_sight_detail")          # hung from the muzzle's bone, so that a clip can raise it
+MUZZLE = "bone_launchpoint"
 PLANTED = 0.135             # an ankle lower than this is a foot on the ground
 SWING = (0.52, 1.52)        # when the gun goes round in pm_limber, and is set back with it (seconds of 2.0)
 
@@ -31,6 +32,23 @@ def renamed(data):
         m.values["Name"] = PREFIX + m.values["Name"]
         names.append(m.values["Name"])
     return gr2_parts.gr2_write_serialize(root, doc), names
+
+
+def hung_from_the_muzzle(data):
+    """An uncompressed model with the gun's tube on the muzzle's bone instead of the carriage's: the
+    block and the point the shot leaves from have bones of their own already, the tube had none."""
+    from aoe3game import gr2, gr2_edit, gr2_parts
+    doc = gr2.load(data)
+    root = gr2_edit.copy_tree(doc)
+    done = 0
+    for m in root.values["Meshes"]:
+        if m.values["Name"].removeprefix(PREFIX) in TUBE:
+            for b in m.values["BoneBindings"]:
+                b.values["BoneName"] = MUZZLE
+            done += 1
+    if done != len(TUBE):
+        raise ValueError(f"{done} of the tube's {len(TUBE)} meshes in the model")
+    return gr2_parts.gr2_write_serialize(root, doc)
 
 
 def eye(data, pose):
@@ -106,9 +124,9 @@ def set_back_changing(body, times, poses, by, reverse):
 def sections(names, z_wheels, by):
     """The <linksection>s of the animation file: the mule and the man lead, the gun follows.
 
-    Every section with constraint 1 brings the one late heading of the unit 3 % nearer, each frame: the
-    falconet has three (its gunner, its screw, its gun), and with one the gun would stay three times as
-    far behind. The two before the gun's name a mesh no model has.
+    Every section with constraint 1 brings the one late heading of the unit 3 % nearer, each frame. The
+    falconet has three (its gunner, its screw, its gun); this one has the gun alone, so it stays three times
+    as far behind: near a right angle when the unit turns back on itself, at 60 frames a second.
     """
     gun = [PREFIX + n for n in GUN]
     lead = [n for n in names if n not in gun]
@@ -118,5 +136,4 @@ def sections(names, z_wheels, by):
                 + "".join(f"<linkcomponent>{m}</linkcomponent>" for m in meshes)
                 + f"<linkconstraint>{constraint}</linkconstraint></linksection>")
     wheels = round(z_wheels - by, 2)
-    follow = [one(wheels, [f"{PREFIX}step{k + 1}"], 1) for k in range(STEPS - 1)]
-    return "\n".join([one(0.1, lead, 0), *follow, one(wheels, gun, 1)])
+    return "\n".join([one(0.1, lead, 0), one(wheels, gun, 1)])

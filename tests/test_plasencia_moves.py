@@ -60,6 +60,22 @@ class Pieces(unittest.TestCase):
         roll = math.atan2(p[2][2, 1], p[2][1, 1])
         self.assertAlmostEqual(abs(roll), 0.47 / 0.555, places=6)                     # rolled, not slid
 
+    def test_the_tube_points_up_on_its_trunnions_wherever_the_gun_stands(self):
+        home = [np.eye(4) for _ in range(7)]
+        home[1][1, 3] = home[4][1, 3] = 0.553
+        home[2][:3, 3], home[3][:3, 3] = (0.436, 0.555, 0.0), (-0.436, 0.555, 0.0)
+        home[5][:3, 3], home[6][:3, 3] = (0.0, 0.837, 0.547), (0.0, 0.806, -0.618)
+        for back, lift in ((0.0, 0.0), (0.47, 7.0)):
+            level = pmv.gun([m.copy() for m in home], home, back=back, lift_deg=lift)
+            up = pmv.raise_tube([m.copy() for m in level], home, 20.0)
+            along = lambda p: p[5][:3, 3] - p[6][:3, 3]  # noqa: E731
+            a, b = along(level), along(up)
+            self.assertAlmostEqual(math.degrees(math.atan2(b[1], b[2]) - math.atan2(a[1], a[2])), 20.0, places=6)
+            self.assertAlmostEqual(np.linalg.norm(a), np.linalg.norm(b), places=9)
+            for i in range(5):
+                np.testing.assert_allclose(up[i], level[i])                            # carriage and wheels stay
+        np.testing.assert_allclose(pmv.raised(home[5]), pmv.raise_tube([m.copy() for m in home], home, pmv.RAISED)[5], atol=1e-9)
+
     def test_a_limb_reaches_its_target_at_its_own_lengths(self):
         u = FakeUnit()
         b = pmv.Body(u)

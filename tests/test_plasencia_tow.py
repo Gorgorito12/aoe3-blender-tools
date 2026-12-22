@@ -28,9 +28,7 @@ class Tow(unittest.TestCase):
 
     def test_the_sections_share_out_every_mesh_once(self):
         names = [pt.PREFIX + n for n in pt.GUN + ("mule19", "hat17")]
-        lead, *steps, gun = pt.sections(names, -1.18, 0.56).split("\n")
-        self.assertEqual([s.count("<linkconstraint>1<") for s in steps], [1, 1])     # three follow, as the falconet's
-        self.assertFalse([n for n in names for s in steps if f">{n}<" in s])
+        lead, gun = pt.sections(names, -1.18, 0.56).split("\n")
         self.assertEqual(lead.count("<linkcomponent>"), 2)
         self.assertEqual(gun.count("<linkcomponent>"), len(pt.GUN))
         self.assertIn("<linkoffset>-1.74</linkoffset>", gun)

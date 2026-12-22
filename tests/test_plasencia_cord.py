@@ -10,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "tools"))
 sys.path.insert(0, os.path.join(HERE, "..", "aoe3_blender_tools"))
 import plasencia_cord as pc  # noqa: E402
+from plasencia_moves import raised  # noqa: E402
 
 NAMES = ["root", "gun", "hand"] + list(pc.BONES)
 
@@ -34,12 +35,12 @@ def tied(hands, start=pc.OUT[1]):
 class Lanyard(unittest.TestCase):
     def test_paid_out_it_runs_from_the_vent_to_the_hand(self):
         line = tied([(-0.6, 0.9, -1.1)] * 4)
-        np.testing.assert_allclose(line[-1][0], pc.VENT, atol=1e-9)
+        np.testing.assert_allclose(line[-1][0], raised(pc.VENT), atol=1e-9)
         np.testing.assert_allclose(line[-1][-1], (-0.6, 0.9, -1.1))
 
     def test_slack_it_hangs_and_pulled_past_its_length_it_is_straight(self):
-        near, far = pc.VENT + (-0.4, 0.0, -0.4), pc.VENT + (-0.5, 0.1, -1.0)
-        self.assertLess(tied([near] * 4)[-1][pc.RINGS // 2][1], pc.VENT[1] - 0.2)
+        near, far = raised(pc.VENT) + (-0.4, 0.0, -0.4), raised(pc.VENT) + (-0.5, 0.1, -1.0)
+        self.assertLess(tied([near] * 4)[-1][pc.RINGS // 2][1], raised(pc.VENT)[1] - 0.2)
         line = tied([near] * 4 + [far])[-1]
         way = (line[-1] - line[0]) / np.linalg.norm(line[-1] - line[0])
         off = line - line[0]

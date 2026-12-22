@@ -112,7 +112,8 @@ class Cord:
     def __init__(self, home, palm, hand):
         """home: the gun's body frame at rest; palm: the middle of his right palm in the frame of the
         bone `hand` (an index of the rig)."""
-        self.vent = np.linalg.inv(home) @ np.append(VENT, 1.0)
+        from plasencia_moves import raised
+        self.vent = np.linalg.inv(home) @ np.append(raised(VENT), 1.0)
         self.palm, self.hand = np.append(palm, 1.0), hand
 
     def ends(self, pose):
