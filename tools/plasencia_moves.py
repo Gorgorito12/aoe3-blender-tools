@@ -29,7 +29,7 @@ from plasencia_unit import CANNON, FPS, ORDER, TREE, blend, man, smooth
 PLACE = (-0.82, -1.20)          # the pelvis at rest (x, z): beside the trail, between wheel and tow eye
 RECOIL = 0.47                   # the wheel's rear edge then stands 0.17 ahead of his right foot
 LIFT = 7.0                      # degrees: the trail's end rises 0.2 in the recoil
-CARRY = 18.5                    # degrees: the trail held low in the march, his arms down to it
+CARRY = 25.0                    # degrees: the trail held at his hips in the march
 BOB = 0.03                      # the trail's end and the hands on it, up and down in the march
 BREATH = 6.0                    # degrees the chest turns in a breath (the stock grenadier's: 5.3)
 BREATH_LENGTH = 2.667           # the length of his idle
@@ -47,7 +47,7 @@ AHEAD = 0.32                    # how far ahead of his hips the heel lands ...
 CLEAR = 0.05                    # ... and how high the foot goes on its way there: low, he has a load
 HEEL = 60.0                     # degrees the foot tips as it leaves: he drives from the ball of it ...
 BALL = (0.16, 0.11)             # ... which is this far ahead of the ankle, and below it
-BEHIND = -2.10                  # his hips behind the axle in the march
+BEHIND = -2.36                  # his hips behind the axle in the march
 TAKE = -1.95                    # ... and as he bends to take the trail or to set it down
 HIPS, RISE = 0.95, 0.030        # their height, and up and down with each step
 HIPS_TURN = 6.0                 # degrees his hips turn with the legs; his shoulders stay square to the trail
