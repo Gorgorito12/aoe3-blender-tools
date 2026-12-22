@@ -1862,9 +1862,11 @@ TOOLS = [
                 "final de la cola; los demás clips parten de ese reposo.")),
           Arg("mule", "--mule", "bool", L("Missionary's mule", "Mula del misionero"),
               L("The stock Missionary's mule tows the gun in place of the horse, nearer to it: the tow model, its idle "
-                "and its trot are written too, and every tow clip is made for it.",
+                "and its trot are written too, and every tow clip is made for it, with the hitch where the gun "
+                "bends in a turn.",
                 "La mula del misionero del juego tira del cañón en lugar del caballo, más cerca de él: también se "
-                "escriben el modelo de tiro, su reposo y su trote, y todos los clips de tiro se hacen para ella.")),
+                "escriben el modelo de tiro, su reposo y su trote, y todos los clips de tiro se hacen para ella, con el "
+                "enganche donde el cañón se dobla al girar.")),
           Arg("stop0", "--stop0", "bool", L("Stop 0 picture", "Imagen de la parada 0"),
               L("Writes stop0.png: every clip in a row, to approve the poses before anything else.",
                 "Escribe stop0.png: cada clip en una fila, para aprobar las poses antes que nada.")),
@@ -1872,6 +1874,26 @@ TOOLS = [
               L("How many frames of each clip the pictures show. Empty: 5.",
                 "Cuántos cuadros de cada clip muestran las imágenes. Vacío: 5."))],
          needs=("game",), outputs=("out",), minutes=1),
+    Tool("plasencia_wear", "tools/plasencia_wear.py", "art",
+         L("Plasencia cannon: worn metal", "Cañón Plasencia: metal gastado"),
+         L("The gun's textures with metal that shines less and a little rust, grime and damage: the specular of the "
+           "bump map tells the metal from the wood, the player-colour stripe is not touched. Run it on the clean "
+           "textures, not on its own result.",
+           "Las texturas del cañón con un metal que brilla menos y un poco de óxido, suciedad y golpes: el brillo "
+           "del mapa de relieve distingue el metal de la madera y la franja del color del jugador no se toca. Se "
+           "aplica a las texturas limpias, no a su propio resultado."),
+         [Arg("src", "--src", "folder", L("Clean textures", "Texturas limpias"),
+              L("The folder with plas500xx_cannon.ddt, p500_steel.ddt and their _b maps.",
+                "La carpeta con plas500xx_cannon.ddt, p500_steel.ddt y sus mapas _b."), required=True),
+          out_dir(help=L("Where the worn textures go: not the folder of the clean ones.",
+                         "Dónde van las texturas gastadas: no la carpeta de las limpias.")),
+          Arg("shine", "--shine", "float", L("Shine of the metal", "Brillo del metal"),
+              L("1 keeps it, 0 leaves it matt.", "1 lo mantiene, 0 lo deja mate."), default=0.5),
+          Arg("rust", "--rust", "float", L("Rust", "Óxido"), L("0: none.", "0: nada."), default=1.0),
+          Arg("grime", "--grime", "float", L("Grime", "Suciedad"), L("0: none.", "0: nada."), default=1.0),
+          Arg("damage", "--damage", "float", L("Dents and scratches", "Golpes y arañazos"),
+              L("0: none.", "0: nada."), default=1.0)],
+         outputs=("out",), minutes=1),
     Tool("gr2_check", "tools/gr2_check.py", "art",
          L("Check models with the game's runtime", "Comprobar modelos con el motor del juego"),
          L("What the game's own granny2.dll reads in a model (meshes, vertices, bone bindings, skeletons), beside "

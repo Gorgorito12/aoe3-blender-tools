@@ -606,8 +606,24 @@ def main(argv=None):
         mule = pmu.Mule(a.src, game)
         a.src = tempfile.mkdtemp(prefix="plasencia-mule-")
         made = mule.write(a.src)
+        import plasencia_tow
+        from aoe3game import gr2_anim as ga
+        first = Unit(a.src)
+        model = first._read("p500_travel")
+        back = plasencia_tow.eye(model, first.start["travel"])        # the hitch goes to the unit's own position
+        for name in made:
+            clip = ga.Animation.load(first._read(name))
+            times = np.linspace(0.0, clip.duration, int(round(clip.duration / clip.timestep)) + 1)
+            poses = [[np.array(w) for w in first.rigs["travel"].pose(clip, float(t))] for t in times]
+            with open(os.path.join(a.src, name + ".gr2"), "wb") as fh:
+                fh.write(write_clip(first.rigs["travel"], name, times, plasencia_tow.set_back(poses, back)))
         for name in [MODEL_FILE["travel"]] + [n + ".gr2" for n in made]:
             shutil.copyfile(os.path.join(a.src, name), os.path.join(a.out, name))
+        model, names = plasencia_tow.renamed(model)
+        with open(os.path.join(a.out, MODEL_FILE["travel"]), "wb") as fh:
+            fh.write(model)
+        print(f"in tow {back:.3f} further back; in the first <component> of the animation file:\n"
+              + plasencia_tow.sections(names, float(first.start["travel"][2][2, 3]), back))
         print(f"mule: {len(mule.triangles)} triangles, {mule.size:.2f} of the horse's size, moved {mule.back:+.2f}, "
               f"withers at {pmu.withers(mule, Unit(a.src).start['travel']):.2f}; trot "
               + ", ".join(f"{k} {v:.2f}" for k, v in mule.trot_report.items()))
@@ -655,6 +671,9 @@ def main(argv=None):
             poses = mule.move(poses)
         if moves is not None:
             poses = moves.join(times, poses, at_start=not reverse)
+        if mule is not None:
+            import plasencia_moves as pmv
+            poses = plasencia_tow.set_back_changing(pmv.Body(unit), times, poses, back, reverse)
         with open(os.path.join(a.out, name + ".gr2"), "wb") as fh:
             fh.write(write_clip(unit.rigs["travel"], name, times, poses, scales))
         made[name] = ("travel", times[-1])
