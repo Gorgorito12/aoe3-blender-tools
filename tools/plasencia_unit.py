@@ -19,7 +19,8 @@ How a stock clip is carried over:
         [--granny-helper <exe>] [--sheet] [--moments 5]
 
 --src holds the unit's own files, uncompressed: `p500_unit.gr2`, `p500_travel.gr2`, `pm_rest.gr2`,
-`p500_harnessed.gr2`. --out gets the new clips (`pm_die`, `pm_die_tow`, `pm_bored`, `pm_cheer`),
+`p500_harnessed.gr2`. --out gets the new clips (`pm_die`, `pm_die_tow`, `pm_bored`, `pm_cheer`; with --mule
+also the hitched gun's rest, `pm_rest_tow` and `pm_bored_tow`),
 uncompressed, and with --sheet a contact sheet of each. Its outputs hold a game's motion: keep them
 out of the repository.
 """
@@ -466,7 +467,8 @@ def write_clip(rig, name, times, poses, scales=None):
 
 MOVES = {"pm_rest": "rest", "pm_act": "fire", "pm_back": "reload", "pm_start": "start", "pm_hurry": "hurry",
          "pm_roll": "march", "pm_stop": "stop"}     # plasencia_moves.py
-LOOPS = ("pm_bored", "pm_rest", "pm_roll", "p500_harnessed", "p500_trot")
+TOW = {"pm_rest_tow": "rest", "pm_bored_tow": "bored"}             # plasencia_idle.py
+LOOPS = ("pm_bored", "pm_rest", "pm_roll", "p500_harnessed", "p500_trot", *TOW)
 CLIPS = {"pm_die": ("unit", "death"), "pm_die_tow": ("travel", "death_tow"), "pm_bored": ("unit", "bored"),
          "pm_cheer": ("unit", "cheer")}
 MODEL_FILE = {"unit": "p500_unit.gr2", "travel": "p500_travel.gr2"}
@@ -608,6 +610,8 @@ def main(argv=None):
         mule = pmu.Mule(a.src, game)
         a.src = tempfile.mkdtemp(prefix="plasencia-mule-")
         made = mule.write(a.src)
+        import plasencia_idle
+        import plasencia_moves
         import plasencia_tow
         from aoe3game import gr2_anim as ga
         first = Unit(a.src)
@@ -617,8 +621,12 @@ def main(argv=None):
             clip = ga.Animation.load(first._read(name))
             times = np.linspace(0.0, clip.duration, int(round(clip.duration / clip.timestep)) + 1)
             poses = [[np.array(w) for w in first.rigs["travel"].pose(clip, float(t))] for t in times]
+            poses = plasencia_tow.set_back(poses, back)
+            if name == "p500_harnessed":                          # he stood by the mule on bent knees
+                upright, up = plasencia_idle.upright(plasencia_moves.Body(first), poses[0])
+                poses = [upright] * len(poses)
             with open(os.path.join(a.src, name + ".gr2"), "wb") as fh:
-                fh.write(write_clip(first.rigs["travel"], name, times, plasencia_tow.set_back(poses, back)))
+                fh.write(write_clip(first.rigs["travel"], name, times, poses))
         for name in [MODEL_FILE["travel"]] + [n + ".gr2" for n in made]:
             shutil.copyfile(os.path.join(a.src, name), os.path.join(a.out, name))
         model = plasencia_tow.hung_from_the_muzzle(model)
@@ -683,6 +691,7 @@ def main(argv=None):
         if mule is not None:
             import plasencia_moves as pmv
             poses = plasencia_tow.set_back_changing(pmv.Body(unit), times, poses, back, reverse)
+            poses = plasencia_idle.rise(pmv.Body(unit), times, poses, up, reverse)
         if moves is not None:                                    # the tube by itself: up in the line, level in tow
             import plasencia_moves as pmv
             for t, pose in zip(times, poses):
@@ -696,6 +705,19 @@ def main(argv=None):
         print(f"{name}: {times[-1]:.3f} s, {len(times)} keys, the mule at full size")
         if a.sheet:
             print("  ", sheet(a.src, a.out, name, "travel", a.moments))
+    idle = None
+    if mule is not None:                                         # the hitched gun at rest is alive
+        idle = plasencia_idle.Tow(unit, mule, unit._read("p500_travel"), game)
+        for name, fn in TOW.items():
+            if only and name not in only:
+                continue
+            times, poses = getattr(idle, fn)()
+            with open(os.path.join(a.out, name + ".gr2"), "wb") as fh:
+                fh.write(write_clip(unit.rigs["travel"], name, times, poses))
+            made[name] = ("travel", times[-1])
+            print(f"{name}: {times[-1]:.3f} s, {len(times)} keys, the mule and the gunner in tow")
+            if a.sheet:
+                print("  ", sheet(a.src, a.out, name, "travel", a.moments))
     for name, (model, fn) in CLIPS.items():
         if only and name not in only:
             continue
@@ -710,7 +732,7 @@ def main(argv=None):
         print(f"{name}: {times[-1]:.3f} s, {len(times)} keys, {model}")
         if a.sheet:
             print("  ", sheet(a.src, a.out, name, model, a.moments))
-    for path in write_jobs(a.src, a.out, made, moves.grips() if moves is not None else ()):
+    for path in write_jobs(a.src, a.out, made, (moves.grips() if moves is not None else []) + (idle.grips() if idle is not None else [])):
         print(path)
     if a.stop0:
         made = [(n, "travel" if n in ("pm_limber", "pm_unlimber") else CLIPS.get(n, ("unit",))[0])

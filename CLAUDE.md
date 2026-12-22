@@ -84,6 +84,7 @@ venv/bin/python -I tools/make_leather_cannon.py --game <copy> --out <dir> [--det
 venv/bin/python -I tools/leather_cannon_unit.py --game <copy> --out <dir> [--clips] [--pack] [--sheet] [--stop0]
 venv/bin/python -I tests/test_plasencia_mule.py    # plasencia_mule: the bones' axes from the same mesh on two rigs
 venv/bin/python -I tests/test_plasencia_cord.py    # plasencia_cord: the lanyard out of his fist, slack, taut and back
+venv/bin/python -I tests/test_plasencia_idle.py    # plasencia_idle: the gunner upright on his feet, the change of mode raised to it
 venv/bin/python -I tests/test_plasencia_figure.py  # plasencia_figure: curves that never overshoot a key, planted feet, palms on their marks
 venv/bin/python -I tests/test_plasencia_moves.py   # plasencia_moves: the limb solve, the gun's recoil and lift, the least turn
 venv/bin/python -I tests/test_plasencia.py         # plasencia_unit: the flat rig's names, the mirrored job, the upper body, a scale per key

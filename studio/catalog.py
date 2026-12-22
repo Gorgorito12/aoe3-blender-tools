@@ -1861,11 +1861,11 @@ TOOLS = [
                 "También hace reposo, disparo, recarga, arranque, marcha y parada, con el artillero entre la rueda y el "
                 "final de la cola; los demás clips parten de ese reposo.")),
           Arg("mule", "--mule", "bool", L("Missionary's mule", "Mula del misionero"),
-              L("The stock Missionary's mule tows the gun in place of the horse, nearer to it: the tow model, its idle "
-                "and its trot are written too, and every tow clip is made for it, with the hitch where the gun "
+              L("The stock Missionary's mule tows the gun in place of the horse, nearer to it: the tow model, its rest, "
+                "its bored clip and its trot are written too, and every tow clip is made for it, with the hitch where the gun "
                 "bends in a turn.",
                 "La mula del misionero del juego tira del cañón en lugar del caballo, más cerca de él: también se "
-                "escriben el modelo de tiro, su reposo y su trote, y todos los clips de tiro se hacen para ella, con el "
+                "escriben el modelo de tiro, su reposo, su gesto de aburrido y su trote, y todos los clips de tiro se hacen para ella, con el "
                 "enganche donde el cañón se dobla al girar.")),
           Arg("stop0", "--stop0", "bool", L("Stop 0 picture", "Imagen de la parada 0"),
               L("Writes stop0.png: every clip in a row, to approve the poses before anything else.",
