@@ -16,6 +16,7 @@ import numpy as np
 PREFIX = "towed_"
 GUN = ("maston_carriage", "stripe", "wheel_R", "wheel_R_spokes", "wheel_L", "wheel_L_spokes", "plasencia_tube",
        "breech_handle", "breech_grip", "tow_eye", "muzzle_sight_detail")
+STEPS = 3                   # sections that follow, the gun's the last: the falconet has three (see `sections`)
 PLANTED = 0.135             # an ankle lower than this is a foot on the ground
 SWING = (0.52, 1.52)        # when the gun goes round in pm_limber, and is set back with it (seconds of 2.0)
 
@@ -103,7 +104,12 @@ def set_back_changing(body, times, poses, by, reverse):
 
 
 def sections(names, z_wheels, by):
-    """The two <linksection>s of the animation file: the mule and the man lead, the gun follows."""
+    """The <linksection>s of the animation file: the mule and the man lead, the gun follows.
+
+    Every section with constraint 1 brings the one late heading of the unit 3 % nearer, each frame: the
+    falconet has three (its gunner, its screw, its gun), and with one the gun would stay three times as
+    far behind. The two before the gun's name a mesh no model has.
+    """
     gun = [PREFIX + n for n in GUN]
     lead = [n for n in names if n not in gun]
 
@@ -111,4 +117,6 @@ def sections(names, z_wheels, by):
         return (f"  <linksection><linkoffset>{offset:g}</linkoffset>"
                 + "".join(f"<linkcomponent>{m}</linkcomponent>" for m in meshes)
                 + f"<linkconstraint>{constraint}</linkconstraint></linksection>")
-    return one(0.1, lead, 0) + "\n" + one(round(z_wheels - by, 2), gun, 1)
+    wheels = round(z_wheels - by, 2)
+    follow = [one(wheels, [f"{PREFIX}step{k + 1}"], 1) for k in range(STEPS - 1)]
+    return "\n".join([one(0.1, lead, 0), *follow, one(wheels, gun, 1)])

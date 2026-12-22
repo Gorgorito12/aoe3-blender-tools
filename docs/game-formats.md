@@ -609,7 +609,9 @@ compiled (`.xml.xmb`, plain `X1`, inside the art archives); mods ship plain XML.
   code and seen in game (2026-12-22, the stock falconet and a gun of our own): a `linkcomponent` is the
   **name of a mesh** of the model; the meshes of a section with constraint 1 follow the unit's heading late,
   0 at once, all turning about the **unit's own position**, so the hitch must be at the model's origin
-  (the falconet's wheels are at -1.6). The game keeps the sections of the component the unit is
+  (the falconet's wheels are at -1.6). Each section with constraint 1 brings that late heading 3 % nearer at
+  every frame, one after the other: the falconet has three, and with a single one a gun stays three times as
+  far behind. Judge the angle at a normal frame rate: at 1000 frames a second it hardly bends. The game keeps the sections of the component the unit is
   **created** with (the first of ours) and never those of the one an anim switches to: put them there, and
   give the meshes names no other model of the unit has, or that one bends too.
 - A **prop** (measured on `nuggets\bear_campsite`, `objects\el_dorado`, `nuggets\abandoned_cabin`):
