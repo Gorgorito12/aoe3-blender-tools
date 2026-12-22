@@ -81,6 +81,21 @@ class Pieces(unittest.TestCase):
         self.assertLess(np.linalg.norm(foot - hip), 0.81)
         self.assertAlmostEqual(foot[0], hip[0], places=3)
 
+    def test_he_stands_as_tall_as_the_straighter_leg_lets_him(self):
+        u = FakeUnit()
+        b = pmv.Body(u)
+        p = u.pose()
+        hip = pmv.at(p, "Bip01 Pelvis")
+        # one foot a little ahead, one under him: neither hip height is given
+        feet = {"L": hip + np.array([-0.2, -1.1, 0.0]), "R": hip + np.array([0.2, -1.1, 0.12])}
+        b.move(p, np.array([0.0, pmv.tall(p, feet, 7.0), 0.0]))
+        for s in feet:
+            b.reach(p, pmv.LEGS[s], feet[s])
+            np.testing.assert_allclose(pmv.at(p, pmv.LEGS[s][2]), feet[s], atol=1e-6)      # no foot in the air
+        knees = [pmv.bent(p, s) for s in feet]
+        self.assertGreater(min(knees), 6.9)
+        self.assertLess(min(knees), 11.0)
+
 
 if __name__ == "__main__":
     unittest.main()

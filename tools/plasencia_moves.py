@@ -32,7 +32,7 @@ CARRY = 25.0                    # degrees: the trail held at his hips in the mar
 BOB = 0.03                      # the trail's end and the hands on it, up and down in the march
 BREATH = 6.0                    # degrees the chest turns in a breath (the stock grenadier's: 5.3)
 BREATH_LENGTH = 2.667           # the length of his idle
-STAND = 0.065                   # how much taller he stands than in the first clips (his knees were bent 50 degrees)
+KNEE = 7.0                      # degrees the knee he stands on bends at rest (the stock grenadier's: 0 to 6)
 UPRIGHT = 6.0                   # degrees his back straightens at rest
 GRIPS = {"L": 140.0, "R": 160.0}        # his palms on the left wheel's rim as he takes it: degrees from straight
 RIM = 0.565                             # ahead over the top; they ride the rim as it rolls home
@@ -182,6 +182,28 @@ class Body:
         return out
 
 
+def bent(pose, side, whole=False):
+    """How far a knee of his is bent, in degrees (0: a straight leg). whole: `pose` is {bone name: frame}."""
+    h, k, a = (pose[n][:3, 3] if whole else at(pose, n) for n in LEGS[side])
+    u, v = k - h, a - k
+    return math.degrees(math.acos(np.clip(u @ v / np.linalg.norm(u) / np.linalg.norm(v), -1.0, 1.0)))
+
+
+def tall(pose, ankles, knee, soft=0.0015):
+    """How far the pelvis is to rise for the straighter leg to be bent `knee` degrees, his ankles on
+    {side: point}. Both legs count by a soft minimum, so the height has no corner where his weight
+    passes from one to the other, and no foot is ever left short of the ground."""
+    ups = []
+    for side, ankle in ankles.items():
+        h, k, a = (at(pose, n) for n in LEGS[side])
+        l1, l2 = np.linalg.norm(k - h), np.linalg.norm(a - k)
+        reach = l1 * l1 + l2 * l2 + 2 * l1 * l2 * math.cos(math.radians(knee))
+        flat = float(np.sum((np.asarray(ankle) - h)[[0, 2]] ** 2))
+        ups.append(ankle[1] + math.sqrt(max(reach - flat, 0.0)) - h[1])
+    low = min(ups)
+    return low - soft * math.log(sum(math.exp((low - u) / soft) for u in ups))
+
+
 def gun(pose, home, back=0.0, lift_deg=0.0, radius=0.555):
     """The gun `back` behind its place, its trail lifted about the axle, the wheels rolled."""
     axle = home[4][:3, 3]
@@ -263,7 +285,7 @@ class Moves:
         pel = at(p, "Bip01 Pelvis")
         self.b.move(p, np.array([PLACE[0] - pel[0], 0.0, PLACE[1] - pel[2]]))
         feet = {s: at(p, LEGS[s][2]) for s in LEGS}
-        self.b.move(p, np.array([0.0, STAND, 0.0]))
+        self.b.move(p, np.array([0.0, tall(p, feet, KNEE), 0.0]))
         for side in LEGS:
             self.b.reach(p, LEGS[side], feet[side])
         self.b.turn(p, "Bip01 Spine", rot_x(math.radians(-UPRIGHT))[:3, :3])
@@ -281,17 +303,21 @@ class Moves:
         length = 2 * BREATH_LENGTH
         times = self.times(length)
         hips = self.fig.hips
+        feet = {s: at(self.fig.rest, LEGS[s][2]) for s in LEGS}
         sway = Track((0, 0.0), (0.9, 0.028), (2.1, 0.030), (3.4, -0.026), (4.5, -0.024), (length, 0.0))
         aside = Track((0, 0.0), (1.5, 0.0), (2.0, 1.0), (2.9, 1.0), (3.5, 0.0), (length, 0.0))
         poses = []
         for t in times:
             breath = 0.5 - 0.5 * math.cos(2 * math.pi * t / BREATH_LENGTH)
             x = sway(t)
-            at_ = hips + (x, -0.012 * breath - 6.0 * x * x, 0.0)
             head = hips + (0.0, 0.70, 0.0)
             ahead = head + (0.0, -0.10, 4.0)
-            body = self.fig.pose(hips=at_, roll=-55.0 * x, bend=-BREATH * breath, twist=4.0 * aside(t), shrug=2.0 * breath,
-                                 look=ahead + np.array([-1.35, 0.0, 0.0]) * aside(t), look_weight=min(1.0, aside(t)))
+            how = dict(roll=-55.0 * x, bend=-BREATH * breath, twist=4.0 * aside(t), shrug=2.0 * breath,
+                       look=ahead + np.array([-1.35, 0.0, 0.0]) * aside(t), look_weight=min(1.0, aside(t)))
+            at_ = hips + (x, 0.0, 0.0)
+            # as tall as the leg he stands on lets him be: the other knee gives, his feet stay flat
+            at_ = at_ + (0.0, tall(self.fig.pose(hips=at_, **how), feet, KNEE + 3.0 * breath), 0.0)
+            body = self.fig.pose(hips=at_, **how)
             ph = 2 * math.pi * t / length
             for side, late in (("L", 0.5), ("R", 1.9)):
                 swing = math.sin(2 * ph + late) - math.sin(late)

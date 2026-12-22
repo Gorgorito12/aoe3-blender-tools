@@ -67,6 +67,7 @@ ORDER = ["Bip01 Pelvis", "Bip01 Spine", "Bip01 Spine1", "Bip01 Neck", "Bip01 Hea
          "Bip01 R Thigh", "Bip01 R Calf", "Bip01 R Foot"]
 MIRROR = np.diag([-1.0, 1.0, 1.0, 1.0])
 FPS = 30.0
+PLANTED_GIVE = 0.35             # of the stock man's knee bounce, what a gesture on planted feet keeps
 
 
 def man(name):
@@ -263,9 +264,14 @@ class Maker:
         n = int(round(length * FPS)) + 1
         times = np.linspace(0.0, length, n)
         if planted:                                     # his feet stay where he stands: only his body gestures
-            from plasencia_moves import LEGS, Body
+            from plasencia_moves import LEGS, Body, at, bent, tall
             body = Body(self.u)
             marks = {s: start[man(LEGS[s][2])].copy() for s in LEGS}
+            ankles = {s: at(start, LEGS[s][2]) for s in LEGS}
+            stock = [self.gunner_frames(self.s.pose(clip, t0 + t * rate)) for t in times]
+            give = [min(bent(g, s, whole=True) for s in LEGS) for g in stock]
+            stands = min(bent(start, s) for s in LEGS)
+            rest_off = tall(start, ankles, stands)              # nearly 0: the soft minimum's own share
         S0 = self.s.pose(clip, t0)
         place = self.place_gunner(S0, start)
         ca = self.cannon_align(S0, start) if cannon else None
@@ -279,6 +285,9 @@ class Maker:
                 w = min(w, smooth((times[-1] - t) / tail))
             self.gunner(pose, S, place, start, w)
             if planted:
+                # as tall as he stands at rest: of the stock man's crouch only a share of its bounce
+                knee = stands + PLANTED_GIVE * w * (give[len(poses)] - min(give))
+                body.move(pose, np.array([0.0, tall(pose, ankles, knee) - (1.0 - w) * rest_off, 0.0]))
                 for s, mark in marks.items():
                     pose[man(LEGS[s][2])][:3, :3] = mark[:3, :3]
                     body.reach(pose, LEGS[s], mark[:3, 3])
