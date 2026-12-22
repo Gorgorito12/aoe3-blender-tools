@@ -29,7 +29,7 @@ from plasencia_unit import CANNON, FPS, ORDER, TREE, blend, man, smooth
 PLACE = (-0.82, -1.20)          # the pelvis at rest (x, z): beside the trail, between wheel and tow eye
 RECOIL = 0.47                   # the wheel's rear edge then stands 0.17 ahead of his right foot
 LIFT = 7.0                      # degrees: the trail's end rises 0.2 in the recoil
-CARRY = 25.0                    # degrees: the trail held at his hips in the march
+CARRY = 18.5                    # degrees: the trail held low in the march, his arms down to it
 BOB = 0.03                      # the trail's end and the hands on it, up and down in the march
 BREATH = 6.0                    # degrees the chest turns in a breath (the stock grenadier's: 5.3)
 BREATH_LENGTH = 2.667           # the length of his idle
@@ -42,17 +42,21 @@ RAIL = (0.150, 0.165, -1.68)    # where the palms take the trail (the gun at res
 PACE = 3.0                      # the unit's speed: what the march's ground goes by at
 STRIDES, TURNS = 5, 3           # of his legs and of the wheels in a loop of the march
 FIRST = 0.25                    # where in a stride the loop starts: on his right foot, the left one passing it
-STANCE = 0.5                    # the share of a stride a foot is on the ground
+STANCE = 0.52                   # the share of a stride a foot is on the ground
 AHEAD = 0.32                    # how far ahead of his hips the heel lands ...
 CLEAR = 0.05                    # ... and how high the foot goes on its way there: low, he has a load
 HEEL = 60.0                     # degrees the foot tips as it leaves: he drives from the ball of it ...
 BALL = (0.16, 0.11)             # ... which is this far ahead of the ankle, and below it
 BEHIND = -2.10                  # his hips behind the axle in the march
 TAKE = -1.95                    # ... and as he bends to take the trail or to set it down
-HIPS, RISE = 1.0, 0.033         # their height, and up and down with each step
+HIPS, RISE = 0.95, 0.030        # their height, and up and down with each step
 HIPS_TURN = 6.0                 # degrees his hips turn with the legs; his shoulders stay square to the trail
-LEAN = (16.0, 14.0)             # degrees forward: his hips, and his back past them
-SQUARE = -20.0                  # degrees that bring his shoulders square (at rest his right one is behind)
+LEAN = (24.0, 20.0)             # degrees forward: his hips, and his back past them
+HEAVE, LATE = 2.8, 0.3         # degrees his back goes down at each drive, and how much after the step (rad)
+SURGE = 0.022                   # his hips forward and back with it
+SWAY, ROLL = 0.035, 2.5         # his weight over the foot he stands on, and his hips' tilt (degrees)
+EYES = 0.65                     # the height he looks at, 5 ahead of the axle
+SQUARE = -23.0                  # degrees that bring his shoulders square (at rest his right one is behind)
 HURRY_LENGTH = 0.55
 START_LENGTH, STOP_LENGTH = 0.90, 0.85      # shorter ones sent his hands about at 7 m/s
 SHOT = 0.583                    # the Attack tag of the anim file (0.254545 of the clip)
@@ -539,18 +543,20 @@ class Moves:
     def march(self):
         """He pushes the gun by its trail: his back leans and keeps still, the leg behind drives him from the
         ball of its foot, the other goes ahead low over the ground."""
-        from plasencia_figure import SLEEVES, calm
+        from plasencia_figure import SLEEVES, calm, yaw
         round_ = TURNS * 2 * math.pi * self.u.wheel_radius
         length = round(round_ / PACE * FPS) / FPS
         self.pace, self.stride = round_ / length, length / STRIDES
         times = self.times(length)
+        square = [m.copy() for m in self.fig.rest]           # before his back bends, or one shoulder rides up
+        self.b.turn(square, "Bip01 Spine", yaw(SQUARE))
         poses, self.gaps = [], []
         for t in times:
             phase = (FIRST + (0.0 if t == times[-1] else t / self.stride)) % 1.0     # his right foot ("L") lands at 0
             q = 2 * math.pi * phase
             sunk = math.cos(2 * (q - 0.38))                                  # 1 just after a foot lands: his lowest
             turn = -HIPS_TURN * math.cos(q)                                  # the hip of the leg ahead goes with it
-            drive = 1.5 * math.cos(2 * (q - 0.13))
+            drive = math.cos(2 * (q - 0.13 - LATE))                        # 1 as the leg behind drives
             lift = CARRY - math.degrees(0.6 * BOB * sunk / abs(RAIL[2]))
             frame = [m.copy() for m in self.home]
             gun(frame, self.home, back=0.0, lift_deg=lift)
@@ -559,9 +565,9 @@ class Moves:
                 z, up, pitch = self.step((phase + late) % 1.0)
                 heel = 0.17 * math.sin(math.radians(max(pitch, 0.0)))        # Figure adds it
                 feet[s] = ((-0.04 + side * 0.115, BEHIND + z, 4.0 * side), up - heel, pitch)
-            body = self.fig._pose(hips=(-0.04 + 0.025 * math.sin(q), HIPS - RISE * sunk, BEHIND + 0.012 * math.sin(2 * q)),
-                                  turn=turn, tilt=LEAN[0] + 0.5 * drive, bend=LEAN[1] + drive, roll=-1.5 * math.sin(q),
-                                  twist=SQUARE - 1.15 * turn, look=(0.0, 1.05, 5.0), look_weight=0.85, feet=feet,
+            body = self.fig._pose(hips=(-0.04 + SWAY * math.sin(q), HIPS - RISE * sunk, BEHIND + SURGE * math.sin(2 * (q - LATE))),
+                                  turn=turn, tilt=LEAN[0] + 0.5 * HEAVE * drive, bend=LEAN[1] + HEAVE * drive, roll=-ROLL * math.sin(q),
+                                  twist=-1.15 * turn, base=square, look=(0.0, EYES, 5.0), look_weight=0.85, feet=feet,
                                   hands={s: (point, 1.0) for s, point in self.rails(frame[1]).items()})
             p = self.whole(body, lift=lift)
             for i in WHEELS:
