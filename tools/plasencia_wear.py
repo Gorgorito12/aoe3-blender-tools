@@ -6,6 +6,8 @@ damage, so that it does not look new.
         [--shine 0.5] [--rust 1.0] [--grime 1.0] [--damage 1.0]
 
 --shine multiplies the metal's specular (1 keeps it); the other three are amounts (0: none).
+Judge the shine in the game, not in a render: at 0.55 the barrel still looked like chrome there; 0.25 is
+the pack's.
 Reads and writes plas500xx_cannon.ddt and p500_steel.ddt with their bump maps (`_b`), in the format
 of the originals. What is metal is read from the bump map: its red channel is the specular, high on
 steel and iron and low on wood. The player-colour stripe (the alpha) is never touched. Run it on the
