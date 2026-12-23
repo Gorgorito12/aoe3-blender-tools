@@ -1874,12 +1874,43 @@ TOOLS = [
                 "Empty: 0.",
                 "Cuánto se ladea el arma al girar respecto a su vuelo: 0 plana, 90 vertical como una rueda. "
                 "Vacío: 0.")),
+          Arg("side", "--side", "choice", L("Side it comes back on", "Lado por el que vuelve"),
+              L("Seen by the thrower. The weapon turns and leans to that side.",
+                "Visto por quien lanza. El arma gira y se ladea hacia ese lado."), default="left",
+              choices=(("left", L("Left", "Izquierda")), ("right", L("Right", "Derecha")))),
           Arg("art_path", "--art-path", "text", L("Game folder of the files", "Carpeta del juego"),
               L("The folder under art\\ where the files will go, for the names in the anim file.",
                 "La carpeta bajo art\\ donde irán los archivos, para los nombres del archivo de animación.")),
           Arg("stop0", "--stop0", "bool", L("Stop 0 picture", "Imagen de la parada 0"),
               L("Writes stop0.png: the throw and the reload at their key moments.",
                 "Escribe stop0.png: el lanzamiento y la recarga en sus momentos clave."))],
+         outputs=("out",), minutes=1),
+    Tool("boomerang_catch", "tools/boomerang_catch.py", "art",
+         L("Returning boomerang: the thrower catches it", "Bumerán que vuelve: el lanzador lo atrapa"),
+         L("A reload clip for the thrower of a returning weapon, on a human Bip01 body: he watches it come back, "
+           "raises an open hand, catches it, gives with the arm and brings it down to the pose the next throw "
+           "starts in. Prints where the weapon is at the catch, the point the flying one has to end at, and writes "
+           "the job of the animation checks. Give the clip to the tool above as its reload.gr2.",
+           "Un clip de recarga para quien lanza un arma que vuelve, sobre un cuerpo humano Bip01: la sigue con la "
+           "vista, levanta la mano abierta, la atrapa, cede con el brazo y la baja a la pose en que empieza el "
+           "siguiente lanzamiento. Muestra dónde está el arma al atraparla, el punto donde debe terminar la que "
+           "vuela, y escribe el trabajo de las comprobaciones de animación. Dale el clip a la herramienta de arriba "
+           "como su reload.gr2."),
+         [Arg("src", "--src", "folder", L("The unit's files", "Archivos de la unidad"),
+              L("The folder with, uncompressed: body.gr2, <name>.gr2 (the weapon's model), throw.gr2 and reload.gr2 "
+                "(the clip it replaces, for the checks).",
+                "La carpeta con, sin comprimir: body.gr2, <nombre>.gr2 (el modelo del arma), throw.gr2 y reload.gr2 "
+                "(el clip que reemplaza, para las comprobaciones)."), required=True),
+          out_dir(help=L("Where the clip and the check job go. Never a Steam library.",
+                         "Dónde van el clip y el trabajo de comprobación. Nunca una biblioteca de Steam.")),
+          Arg("catch", "--catch", "float", L("Catch (seconds)", "Atrapada (segundos)"),
+              L("Seconds into the clip when it is caught. Empty: 0.5.",
+                "Segundos del clip en que la atrapa. Vacío: 0.5.")),
+          Arg("length", "--length", "float", L("Length (seconds)", "Duración (segundos)"),
+              L("The clip's length. Empty: 1.2.", "La duración del clip. Vacío: 1.2.")),
+          Arg("name", "--name", "text", L("File name start", "Inicio de los nombres"),
+              L("The start of the written files' names and the weapon's model name. Empty: boomerang.",
+                "El inicio de los nombres de los archivos y el nombre del modelo del arma. Vacío: boomerang."))],
          outputs=("out",), minutes=1),
     Tool("gr2_check", "tools/gr2_check.py", "art",
          L("Check models with the game's runtime", "Comprobar modelos con el motor del juego"),

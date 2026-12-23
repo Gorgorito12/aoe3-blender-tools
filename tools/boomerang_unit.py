@@ -17,7 +17,8 @@ tools/check_anim.py (the release and the catch are its `allow_jumps`: the weapon
 the projectile and comes back as it), and with --stop0 a sketch of the key moments.
 
     venv\\Scripts\\python -I tools/boomerang_unit.py --src <folder> --out <folder> --release 0.574
-        --catch 0.5 [--name boomerang] [--turn 0.3] [--tilt 0] [--stop0] [--art-path WoL\\units\\infantry\\boomerang]
+        --catch 0.5 [--name boomerang] [--turn 0.3] [--tilt 0] [--side left] [--stop0]
+        [--art-path WoL\\units\\infantry\\boomerang]
 
 --src holds, uncompressed: the body model (`--body`, default `body.gr2`), the weapon's model
 (`--weapon`, default `<name>.gr2`), the body's throw clip (`--throw-clip`, default `throw.gr2`) and
@@ -38,6 +39,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "aoe3_blender_tools"))
 
 GONE = 0.001          # a scale of zero makes a matrix the runtime cannot invert; this is out of sight
 FRAME = 1.0 / 30.0
+SWITCH = 0.001        # seconds the weapon takes to leave or reach the hand: with a whole frame of the clip it was
+                      # seen in the hand and in the air at once, half a metre apart (in Wars of Liberty, 2026-12-23)
+LEAD = 0.015          # seconds before --catch that the hand's clip shows the weapon: the DLL takes the flying one in the
+                      # update before it would reach the hand, with the clip that near its catch (0.49 of 0.50 s)
 SPIN_KEYS = 16
 
 
@@ -106,15 +111,23 @@ def quat_times(a, b):
                      aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz])
 
 
-def spin_clip(name, bone, basis, turn, tilt=0.0):
+def spin_clip(name, bone, turn, tilt=0.0, side=1):
     """Bytes of the projectile's loop: one turn in `turn` seconds about the weapon's flat side, for the model
-    of `projectile_model`, with that side leaning `tilt` degrees to one side of the flight (about
-    `basis.back`; 0: level, 90: upright like a wheel). The last key is the first pose again; the track
-    only turns the bone."""
+    of `projectile_model`. For a flight that curves to the thrower's left (`side` 1) it turns
+    counterclockwise seen from above and its flat side leans `tilt` degrees to the left, as a banking
+    aeroplane; `side` -1 is the mirror image (0: level, 90: upright like a wheel). The last key is the first
+    pose again; the track only turns the bone.
+
+    The clip is always in the game's own axes (gr2_anim.STOCK, Y up), whatever the model's are: the game turns
+    a model to its axes and does not turn a clip. A clip written in 3ds Max's axes (Z up) passed every
+    preview, and in the game the boomerang rolled about its line of flight like a screw (seen in Wars of
+    Liberty on 2026-12-23)."""
     from aoe3game import gr2_anim as ga
+    basis = ga.STOCK
     times = [turn * i / SPIN_KEYS for i in range(SPIN_KEYS + 1)]
-    lean = ga.axis_quat(np.asarray(basis.back, np.float64), tilt)
-    quat = np.array([quat_times(lean, ga.axis_quat(np.asarray(basis.up, np.float64), 360.0 * i / SPIN_KEYS))
+    # A projectile flies towards its model's back axis (+Z), so its left is the model's right axis (-X).
+    lean = ga.axis_quat(np.asarray(basis.back, np.float64), side * tilt)
+    quat = np.array([quat_times(lean, ga.axis_quat(np.asarray(basis.up, np.float64), -side * 360.0 * i / SPIN_KEYS))
                      for i in range(SPIN_KEYS + 1)])
     return ga.animation_file(name, turn, bone, [(bone, times, np.zeros((len(times), 3)), quat)], basis=basis,
                              timestep=FRAME)
@@ -127,11 +140,11 @@ def shown_scales(times, shown):
 
 def hand_clip(name, bone, basis, duration, change, shown_before):
     """Bytes of the weapon's clip in the hand: at rest on its bone, in sight before `change` seconds
-    (`shown_before`) or after it, the switch made in one frame."""
+    (`shown_before`) or after it, the switch made at once (`SWITCH`)."""
     from aoe3game import gr2_anim as ga
     if not 0.0 < change < duration:
         raise ValueError(f"{name}: the change at {change} s is outside the clip (0 to {duration:.3f} s)")
-    before = max(change - FRAME, 0.0)
+    before = max(change - SWITCH, 0.0)
     times = sorted({0.0, before, change, float(duration)})
     pos = np.zeros((len(times), 3))
     quat = np.tile([0.0, 0.0, 0.0, 1.0], (len(times), 1))
@@ -224,6 +237,8 @@ def main(argv=None):
     ap.add_argument("--turn", type=float, default=0.3, help="seconds one turn of the projectile takes")
     ap.add_argument("--tilt", type=float, default=0.0,
                     help="degrees the spinning weapon leans to one side of its flight (0 level, 90 upright)")
+    ap.add_argument("--side", choices=("left", "right"), default="left",
+                    help="the side it comes back on, seen by the thrower: it turns and leans that way")
     ap.add_argument("--art-path", default="", help="the game folder the files go in, for the anim file's names")
     ap.add_argument("--stop0", action="store_true", help="a sketch of the key moments")
     a = ap.parse_args(argv)
@@ -244,10 +259,11 @@ def main(argv=None):
     with open(os.path.join(a.out, f"{a.name}_projectile.gr2"), "wb") as fh:
         fh.write(model)
     print(f"{a.name}_projectile.gr2: the weapon's mesh centred and laid flat")
-    made = {f"{a.name}_spin.gr2": spin_clip(a.name + "_spin", a.weapon_bone, rig.basis, a.turn, a.tilt),
+    made = {f"{a.name}_spin.gr2": spin_clip(a.name + "_spin", a.weapon_bone, a.turn, a.tilt,
+                                                      1 if a.side == "left" else -1),
             f"{a.name}_throw.gr2": hand_clip(a.name + "_throw", a.weapon_bone, rig.basis, durations[0], a.release,
                                              True),
-            f"{a.name}_catch.gr2": hand_clip(a.name + "_catch", a.weapon_bone, rig.basis, durations[1], a.catch,
+            f"{a.name}_catch.gr2": hand_clip(a.name + "_catch", a.weapon_bone, rig.basis, durations[1], a.catch - LEAD,
                                              False)}
     for name, buf in made.items():
         if not gr2.crc_ok(buf):

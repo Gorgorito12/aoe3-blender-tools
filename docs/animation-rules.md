@@ -42,6 +42,11 @@ unit's right is on the screen's left. The preview renderers drew the mirror imag
 (`tests/test_render_handedness.py`); `tools/make_gun_camel.py` already did. When a side matters,
 compare a stock clip's frame with a capture from the game before judging.
 
+**Clips are written in the game's own axes** (`gr2_anim.STOCK`: x the unit's left is negative, y up, z ahead), whatever
+axes the model's file declares. For a projectile's one-bone clip the game turned the model to its axes and not the clip:
+a spin written in 3ds Max's axes (Z up) looked right in every preview here and rolled like a screw in the game (seen
+in Wars of Liberty on 2026-12-23). The previews turn both, so they cannot show this fault: only a capture can.
+
 ## A. Script first
 
 Before any key pose, write the **beat list** of every clip in plain words and get it approved by
