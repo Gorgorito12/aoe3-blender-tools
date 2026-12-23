@@ -1869,6 +1869,11 @@ TOOLS = [
           Arg("turn", "--turn", "float", L("Seconds per turn", "Segundos por vuelta"),
               L("How long one turn of the projectile takes. Empty: 0.3.",
                 "Cuánto tarda una vuelta del proyectil. Vacío: 0.3.")),
+          Arg("tilt", "--tilt", "float", L("Lean (degrees)", "Inclinación (grados)"),
+              L("How far the spinning weapon leans to one side of its flight: 0 level, 90 upright like a wheel. "
+                "Empty: 0.",
+                "Cuánto se ladea el arma al girar respecto a su vuelo: 0 plana, 90 vertical como una rueda. "
+                "Vacío: 0.")),
           Arg("art_path", "--art-path", "text", L("Game folder of the files", "Carpeta del juego"),
               L("The folder under art\\ where the files will go, for the names in the anim file.",
                 "La carpeta bajo art\\ donde irán los archivos, para los nombres del archivo de animación.")),

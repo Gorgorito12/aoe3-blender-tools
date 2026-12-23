@@ -17,7 +17,7 @@ tools/check_anim.py (the release and the catch are its `allow_jumps`: the weapon
 the projectile and comes back as it), and with --stop0 a sketch of the key moments.
 
     venv\\Scripts\\python -I tools/boomerang_unit.py --src <folder> --out <folder> --release 0.574
-        --catch 0.5 [--name boomerang] [--turn 0.3] [--stop0] [--art-path WoL\\units\\infantry\\boomerang]
+        --catch 0.5 [--name boomerang] [--turn 0.3] [--tilt 0] [--stop0] [--art-path WoL\\units\\infantry\\boomerang]
 
 --src holds, uncompressed: the body model (`--body`, default `body.gr2`), the weapon's model
 (`--weapon`, default `<name>.gr2`), the body's throw clip (`--throw-clip`, default `throw.gr2`) and
@@ -98,12 +98,23 @@ def projectile_model(weapon_data, centre, thin, up):
     return serialize(root)
 
 
-def spin_clip(name, bone, basis, turn):
-    """Bytes of the projectile's loop: one turn in `turn` seconds about `basis.up`, for the model of
-    `projectile_model`. The last key is the first pose again; the track only turns the bone."""
+def quat_times(a, b):
+    """The turn b followed by the turn a, as a quaternion (x, y, z, w)."""
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return np.array([aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+                     aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz])
+
+
+def spin_clip(name, bone, basis, turn, tilt=0.0):
+    """Bytes of the projectile's loop: one turn in `turn` seconds about the weapon's flat side, for the model
+    of `projectile_model`, with that side leaning `tilt` degrees to one side of the flight (about
+    `basis.back`; 0: level, 90: upright like a wheel). The last key is the first pose again; the track
+    only turns the bone."""
     from aoe3game import gr2_anim as ga
     times = [turn * i / SPIN_KEYS for i in range(SPIN_KEYS + 1)]
-    quat = np.array([ga.axis_quat(np.asarray(basis.up, np.float64), 360.0 * i / SPIN_KEYS)
+    lean = ga.axis_quat(np.asarray(basis.back, np.float64), tilt)
+    quat = np.array([quat_times(lean, ga.axis_quat(np.asarray(basis.up, np.float64), 360.0 * i / SPIN_KEYS))
                      for i in range(SPIN_KEYS + 1)])
     return ga.animation_file(name, turn, bone, [(bone, times, np.zeros((len(times), 3)), quat)], basis=basis,
                              timestep=FRAME)
@@ -211,6 +222,8 @@ def main(argv=None):
     ap.add_argument("--release", type=float, required=True, help="seconds into the throw clip when it leaves the hand")
     ap.add_argument("--catch", type=float, required=True, help="seconds into the reload clip when it is caught")
     ap.add_argument("--turn", type=float, default=0.3, help="seconds one turn of the projectile takes")
+    ap.add_argument("--tilt", type=float, default=0.0,
+                    help="degrees the spinning weapon leans to one side of its flight (0 level, 90 upright)")
     ap.add_argument("--art-path", default="", help="the game folder the files go in, for the anim file's names")
     ap.add_argument("--stop0", action="store_true", help="a sketch of the key moments")
     a = ap.parse_args(argv)
@@ -231,7 +244,7 @@ def main(argv=None):
     with open(os.path.join(a.out, f"{a.name}_projectile.gr2"), "wb") as fh:
         fh.write(model)
     print(f"{a.name}_projectile.gr2: the weapon's mesh centred and laid flat")
-    made = {f"{a.name}_spin.gr2": spin_clip(a.name + "_spin", a.weapon_bone, rig.basis, a.turn),
+    made = {f"{a.name}_spin.gr2": spin_clip(a.name + "_spin", a.weapon_bone, rig.basis, a.turn, a.tilt),
             f"{a.name}_throw.gr2": hand_clip(a.name + "_throw", a.weapon_bone, rig.basis, durations[0], a.release,
                                              True),
             f"{a.name}_catch.gr2": hand_clip(a.name + "_catch", a.weapon_bone, rig.basis, durations[1], a.catch,
@@ -247,7 +260,8 @@ def main(argv=None):
         fh.write(projectile_animfile(prefix + a.name + "_projectile", prefix + a.name + "_spin"))
     print(f"{a.name}_projectile.xml")
     print(f"throw {durations[0]:.3f} s, release at {a.release:.3f} s; reload {durations[1]:.3f} s, catch at "
-          f"{a.catch:.3f} s; from the release to the catch: {durations[0] - a.release + a.catch:.3f} s")
+          f"{a.catch:.3f} s. In the game the reload ends when the next shot is due, so the catch is "
+          f"(rate of fire) - {durations[1]:.3f} + {a.catch:.3f} - {a.release:.3f} s after the release")
     job = write_job(a, a.out, durations)
     print(job)
     if a.stop0:

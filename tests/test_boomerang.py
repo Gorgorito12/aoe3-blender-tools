@@ -50,6 +50,26 @@ class Spin(unittest.TestCase):
         self.assertAlmostEqual(abs(float(first @ last)), 1.0, places=6)
 
 
+class Lean(unittest.TestCase):
+    def test_the_leaning_spin_still_never_moves_the_root_and_closes(self):
+        clip = ga.Animation.load(bu.spin_clip("w_spin", "Model", ga.STOCK, 0.18, 35.0))
+        track = clip.tracks["model"]
+        rest = (np.zeros(3), np.array([0.0, 0.0, 0.0, 1.0]))
+        np.testing.assert_allclose(track.local(0.09, rest)[0], 0.0, atol=1e-9)
+        self.assertAlmostEqual(abs(float(track.local(0.0, rest)[1] @ track.local(0.18, rest)[1])), 1.0, places=6)
+
+    def test_the_first_pose_is_the_lean_alone(self):
+        clip = ga.Animation.load(bu.spin_clip("w_spin", "Model", ga.STOCK, 0.18, 35.0))
+        first = clip.tracks["model"].local(0.0, (np.zeros(3), np.array([0.0, 0.0, 0.0, 1.0])))[1]
+        lean = ga.axis_quat(ga.STOCK.back, 35.0)
+        self.assertAlmostEqual(abs(float(first @ lean)), 1.0, places=6)
+
+    def test_two_turns_in_a_row_are_one_after_the_other(self):
+        a, b = ga.axis_quat((0, 0, 1), 90.0), ga.axis_quat((1, 0, 0), 90.0)
+        np.testing.assert_allclose(bu.quat_times(a, a), ga.axis_quat((0, 0, 1), 180.0), atol=1e-12)
+        self.assertFalse(np.allclose(bu.quat_times(a, b), bu.quat_times(b, a)))
+
+
 class Hand(unittest.TestCase):
     def test_the_weapon_is_shown_until_the_release_and_gone_after(self):
         scales = bu.shown_scales([0.0, 0.5, 0.6, 1.0], lambda t: t < 0.6)
