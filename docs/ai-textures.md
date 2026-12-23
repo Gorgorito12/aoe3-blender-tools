@@ -42,6 +42,10 @@ guard catches.
 Licences, read on each model's page when downloading: SDXL base is royalty-free with use
 restrictions (its Attachment A); its model card also says "research purposes only", which the
 licence itself does not: **review before any commercial use**. The ControlNet is Apache-2.0.
+Any other folder and port do as well: set them in the panel or with `--url`. A ComfyUI that is a git
+checkout with its own venv, instead of the portable one, finds models kept elsewhere through its
+`extra_model_paths.yaml`.
+
 `C:\ComfyUI\LICENSES-aoe3bt.txt` keeps the URLs and file sizes. Only core ComfyUI nodes are used
 (no custom node packs). Do not swap in a community checkpoint or LoRA without reading its
 licence: many forbid commercial use.

@@ -6,6 +6,10 @@ nodes, no custom pack), and puts the result where ComfyUI loads LoRAs from.
         [--name aoe3bt_own] [--steps 1200] [--chunks 3] [--rank 16] [--lr 1e-4] [--batch 1]
         [--accumulate 2] [--offload] [--seed 1] [--min-free 2.5] [--resume <file>] [--limit N]
         [--url http://127.0.0.1:8188]
+    venv\Scripts\python -I tools\train_lora.py <dataset folder> --trainer <ai-toolkit folder>
+        --model <sd_xl_base_1.0.safetensors> --out <folder> [--name aoe3bt_own] [--steps 3000]
+        [--save-every 500] [--rank 16] [--lr 1e-4] [--batch 1] [--accumulate 1] [--seed 1]
+        [--min-free 2.5] [--loras <ComfyUI's loras folder>] [--resume]
 
 The dataset is copied into ComfyUI's input folder (its loader reads only from there) and the
 training is queued in **chunks**: each chunk goes on from the LoRA the last one saved, so a run
@@ -17,16 +21,24 @@ A watchdog reads the PC's free memory every few seconds: under `--min-free` GB i
 ComfyUI and the run stops there. The lowest free memory seen is reported, so a short trial run
 (`--steps 20 --chunks 1`) tells whether the full one fits.
 
-The finished LoRA is ComfyUI's models/loras/<name>.safetensors. Nothing is written into this
+With `--trainer`, https://github.com/ostris/ai-toolkit (MIT) does the training instead, in its own
+venv: it keeps the pictures' latents on the disk, so it does not need the memory ComfyUI's nodes
+ran out of. It writes <out>\<name>\<name>_<step>.safetensors every --save-every steps, and none is
+deleted: which one is best is measured (tools/lora_eval.py), and it is often not the last. The
+same watchdog stops it, and `--resume` goes on from its last version.
+
+The finished LoRA of ComfyUI's nodes is models/loras/<name>.safetensors. Nothing is written into this
 repository: a LoRA trained on a mod's art is that mod's, and a model is never committed.
 
 Then: tools/make_texture.py ... --lora <name>.safetensors, or the LoRA field of the AI panels.
 """
 import ctypes
 import glob
+import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import threading
 import time
@@ -107,11 +119,112 @@ def chunk_plan(total, chunks, done=0):
     return out
 
 
+class Process:
+    """A training program under the watchdog: `interrupt` ends it and whatever it started."""
+
+    def __init__(self, command, cwd, env, log):
+        self.log = open(log, "a", encoding="utf-8")
+        self.run = subprocess.Popen(command, cwd=cwd, env=env, stdout=self.log, stderr=subprocess.STDOUT)
+
+    def interrupt(self):
+        if self.run.poll() is not None:
+            return
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/PID", str(self.run.pid), "/T", "/F"], capture_output=True)
+        else:
+            self.run.terminate()
+
+
+def toolkit_config(dataset, out, model, name, steps, every=500, rank=16, lr=1e-4, batch=1, accumulate=1,
+                   seed=1, side=512):
+    """ai-toolkit's job for an SDXL LoRA, as the dictionary its JSON configuration holds. Every
+    version is kept."""
+    return {"job": "extension", "config": {"name": name, "process": [{
+        "type": "sd_trainer", "training_folder": out, "device": "cuda:0", "trigger_word": None,
+        "network": {"type": "lora", "linear": rank, "linear_alpha": rank},
+        "save": {"dtype": "float16", "save_every": every, "max_step_saves_to_keep": steps // every + 2},
+        "datasets": [{"folder_path": dataset, "caption_ext": "txt", "caption_dropout_rate": 0.05,
+                      "shuffle_tokens": False, "cache_latents_to_disk": True, "resolution": [side]}],
+        "train": {"batch_size": batch, "steps": steps, "gradient_accumulation_steps": accumulate,
+                  "train_unet": True, "train_text_encoder": False, "gradient_checkpointing": True,
+                  "noise_scheduler": "ddpm", "optimizer": "adamw8bit", "lr": lr, "dtype": "bf16",
+                  "seed": seed, "skip_first_sample": True, "disable_sampling": True},
+        "model": {"name_or_path": model, "arch": "sdxl"}}]}}
+
+
+def versions(folder, name):
+    """The LoRA files of a training, the oldest step first and the finished one last."""
+    found = glob.glob(os.path.join(folder, name + "_*.safetensors"))
+    found = sorted(f for f in found if re.search(r"_\d{9}\.safetensors$", f))
+    last = os.path.join(folder, name + ".safetensors")
+    return found + ([last] if os.path.exists(last) else [])
+
+
+def toolkit_main(src, argv, opt):
+    root, model, out = (os.path.abspath(opt(k)) if opt(k) else None for k in ("--trainer", "--model", "--out"))
+    if not model or not out:
+        raise SystemExit("--trainer needs --model <checkpoint> and --out <folder>")
+    python = next((p for p in (os.path.join(root, "venv", "Scripts", "python.exe"),
+                               os.path.join(root, "venv", "bin", "python")) if os.path.exists(p)), None)
+    if not python or not os.path.exists(os.path.join(root, "run.py")):
+        raise SystemExit(f"{root} is not an ai-toolkit folder with its venv")
+    if not os.path.exists(model):
+        raise SystemExit(f"{model}: no such checkpoint")
+    stray = [f for f in glob.glob(os.path.join(glob.escape(src), "**", "*.png"), recursive=True)
+             if not os.path.exists(os.path.splitext(f)[0] + ".txt")]
+    if stray:
+        raise SystemExit(f"{len(stray)} pictures under {src} have no caption and would be trained on, {stray[0]} first")
+    name = opt("--name", "aoe3bt_own")
+    folder = os.path.join(out, name)
+    if versions(folder, name) and "--resume" not in argv:
+        raise SystemExit(f"{folder} already holds a training: --resume goes on with it, or give another --name")
+    os.makedirs(folder, exist_ok=True)
+    steps, every = int(opt("--steps", "3000")), int(opt("--save-every", "500"))
+    config = toolkit_config(os.path.abspath(src), out, model, name, steps, every, int(opt("--rank", "16")),
+                            float(opt("--lr", "1e-4")), int(opt("--batch", "1")), int(opt("--accumulate", "1")),
+                            int(opt("--seed", "1")))
+    path, log = os.path.join(folder, "job.json"), os.path.join(folder, "log.txt")
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(config, fh, indent=1)
+    env = dict(os.environ, PYTHONUTF8="1", HF_HUB_DISABLE_TELEMETRY="1", NO_ALBUMENTATIONS_UPDATE="1")
+    env.setdefault("HF_HOME", os.path.join(root, ".hf"))
+    print(f"{len(glob.glob(os.path.join(src, '*.png')))} pictures, {steps} steps, a version every {every}; "
+          f"free memory now {free_gb() or 0:.1f} GB; log {log}", flush=True)
+    t0 = time.time()
+    job = Process([python, "run.py", path], root, env, log)
+    dog = Watchdog(job, float(opt("--min-free", "2.5")))
+    dog.start()
+    try:
+        code = job.run.wait()
+    except KeyboardInterrupt:
+        job.interrupt()
+        code = 1
+    dog.stop()
+    dog.join(1)
+    job.log.close()
+    made = versions(folder, name)
+    took = f"{time.time() - t0:.0f} s; lowest free memory {dog.lowest or 0:.1f} GB"
+    if code or dog.tripped:
+        why = "the free memory fell under the limit" if dog.tripped else f"ai-toolkit ended with code {code}"
+        print(f"STOPPED: {why} after {took}. {len(made)} versions kept; --resume goes on from the last.")
+        return 1
+    if opt("--loras"):
+        os.makedirs(opt("--loras"), exist_ok=True)
+        for f in made:
+            shutil.copy2(f, opt("--loras"))
+    print(f"trained in {took}")
+    for f in made:
+        print(f"  {f} ({os.path.getsize(f) / 1e6:.1f} MB)")
+    return 0
+
+
 def main(argv):
     def opt(name, default=None):
         return argv[argv.index(name) + 1] if name in argv else default
 
     src = next((a for a in argv if not a.startswith("--") and os.path.isdir(a)), None)
+    if src and opt("--trainer"):
+        return toolkit_main(src, argv, opt)
     root = opt("--comfy")
     if not src or not root:
         print(__doc__)

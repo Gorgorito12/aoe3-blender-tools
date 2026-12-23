@@ -360,6 +360,7 @@ venv/bin/python scripts/game_export.py --out out/wh --preset WHITE_HOUSE --detai
 python -I tests/test_game_formats.py                   # game formats, plain Python
 venv/bin/python -I tests/test_golden.py               # presets byte for byte (--update-golden)
 venv/bin/python -I tests/test_materials.py            # material swatches and their layer
+venv/bin/python -I tests/test_lora.py                 # the original game's LoRA tools on an invented game (no GPU)
 venv/bin/python -I tests/test_comfy.py                # ComfyUI client (a stand-in server, no GPU)
 venv/bin/python -I tests/test_airepaint.py            # AI repaint by regions (no GPU)
 venv/bin/python -I tests/test_props.py                # props and treasures against the game's own

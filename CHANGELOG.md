@@ -30,6 +30,31 @@ three together).
 - `tools/boomerang_unit.py` and `tools/boomerang_catch.py` (forms in Art utilities): for a thrown weapon that
   comes back, the projectile's centred model and its spin, the clips that empty the hand from the release to
   the catch, and a reload clip in which the thrower steps out and catches it. Test: `tests/test_boomerang.py`.
+- `tools/add_attachpoints.py`: attach points (bones no vertex is bound to) added to a copy of a game model, such as a
+  wagon's muzzles for a broadside. In the studio as Add attach points. The studio forms of Icon maker have their
+  help texts.
+- `lora_eval.py --icons` measures icons at 128 px inside the frame, in 16 px squares with their dark ground: the old
+  measure found nothing to measure in most icons and called that a match.
+- `lora_dataset.py --descriptions <json>`: icons captioned with what a person saw in them, in place of the words of
+  their file names.
+- `tools/icon_maker.py`: icons with a LoRA of the game's icons, several tries each, a real frame of the installed
+  game pasted on and a local page to pick the best. In the studio as Icon maker; Blind test takes icons.
+- `airepaint.repaint(wear=)`, `ai_sweep.py --wear` and Wear in the panel's LoRA row: grain and duller colour after
+  the sharpening (`weathered`); 0.15 made a LoRA of the original game's buildings pass for it more often.
+  `blind_test.py --only icons`.
+- A LoRA of the original game's hand: `tools/lora_dataset.py --origin stock` (256 px textures too, only
+  from the five installed archives, with a fixed benchmark kept apart), `tools/train_lora.py --trainer`
+  (ai-toolkit, every version kept), `tools/lora_eval.py`, `tools/blind_test.py`, the same for icons
+  (`--categories icons`, `lora_eval.py --icons`),
+  `tools/stock_textures.py` and `tools/ai_sweep.py --lora`, with their forms in the studio
+  (`docs/texture-maker.md`). Test: `tests/test_lora.py`.
+- `airepaint.repaint` takes the size its tiles are painted at and a sharpening (`long`, `sharpen`; the
+  panel's LoRA row and `tools/ai_sweep.py --draw --crisp`): a LoRA trained at 512 px paints at the
+  game's scale at 512, and the original's textures were sharpened after they were reduced. Without
+  them the repaint is what it was.
+- A LoRA's captions say what the piece itself is like, from its pixels: rough or smooth, vivid or muted
+  colours (`lora_dataset.state`), and for an icon what is behind the drawing (`lora_dataset.ground`);
+  `lora_eval.py` asks for the same words the original would be captioned with.
 - `tools/make_leather_cannon.py` and `tools/leather_cannon_unit.py` (forms in Art utilities): a leather
   cannon (wooden bore wrapped in rawhide strips, makeshift flat wooden board wheels with a protruding wooden
   axle, lashed light carriage and rear handspike) as look-dev previews and as a complete game unit adapted
