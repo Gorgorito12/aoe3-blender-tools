@@ -326,7 +326,7 @@ def animation_file(name, duration, group_name, tracks, *, basis=STOCK, accumulat
     """Bytes of a .gr2 animation. `tracks`: [(bone name, times, positions N x 3, quaternions N x 4)]
     in `basis`; each part becomes a degree-1 curve on those times, or degree 0 when it never moves.
     `scales`: {bone name (any case): 9 floats} a constant scale/shear for that track (degree 0, one
-    knot); the others get an empty curve, which the runtime takes as no scale (**measured**: the
+    knot), or N x 9 floats, one per time of the track (degree 1); the others get an empty curve, which the runtime takes as no scale (**measured**: the
     stock camel idle's tags in its .gr2.precomp match the bones posed with no scale to 1e-3, and not
     with the skeleton's rest scales)."""
     S = schema()
@@ -353,7 +353,8 @@ def animation_file(name, duration, group_name, tracks, *, basis=STOCK, accumulat
         oc = curve(0, [0.0], quats[:1]) if _constant(quats, 1e-6) else curve(1, times, quats)
         sc = (scales or {}).get(bone.lower())
         out.append(W(S["TransformTrack"], Name=bone, PositionCurve=pc, OrientationCurve=oc,
-                     ScaleShearCurve=curve(0, [0.0], sc) if sc is not None else curve(0, [], [])))
+                     ScaleShearCurve=curve(0, [], []) if sc is None else
+                     curve(1, times, sc) if np.ndim(sc) == 2 else curve(0, [0.0], sc)))
     group = W(S["TrackGroup"], Name=group_name, VectorTracks=[], TransformTracks=out,
               TransformLODErrors=[], TextTracks=[], InitialPlacement=IDENTITY_TRANSFORM,
               AccumulationFlags=accumulation, LoopTranslation=(0.0, 0.0, 0.0))

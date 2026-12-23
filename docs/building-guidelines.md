@@ -128,7 +128,8 @@ ground gets its own.
   remeshing at a game budget (measured: 1.4 million faces down to 3,568) leaves wavy walls and
   warped windows and columns. Prompts reduce it but do not remove it. Build the geometry from
   primitives and use such a tool for the texture only (upload the clean mesh to its texturing
-  mode), or bake its detailed model onto the clean one.
+  mode), or lay its detailed model onto the clean one (`scripts/bake_detail.py`,
+  [external-meshes.md](external-meshes.md)).
 - **Overlapping coplanar faces.** Two faces in the same plane, facing the same way, that overlap:
   in game they flicker (z-fighting); in a Cycles render they show as a black band (shadow acne).
   Measured on the first White House: the portico platform overlapped the plinth top by 20 cm next

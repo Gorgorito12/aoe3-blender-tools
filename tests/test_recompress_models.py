@@ -59,7 +59,7 @@ def build(data, parts, fmt_of, root):
         out += stored
         struct.pack_into("<11I", out, 0x20 + sec_off + i * gr2.SECTION_RECORD, *values)
     struct.pack_into("<I", out, 0x24, len(out))
-    out[rm.ROOT_TYPE:rm.ROOT_TYPE + 8] = root
+    out[rm.ROOT_TYPE:rm.ROOT_TYPE + len(root)] = root
     struct.pack_into("<I", out, 0x28, gr2.file_crc(out))
     return bytes(out)
 
@@ -76,7 +76,7 @@ class FakeRuntime:
         if self.break_expand and fmt == 0 and self.calls.count(0) > 1:
             values, relocs, marshal, body = parts[0]
             parts[0] = (values, relocs, marshal, body[:-1] + bytes([body[-1] ^ 1]))
-        return build(data, parts, lambda i, b: fmt, bytes(8))
+        return build(data, parts, lambda i, b: fmt, bytes(16))    # measured: it writes both root references as 0:0
 
     def crc_ok(self, data, tag):
         return gr2.crc_ok(data) and not self.bad_crc
@@ -158,6 +158,15 @@ class RecompressTests(unittest.TestCase):
         struct.pack_into("<I", lost, 0x28, gr2.file_crc(lost))
         out, _ = rm.recompress(bytes(lost), FakeRuntime(), 2, (raw, rm.layout(raw)[1]), 0)
         self.assertEqual(out[rm.ROOT_TYPE:rm.ROOT_TYPE + 8], ROOT_TYPE_WORDS)
+
+    def test_the_root_object_reference_is_put_back(self):
+        # a model this toolkit wrote keeps its root object after its types: the runtime writes 0:0 there too
+        raw = bytearray(model())
+        struct.pack_into("<2I", raw, rm.ROOT_TYPE + 8, 0, 0x15A0)
+        struct.pack_into("<I", raw, 0x28, gr2.file_crc(raw))
+        out, _ = rm.recompress(bytes(raw), FakeRuntime(), 2, None, 0)
+        self.assertEqual(out[rm.ROOT_TYPE:rm.ROOT_TYPE + 16], ROOT_TYPE_WORDS + struct.pack("<2I", 0, 0x15A0))
+        self.assertTrue(gr2.crc_ok(out))
 
     def test_like_refuses_other_sections(self):
         raw, other = model(sections=1), model(sections=3)

@@ -302,6 +302,145 @@ class Inventory(unittest.TestCase):
 
 
 # --------------------------------------------------------------------------------------------------
+# The skin: a vertex on the wrong bone
+
+
+def skinned_human(wrong=0):
+    """The biped with a skin: a trunk and two arms, each a six-sided tube of rings, the arms joined to
+    the trunk at the shoulder, the elbow's ring shared half and half. `wrong`: how many neighbouring
+    places at the left forearm's middle are bound to the right thigh."""
+    m = human()
+    worlds = ac.pose(m, None, 0.0)
+    at = {n.lower(): w[:3, 3] for n, w in zip(m.names, worlds)}
+    names = ["Bip01 Pelvis", "Bip01 Spine1", "Bip01 L UpperArm", "Bip01 L Forearm", "Bip01 L Hand",
+             "Bip01 R UpperArm", "Bip01 R Forearm", "Bip01 R Hand", "Bip01 R Thigh"]
+    pos, bones, weights, tris = [], [], [], []
+
+    def ring(centre, radius, bind):
+        first = len(pos)
+        for i in range(6):
+            a = math.pi * i / 3
+            pos.append(np.asarray(centre) + (radius * math.cos(a), 0, radius * math.sin(a)))
+            bones.append([names.index(b) for b, _ in bind] + [-1] * (4 - len(bind)))
+            weights.append([w for _, w in bind] + [0.0] * (4 - len(bind)))
+        return first
+
+    def tube(rings):
+        for a, b in zip(rings, rings[1:]):
+            for i in range(6):
+                j = (i + 1) % 6
+                tris.extend([(a + i, a + j, b + i), (a + j, b + j, b + i)])
+
+    trunk = [ring((0, y, 0), 0.16, [(b, 1.0)]) for y, b in (
+        (0.95, names[0]), (1.1, names[0]), (1.3, names[1]), (1.5, names[1]), (1.65, names[1]))]
+    tube(trunk)
+    for side in "LR":
+        up, fore, hand = (f"Bip01 {side} {b}" for b in ("UpperArm", "Forearm", "Hand"))
+        a, b, c = at[up.lower()], at[fore.lower()], at[hand.lower()]
+        rings = [ring(a, 0.06, [(up, 1.0)]), ring((a + b) / 2, 0.05, [(up, 1.0)]),
+                 ring(b, 0.05, [(up, 0.5), (fore, 0.5)]), ring((b + c) / 2, 0.045, [(fore, 1.0)]),
+                 ring(c, 0.04, [(hand, 1.0)])]
+        tube(rings)
+        for i in range(6):
+            tris.append((rings[0] + i, rings[0] + (i + 1) % 6, trunk[4] + (3 if side == "L" else 0)))
+        if side == "L":
+            for i in range(wrong):
+                bones[rings[3] + i], weights[rings[3] + i] = [names.index("Bip01 R Thigh"), -1, -1, -1], [1.0, 0, 0, 0]
+    m.meshes = [{"name": "body", "file_positions": np.array(pos), "triangles": np.array(tris), "skin_names": names,
+                 "vertex_bones4": np.array(bones), "vertex_weights4": np.array(weights)}]
+    m.skeleton = {"bones": [{"name": n, "world": w, "bind": w} for n, w in zip(m.names, worlds)]}
+    return m
+
+
+def skin_job(model, limits=None):
+    """The arms swung forward and up overhead, the elbows bending on the way."""
+    reach = clip(1.0, {f"Bip01 {s} {b}": (None, turn(X, lambda t, a=a: -a * ease(t, 0.0, 1.0)))
+                       for s in "LR" for b, a in (("UpperArm", 160.0), ("Forearm", 20.0))})
+    return ac.Job({"ground": None, "actors": {"man": {"model": model, "rig": "human"}}, "limits": limits or {},
+                   "clips": {"reach": {"anims": {"man": reach}}}})
+
+
+class Skin(unittest.TestCase):
+    def test_a_sound_elbow_passes(self):
+        rep = ac.check(skin_job(skinned_human()))
+        self.assertEqual(status(rep, "stretch"), ac.PASS, rep.text())
+        self.assertLess(results(rep, "stretch")[0].value, 0.1)
+
+    def test_one_vertex_on_the_wrong_bone_fails_where_it_is(self):
+        rep = ac.check(skin_job(skinned_human(1)))
+        r = results(rep, "stretch")[0]
+        self.assertEqual(r.status, ac.FAIL, rep.text())
+        self.assertIn("1 point of body on Bip01 R Thigh", r.detail)
+        self.assertIn("L ", r.detail.split("from")[1])
+        self.assertEqual(len(r.risks[0][4]), 2)            # both ends, marked on the risk sheet
+
+    def test_so_does_a_patch(self):
+        r = results(ac.check(skin_job(skinned_human(3))), "stretch")[0]
+        self.assertEqual(r.status, ac.FAIL)
+        self.assertIn("3 points of body", r.detail)
+
+    def test_a_figure_drawn_larger_is_judged_at_its_size(self):
+        def big(model):
+            job = skin_job(model)
+            c = job.clips["reach"]["anims"]["man"]
+            four = ac.Clip.of_keys(1.0, {"Bip01": (np.array([0.0, 1.0]), None, None, np.repeat(4 * np.eye(3)[None], 2, 0))})
+            c.tracks["bip01"] = four.tracks["bip01"]
+            return results(ac.check(job), "stretch")[0]
+        for wrong in (0, 1):
+            plain = results(ac.check(skin_job(skinned_human(wrong))), "stretch")[0]
+            self.assertAlmostEqual(big(skinned_human(wrong)).value, plain.value, delta=0.01)
+
+    def test_a_job_may_raise_the_limit(self):
+        self.assertEqual(status(ac.check(skin_job(skinned_human(1), {"stretch": 5.0})), "stretch"), ac.PASS)
+
+    def test_a_weapon_and_another_rig_are_not_judged(self):
+        m = skinned_human(1)
+        m.meshes[0]["skin_names"] = ["Bip01 Prop1" if n == "Bip01 R Thigh" else n for n in m.meshes[0]["skin_names"]]
+        self.assertEqual(status(ac.check(skin_job(m)), "stretch"), ac.PASS)
+        job = skin_job(skinned_human(1))
+        job.actors["man"].rig = dict(ac.BARE)
+        self.assertEqual(results(ac.check(job), "stretch"), [])
+
+    def test_the_poses_find_it_before_there_is_a_clip(self):
+        _, s, r = ac.pose_test(skinned_human())
+        self.assertEqual((r.status, len(s.labels)), (ac.PASS, 8), r.line())
+        _, s, r = ac.pose_test(skinned_human(1))
+        self.assertEqual(r.status, ac.FAIL, r.line())
+        self.assertIn("arms", s.labels[r.frame])
+
+    def test_the_poses_hold_the_figure_as_they_say(self):
+        job, s, _ = ac.pose_test(skinned_human())
+
+        def way(a, b, pose):
+            k = s.labels.index(pose)
+            d = s.at("unit", b)[k] - s.at("unit", a)[k]
+            return d / np.linalg.norm(d)
+        up, fore = "bip01 l upperarm", "bip01 l forearm"
+        np.testing.assert_allclose(way(up, fore, "arms to the sides"), (-1, 0, 0), atol=1e-6)   # its left is -x
+        self.assertGreater(way(up, fore, "arms overhead")[1], 0.9)
+        self.assertGreater(way(up, fore, "arms forward")[2], 0.8)
+        self.assertGreater(way("bip01 r thigh", "bip01 r calf", "right leg lifted")[2], 0.8)
+        np.testing.assert_allclose(way("bip01 r calf", "bip01 r foot", "right leg lifted"), (0, -1, 0), atol=1e-6)
+
+    def test_the_sheet_of_the_poses_is_drawn_by_the_command_s_own_module(self):
+        import subprocess
+        code = ("import sys; sys.argv = ['check_skin']; import runpy\n"
+                f"g = runpy.run_path({os.path.join(ROOT, 'tools', 'check_skin.py')!r})\n"
+                f"sys.path.append({os.path.join(ROOT, 'tests')!r}); import test_check_anim as t\n"
+                "from aoe3game import anim_check as ac\n"
+                "g['pose_sheet']([('wrong.gr2', ac.pose_test(t.skinned_human(1)))], sys.stdin.readline().strip())")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "sheet.png")
+            r = subprocess.run([sys.executable, "-I", "-c", code], input=path, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertGreater(os.path.getsize(path), 1000)
+
+    def test_a_skeleton_that_is_not_human_is_refused(self):
+        with self.assertRaises(ac.JobError):
+            ac.pose_test(rig([("root", None, (0, 0, 0))]))
+
+
+# --------------------------------------------------------------------------------------------------
 # Ordinary clips and the other checks
 
 

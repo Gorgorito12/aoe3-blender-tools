@@ -408,8 +408,8 @@ see [tools/README.md](tools/README.md).
    building placed, built and destroyed in game; player colour; DXT textures.
 3. **Buildings** (in progress): the kit of parts (done), the Spanish colonial and European timber
    styles (done, seen in game), material swatches (done) and death models (done). Next: Asian and
-   native styles, forts, walls and gates, baking a detailed model's texture onto a clean mesh,
-   and the other texture options in [docs/texture-plan.md](docs/texture-plan.md).
+   native styles, forts, walls and gates, a scan of a real object laid on a clean mesh and seen in
+   game (the tool is done: `scripts/bake_detail.py`), and the other texture options in [docs/texture-plan.md](docs/texture-plan.md).
 4. **Textures** (in progress): the painter, the swatches, the AI repaint and the texture maker
    are done, and so is the parametric polygon optimisation of every body that is not a box.
    Next: a texture made here seen in game on a real building, and the roofs, which have no

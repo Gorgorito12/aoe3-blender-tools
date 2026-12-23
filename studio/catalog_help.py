@@ -95,6 +95,27 @@ HELP = {
         'fps': ("Samples a second of the written animations. Default 60: at 30 the fastest melee swing drifted from the original.",
                 "Muestras por segundo de las animaciones escritas. Por defecto 60: a 30 el golpe cuerpo a cuerpo más rápido se apartaba del original."),
     },
+    'bake_detail': {
+        'high': ("A scan or a sculpture, .obj or .glb, of any number of triangles; its pictures may be PNG or JPEG.",
+                 "Un escaneo o una escultura, .obj o .glb, con los triángulos que tenga; sus imágenes pueden ser PNG o JPEG."),
+        'size': ("The side of the texture written, in pixels.", "El lado de la textura que se escribe, en píxeles."),
+        'turn': ("Degrees round the vertical, when the two models do not face the same way.",
+                 "Grados alrededor de la vertical, cuando los dos modelos no miran hacia el mismo lado."),
+        'samples': ("More gives a smoother picture and takes longer.", "Más da una imagen más suave y tarda más."),
+        'format': ("DXT3: the game's usual one. DXT1: half the size, no alpha. BGRA: uncompressed.",
+                   "DXT3: el habitual del juego. DXT1: la mitad de tamaño, sin alfa. BGRA: sin comprimir."),
+        'sheet': ("The clean mesh plain and with its new colour, from the front and from behind.",
+                  "La malla limpia sin nada y con su nuevo color, de frente y por detrás."),
+    },
+    'reference_sheet': {
+        'out': ("A row for each picture: the reference, the model and their outlines together.",
+                "Una fila por imagen: la referencia, el modelo y los dos contornos juntos."),
+        'side': ("Taken from the side chosen below, on a plain or transparent background.",
+                 "Tomada desde el lado elegido abajo, con fondo liso o transparente."),
+        'back': ("On a plain or transparent background.", "Con fondo liso o transparente."),
+        'texture': ("Draws the model with it. Empty: plain clay.", "Dibuja el modelo con ella. Vacío: arcilla lisa."),
+        'time': ("The moment of the clip, in seconds.", "El momento del clip, en segundos."),
+    },
     'mesh_to_game': {
         'in': ("The model: an .obj (its .mtl and picture beside it), a .glb or a .gltf. One picture for the whole model.",
                "El modelo: un .obj (con su .mtl y su imagen al lado), un .glb o un .gltf. Una sola imagen para todo el modelo."),
@@ -108,6 +129,10 @@ HELP = {
                  "Todas las caras con sombreado plano, sin las normales ni los grupos de suavizado del archivo."),
         'texture_png': ("A PNG in place of the model's own picture (a JPEG one must be given here as PNG).",
                         "Un PNG en lugar de la imagen del modelo (una JPEG debe darse aquí como PNG)."),
+        'normal_png': ("A normal map (Y up), as \"Detail of a scan onto a clean mesh\" writes one. Empty: made from "
+                       "the picture's brightness.",
+                       "Un mapa de normales (Y hacia arriba), como el que escribe \"Detalle de un escaneo a una malla "
+                       "limpia\". Vacío: se hace con el brillo de la imagen."),
         'kind': ("BUILDING: construction stages, rubble, placement. PROP: a map object, one Idle anim.",
                  "BUILDING: fases de construcción, escombros, colocación. PROP: un objeto del mapa, una animación Idle."),
         'prefix': ("The mod's own folder under art; default mod.", "La carpeta propia del mod dentro de art; por defecto mod."),

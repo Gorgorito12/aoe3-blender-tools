@@ -6,6 +6,30 @@ three together).
 
 ## Unreleased
 
+- `check_anim`'s `stretch` (`aoe3game/skin_stretch.py`): a small piece of a human figure's skin torn away
+  from the rest, as a vertex on the wrong bone is; its limit is measured on 8,311 of the original game's
+  clips (`docs/animation-rules.md`, "Torn skin"). `tools/check_skin.py --poses [--sheet]` asks the same of a
+  model in eight test poses, before it has a clip. Tests: `tests/test_check_anim.py`.
+- `scripts/bake_detail.py` (`core/detail.py`, a form in Textures and units): the colour and the relief of a
+  scan or a sculpture laid on a clean low-poly mesh, which is only read; what is out of reach is counted and
+  marked, and the light of the photographs evened. `scripts/mesh_to_game.py --normal-png` takes the relief.
+  `docs/external-meshes.md` has the steps from photographs to the game. Test: `tests/test_bake_detail.py`.
+- `tools/reference_sheet.py` (a form in Art utilities): a model beside its reference pictures from the front,
+  the side and behind, the outlines laid on each other and the differences in numbers. Test:
+  `tests/test_reference_sheet.py`.
+- `tools/plasencia_unit.py` (a form in Art utilities): for a field gun on a flat rig (a gunner, a mule and a
+  gun whose bones all hang from the root), the stock falconet's death, bored and cheer carried onto it, each
+  body kept on the ground through the death, and the change of mode written again with the mule at its full
+  size. `gr2_anim.animation_file` takes a scale per key. Test: `tests/test_plasencia.py`.
+- `tools/plasencia_unit.py --moves --mule`: the same gun's own clips, written as what the gunner does (the shot
+  with its lanyard, the reload, the march behind the trail, start and stop, rest and cheer) and the mule that
+  tows it with a trail that bends at the hitch. `tools/plasencia_wear.py` (a form in Art utilities) wears the
+  metal of its textures. Tests: `tests/test_plasencia_*.py`.
+- `tools/swap_rigid_part.py`: a rigid mesh of a model (a hat, a prop on one bone) replaced by another, its
+  name, bone and material kept. Test: `tests/test_swap_rigid_part.py`.
+- `tools/boomerang_unit.py` and `tools/boomerang_catch.py` (forms in Art utilities): for a thrown weapon that
+  comes back, the projectile's centred model and its spin, the clips that empty the hand from the release to
+  the catch, and a reload clip in which the thrower steps out and catches it. Test: `tests/test_boomerang.py`.
 - `tools/add_attachpoints.py`: attach points (bones no vertex is bound to) added to a copy of a game model, such as a
   wagon's muzzles for a broadside. In the studio as Add attach points. The studio forms of Icon maker have their
   help texts.

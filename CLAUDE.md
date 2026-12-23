@@ -58,6 +58,10 @@ venv/bin/python scripts/game_export.py --out out/wh --preset WHITE_HOUSE --detai
 venv/bin/python -I scripts/game_export_noblender.py --out out/wh_nb --preset WHITE_HOUSE --compare out/wh   # experimental
 venv/bin/python -I scripts/mesh_to_game.py --in <model.obj|.glb> --out <dir> --name <Name> --fit-units 4   # your own model
 venv/bin/python -I tests/test_meshfile.py          # OBJ / glTF reading, preparation, the bundle
+venv/bin/python scripts/bake_detail.py --low <clean.obj> --high <scan.obj|.glb> --out <dir> --name <name> [--sheet <png>]   # a detailed model's colour and relief on a clean mesh
+venv/bin/python -I tests/test_bake_detail.py       # the detail lands where it is; gaps and light
+venv/bin/python -I tools/reference_sheet.py --model <model> --front <png> [--side <png>] [--back <png>] --out <png>   # a model beside its reference, in numbers
+venv/bin/python -I tests/test_reference_sheet.py
 python -I -X utf8 tools/game_deploy.py --install <test copy> --bundle out/wh --validate   # --undo
 python -I tools/game_deploy.py --install <test copy> --files <folder laid out as the copy>   # the interface's edits
 python -I tools/gr2_tree.py <model.gr2> [--stats|--types|--shape]
@@ -78,11 +82,26 @@ venv/bin/python -I tools/make_zamburak.py --game <copy> --out <dir> [--sheet <pn
 venv/bin/python -I tests/test_leather_cannon.py    # make_leather_cannon: barrel, straps, board wheels, axle, rammer, hats
 venv/bin/python -I tools/make_leather_cannon.py --game <copy> --out <dir> [--detail high|low|game]
 venv/bin/python -I tools/leather_cannon_unit.py --game <copy> --out <dir> [--clips] [--pack] [--sheet] [--stop0]
+venv/bin/python -I tests/test_plasencia_mule.py    # plasencia_mule: the bones' axes from the same mesh on two rigs
+venv/bin/python -I tests/test_plasencia_cord.py    # plasencia_cord: the lanyard out of his fist, slack, taut and back
+venv/bin/python -I tests/test_plasencia_idle.py    # plasencia_idle: the gunner upright on his feet, the change of mode raised to it
+venv/bin/python -I tests/test_plasencia_figure.py  # plasencia_figure: curves that never overshoot a key, planted feet, palms on their marks
+venv/bin/python -I tests/test_plasencia_moves.py   # plasencia_moves: the limb solve, the gun's recoil and lift, the least turn
+venv/bin/python -I tests/test_plasencia.py         # plasencia_unit: the flat rig's names, the mirrored job, the upper body, a scale per key
+venv/bin/python -I tools/plasencia_unit.py --game <copy> --src <the unit's uncompressed files> --out <dir> [--only pm_die,...] [--moves] [--mule] [--sheet] [--stop0]
+venv/bin/python -I tests/test_plasencia_tow.py     # plasencia_tow, plasencia_wear: planted feet, the sections' meshes, the metal's shine
+venv/bin/python -I tools/plasencia_wear.py --src <clean textures> --out <dir> [--shine 0.5] [--rust 1] [--grime 1] [--damage 1]
+venv/bin/python -I tests/test_swap_rigid_part.py    # swap_rigid_part: the mesh takes the part, the rest stays, skin of one bone, tangents, refusals
+venv/bin/python -I tools/swap_rigid_part.py --model <model.gr2> --mesh <name> --part <part.gr2> --out <out.gr2> [--scale 0.01] [--move x y z]   # a rigid mesh (a hat, a prop) replaced by another
+venv/bin/python -I tests/test_boomerang.py         # boomerang_unit: the centred flat model, the spin that only turns, the hand's clips; boomerang_catch: the catch on a plain rig
+venv/bin/python -I tools/boomerang_unit.py --src <the unit's uncompressed files> --out <dir> --release <s> --catch <s> [--stop0]
+venv/bin/python -I tools/boomerang_catch.py --src <the same> --out <dir> [--catch <s>] [--length <s>]   # the thrower's reload: he catches it; then boomerang_unit with it as --reload-clip
 venv/bin/python -I tools/make_pray.py --game <copy> --out <dir> [--preview <png>] [--gifs <dir>]   # villager praying
 venv/bin/python -I tools/make_fanning.py --game <copy> --out <dir> [--sheet <png> --reference <png>] [--risks <png>]   # hammer fanning
 python -I tools/check_anim.py <job.json> [--baseline <old job.json>] --risk-sheet <png>   # before any animation preview (docs/animation-rules.md)
 venv/bin/python -I tests/test_check_anim.py      # the animation checks on synthetic rigs and clips
 python -I tools/check_skin.py <model.gr2|folder> [--kind units] [--json <report>]   # skin and skeleton, before the game
+python -I tools/check_skin.py <model.gr2> --poses --sheet <png>   # a human figure in test poses: skin torn away, before it has a clip
 venv/bin/python -I tests/test_skin_check.py      # the skin and skeleton rules on synthetic models
 venv/bin/python -I tools/retarget_anims.py --game <copy> --out <dir> [--recipe skirmisher --recipe native] [--preview <png>]
 venv/bin/python -I tests/test_extend_font.py       # extend_font.py; optional fontTools: pip install -r requirements-fonts.txt
@@ -147,7 +166,8 @@ validators print emoji, and `-I` ignores PYTHONIOENCODING.
   (container, reader, tree dump in the format of the Granny runtime's dump), `gr2_skin.py` (a
   unit's skeleton with rotations followed, four weights a vertex, skinning to a pose), `skin_check.py`
   (the skin and skeleton rules of `tools/check_skin.py`: unweighted vertices, influences, byte sums,
-  bone budget, roots, bones of no size; ok, found or not checked), `gr2_edit.py`
+  bone budget, roots, bones of no size; ok, found or not checked), `skin_stretch.py` (a piece of skin torn
+  away by a pose, and the test poses: `check_anim`'s `stretch`, `check_skin.py --poses`), `gr2_edit.py`
   (a model's whole tree copied and written again: the start of a transplant), `gr2_fit.py` (a
   model fitted in place to a borrowed damage template or animation), `gr2_anim.py` (animations
   read, posed and written), `gr2_pose.py` (poses as world frames: branches turned, two-bone IK,

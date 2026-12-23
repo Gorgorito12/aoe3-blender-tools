@@ -190,6 +190,7 @@ TOOLS = [
           Arg("turn", "--turn", "choice", L("Turn (degrees)", "Girar (grados)"), choices=("0", "90", "180", "270"), default="0"),
           Arg("flat", "--flat", "bool", L("Flat faces", "Caras planas")),
           Arg("texture_png", "--texture-png", "file", L("Another texture (PNG)", "Otra textura (PNG)"), filters=PNG),
+          Arg("normal_png", "--normal-png", "file", L("Its relief (PNG)", "Su relieve (PNG)"), filters=PNG),
           Arg("kind", "--kind", "choice", L("Kind", "Tipo"), choices=("BUILDING", "PROP"), default="BUILDING"),
           Arg("template", "--template", "text", L("Proto template", "Plantilla de proto"),
               L("The unit whose proto entry it copies", "La unidad cuya entrada de proto copia"), default="House"),
@@ -200,6 +201,41 @@ TOOLS = [
               choices=("DXT3", "DXT1", "BGRA"), default="DXT3"),
           Arg("no_icons", "--no-icons", "bool", L("No icon or portrait", "Sin icono ni retrato")),
           Arg("check_only", "--check-only", "bool", L("Only check, write nothing", "Solo comprobar, sin escribir"))]),
+    Tool("bake_detail", "scripts/bake_detail.py", "textures",
+         L("Detail of a scan onto a clean mesh", "Detalle de un escaneo a una malla limpia"),
+         L("The colour and the relief of a detailed model (a scan of a real object, a sculpture) laid on your own "
+           "low-poly mesh, as its texture and its bump map. Your mesh is only read; places the detailed model does "
+           "not reach are marked in red.",
+           "El color y el relieve de un modelo detallado (un escaneo de un objeto real, una escultura) puestos en tu "
+           "propia malla de pocos polígonos, como su textura y su mapa de relieve. Tu malla solo se lee; los sitios a "
+           "los que no llega el modelo detallado salen en rojo."),
+         [Arg("low", "--low", "file", L("Your clean mesh", "Tu malla limpia"),
+              L("With texture coordinates inside 0..1, no two faces on the same pixels.",
+                "Con coordenadas de textura dentro de 0..1, sin dos caras sobre los mismos píxeles."), required=True,
+              filters=(("Model", "*.obj *.glb *.gltf"),)),
+          Arg("high", "--high", "file", L("Detailed model", "Modelo detallado"), required=True,
+              filters=(("Model", "*.obj *.glb *.gltf"),)),
+          out_dir(),
+          Arg("name", "--name", "text", L("Name", "Nombre"), L("Letters, digits and _", "Letras, cifras y _"), required=True),
+          Arg("size", "--size", "choice", L("Texture size", "Tamaño de textura"),
+              choices=("128", "256", "512", "1024", "2048"), default="512"),
+          Arg("reach", "--reach", "float", L("Reach", "Alcance"),
+              L("How far apart the two surfaces may be, as a share of the mesh's largest side.",
+                "Cuánto pueden separarse las dos superficies, como parte del lado mayor de la malla."), default=0.05),
+          Arg("turn", "--turn", "choice", L("Turn the detailed model (degrees)", "Girar el modelo detallado (grados)"),
+              choices=("0", "90", "180", "270"), default="0"),
+          Arg("as_placed", "--as-placed", "bool", L("Do not move or scale it", "No moverlo ni escalarlo"),
+              L("The two files already fit each other.", "Los dos archivos ya encajan entre sí.")),
+          Arg("keep_light", "--keep-light", "bool", L("Keep the light of the photographs", "Conservar la luz de las fotos"),
+              L("By default one side being brighter than the other is evened out: the game lights the model itself. "
+                "Tick it when one side really is of a paler material.",
+                "Por defecto se iguala que un lado sea más claro que el otro: el juego ya ilumina el modelo. Márcalo "
+                "si un lado es de verdad de un material más claro.")),
+          Arg("samples", "--samples", "int", L("Samples a pixel", "Muestras por píxel"), default=16),
+          Arg("format", "--format", "choice", L("Texture format", "Formato de textura"),
+              choices=("DXT3", "DXT1", "BGRA"), default="DXT3"),
+          Arg("sheet", "--sheet", "save", L("Before and after (PNG)", "Antes y después (PNG)"), filters=PNG)],
+         engine="blender", needs=("blender",), outputs=("out",)),
     Tool("game_export", "scripts/game_export.py", "buildings",
          L("Export a preset for the game", "Exportar un preset al juego"),
          L("Writes a preset as a game bundle: model, texture, anim file, proto fields and strings, icons, "
@@ -1554,7 +1590,44 @@ TOOLS = [
               L("Every finding of every model.", "Cada hallazgo de cada modelo."), filters=JSON),
           Arg("quiet", "--quiet", "bool", L("Only what was found", "Solo lo encontrado"),
               L("Print only the findings and the totals, not each rule that is ok.",
-                "Mostrar solo los hallazgos y los totales, no cada regla que está bien."))]),
+                "Mostrar solo los hallazgos y los totales, no cada regla que está bien.")),
+          Arg("poses", "--poses", "bool", L("Hold it in the test poses", "Ponerlo en las poses de prueba"),
+              L("Human figures (Bip01): arms hanging, out, forward and overhead, head turned and bowed, each leg "
+                "lifted; says which piece of skin is torn from the rest (a vertex on the wrong bone).",
+                "Figuras humanas (Bip01): brazos colgando, en cruz, al frente y en alto, cabeza girada e inclinada, "
+                "cada pierna levantada; dice qué trozo de piel se separa del resto (un vértice en el hueso "
+                "equivocado).")),
+          Arg("sheet", "--sheet", "save", L("Picture of the worst poses", "Imagen de las peores poses"),
+              L("With the test poses: the torn piece marked, from two sides.",
+                "Con las poses de prueba: el trozo separado marcado, desde dos lados."), filters=PNG)]),
+    Tool("reference_sheet", "tools/reference_sheet.py", "art",
+         L("Compare a model with its reference", "Comparar un modelo con su referencia"),
+         L("Your drawing or photograph from the front, the side and behind, beside the model seen the same way and "
+           "at the same height, their outlines laid on each other, and how much wider or narrower the model is, in "
+           "numbers and where.",
+           "Tu dibujo o foto de frente, de lado y por detrás, junto al modelo visto igual y a la misma altura, con "
+           "los contornos superpuestos y cuánto más ancho o más estrecho es el modelo, en números y dónde."),
+         [Arg("model", "--model", "file", L("Model", "Modelo"),
+              L("An uncompressed .gr2, an .obj or a .glb.", "Un .gr2 sin comprimir, un .obj o un .glb."), required=True,
+              filters=(("Model", "*.gr2 *.obj *.glb *.gltf"),)),
+          Arg("out", "--out", "save", L("Sheet (PNG)", "Lámina (PNG)"), required=True, filters=PNG, work="reference.png"),
+          Arg("front", "--front", "file", L("Reference from the front", "Referencia de frente"),
+              L("The whole object, taken level, on a plain or transparent background. At least one of the three.",
+                "El objeto entero, tomado a nivel, con fondo liso o transparente. Al menos una de las tres."),
+              filters=IMAGES),
+          Arg("side", "--side", "file", L("From the side", "De lado"), filters=IMAGES),
+          Arg("back", "--back", "file", L("From behind", "Por detrás"), filters=IMAGES),
+          Arg("side_from", "--side-from", "choice", L("Which side", "Qué lado"),
+              L("The model's own right or left.", "La derecha o la izquierda del propio modelo."),
+              choices=("right", "left"), default="right"),
+          Arg("texture", "--texture", "file", L("The model's texture", "La textura del modelo"), filters=DDT + PNG),
+          Arg("anim", "--anim", "file", L("Held as in this clip", "En la pose de este clip"),
+              L("For a .gr2 whose rest pose is not the reference's.",
+                "Para un .gr2 cuya pose de reposo no es la de la referencia."), filters=GR2),
+          Arg("time", "--time", "float", L("At this second", "En este segundo"), default=0.0),
+          Arg("tolerance", "--tolerance", "float", L("Background tolerance", "Tolerancia del fondo"),
+              L("How far from the background a colour must be to belong to the object (0-255).",
+                "Cuánto debe alejarse un color del fondo para ser del objeto (0-255)."), default=30.0)]),
     Tool("make_pray", "tools/make_pray.py", "art",
          L("Villager praying animations", "Animaciones de aldeano rezando"),
          L("Three praying animations for the villagers (kneeling with joined hands, standing with the sign of "
@@ -1848,6 +1921,182 @@ TOOLS = [
                 "Una copia de prueba de donde leer protoy.xml y stringtabley.xml, escribiendo copias actualizadas con "
                 "LeatherCannon en data/ de la salida (nunca modifica la copia)."))],
          needs=("game",), outputs=("out",), minutes=4),
+    Tool("swap_rigid_part", "tools/swap_rigid_part.py", "art",
+         L("Replace a rigid part of a model", "Cambiar una pieza rígida de un modelo"),
+         L("A unit's hat, a prop or any mesh that hangs whole on one bone takes the mesh of another file: it keeps "
+           "its name, bone, material and texture, the new mesh's shading stays as modelled, and nothing else of the "
+           "model changes. The new piece is given where the old one stands, or scaled and moved here.",
+           "El sombrero de una unidad, un accesorio o cualquier malla que cuelga entera de un hueso toma la malla "
+           "de otro archivo: conserva su nombre, hueso, material y textura, el sombreado de la malla nueva queda "
+           "como se modeló y nada más del modelo cambia. La pieza nueva se da donde está la vieja, o se escala y "
+           "se mueve aquí."),
+         [Arg("model", "--model", "file", L("Model", "Modelo"),
+              L("Uncompressed .gr2.", "Un .gr2 sin comprimir."), required=True, filters=GR2),
+          Arg("mesh", "--mesh", "text", L("Mesh to replace", "Malla a cambiar"),
+              L("Its name in the model, as the model check lists it (hat17).",
+                "Su nombre en el modelo, como lo lista la comprobación de modelos (hat17)."), required=True),
+          Arg("part", "--part", "file", L("New piece", "Pieza nueva"),
+              L("An uncompressed .gr2 whose mesh takes its place.",
+                "Un .gr2 sin comprimir cuya malla ocupa su lugar."), required=True, filters=GR2),
+          Arg("out", "--out", "save", L("Changed model", "Modelo cambiado"),
+              L("A new file: the model you chose is not overwritten.",
+                "Un archivo nuevo: el modelo elegido no se sobrescribe."), required=True, filters=GR2,
+              work="model.gr2"),
+          Arg("part_mesh", "--part-mesh", "text", L("Which mesh of the piece", "Qué malla de la pieza"),
+              L("Left empty: the first.", "Vacío: la primera.")),
+          Arg("scale", "--scale", "float", L("Scale of the piece", "Escala de la pieza"),
+              L("0.01 for a piece exported a hundred times too large.",
+                "0.01 para una pieza exportada cien veces más grande."), default=1.0)],
+         outputs=("out",)),
+    Tool("plasencia_unit", "tools/plasencia_unit.py", "art",
+         L("Plasencia cannon: deaths, rest, cheer and the mule at full size",
+           "Cañón Plasencia: muertes, reposo, festejo y la mula a tamaño real"),
+         L("For a field gun on a flat rig (one gunner, one mule, every bone a child of the root): carries the "
+           "stock falconet's death, bored and cheer onto its gunner, mule and gun (pm_die, pm_die_tow, pm_bored, "
+           "pm_cheer), keeps each body on the ground through the death, and rewrites the change of mode "
+           "(pm_limber, pm_unlimber) with the mule at its full size from the first frame. Writes the clips and "
+           "the jobs of the animation checks; reads the game copy and the unit's uncompressed files.",
+           "Para un cañón de campaña con esqueleto plano (un artillero, una mula, todos los huesos hijos de la "
+           "raíz): lleva la muerte, el reposo y el festejo del falconete original a su artillero, su mula y su "
+           "cañón (pm_die, pm_die_tow, pm_bored, pm_cheer), mantiene cada cuerpo sobre el suelo durante la "
+           "muerte y reescribe el cambio de modo (pm_limber, pm_unlimber) con la mula a tamaño real desde el "
+           "primer cuadro. Escribe los clips y los trabajos de las comprobaciones de animación; solo lee la "
+           "copia del juego y los archivos sin comprimir de la unidad."),
+         [game_dir(),
+          Arg("src", "--src", "folder", L("The unit's files", "Archivos de la unidad"),
+              L("The folder with the unit's uncompressed models and clips (p500_unit, p500_travel, pm_rest, "
+                "p500_harnessed, pm_limber, pm_unlimber).",
+                "La carpeta con los modelos y clips sin comprimir de la unidad (p500_unit, p500_travel, pm_rest, "
+                "p500_harnessed, pm_limber, pm_unlimber)."), required=True),
+          out_dir(help=L("Where the clips, the check jobs and the sheets go. Never a Steam library.",
+                         "Dónde van los clips, los trabajos de comprobación y las hojas. Nunca una biblioteca "
+                         "de Steam.")),
+          Arg("granny_helper", "--granny-helper", "file", L("Helper program", "Programa auxiliar"),
+              L("The game's Granny runtime helper (tools/recompress_models.py --build-helper makes it).",
+                "El auxiliar del runtime Granny del juego (tools/recompress_models.py --build-helper lo crea)."),
+              filters=(("Program", "*.exe"),), work=os.path.join("..", "recompress_helper", "granny_recompress.exe")),
+          Arg("only", "--only", "text", L("Only these clips", "Solo estos clips"),
+              L("Comma-separated clip names (e.g. pm_die,pm_cheer). Empty: all six.",
+                "Nombres de clip separados por comas (p. ej. pm_die,pm_cheer). Vacío: los seis.")),
+          Arg("sheet", "--sheet", "bool", L("A sheet per clip", "Una hoja por clip"),
+              L("Writes <clip>-sheet.png, the clip at a few moments.",
+                "Escribe <clip>-sheet.png, el clip en varios instantes.")),
+          Arg("moves", "--moves", "bool", L("Gunner beside the trail", "Artillero junto a la cola"),
+              L("Also makes rest, fire, reload, start, march and stop, with the gunner between the wheel and the trail's "
+                "end; every other clip then starts from that rest.",
+                "También hace reposo, disparo, recarga, arranque, marcha y parada, con el artillero entre la rueda y el "
+                "final de la cola; los demás clips parten de ese reposo.")),
+          Arg("mule", "--mule", "bool", L("Missionary's mule", "Mula del misionero"),
+              L("The stock Missionary's mule tows the gun in place of the horse, nearer to it: the tow model, its rest, "
+                "its bored clip and its trot are written too, and every tow clip is made for it, with the hitch where the gun "
+                "bends in a turn.",
+                "La mula del misionero del juego tira del cañón en lugar del caballo, más cerca de él: también se "
+                "escriben el modelo de tiro, su reposo, su gesto de aburrido y su trote, y todos los clips de tiro se hacen para ella, con el "
+                "enganche donde el cañón se dobla al girar.")),
+          Arg("stop0", "--stop0", "bool", L("Stop 0 picture", "Imagen de la parada 0"),
+              L("Writes stop0.png: every clip in a row, to approve the poses before anything else.",
+                "Escribe stop0.png: cada clip en una fila, para aprobar las poses antes que nada.")),
+          Arg("moments", "--moments", "int", L("Moments per clip", "Instantes por clip"),
+              L("How many frames of each clip the pictures show. Empty: 5.",
+                "Cuántos cuadros de cada clip muestran las imágenes. Vacío: 5."))],
+         needs=("game",), outputs=("out",), minutes=1),
+    Tool("boomerang_unit", "tools/boomerang_unit.py", "art",
+         L("Returning boomerang: the projectile and the empty hand",
+           "Bumerán que vuelve: el proyectil y la mano vacía"),
+         L("For a thrower whose weapon is an attachment of one bone, in a game whose DLL throws a second "
+           "projectile back to the thrower: writes the projectile's model (the weapon's mesh centred and laid "
+           "flat), its spin, its anim file, and two clips of the weapon in the hand that take it away from the "
+           "release to the catch. The body's clips are not changed. Writes the job of the animation checks too.",
+           "Para un lanzador cuya arma es un accesorio de un solo hueso, en un juego cuya DLL lanza un segundo "
+           "proyectil de vuelta al lanzador: escribe el modelo del proyectil (la malla del arma centrada y "
+           "tumbada), su giro, su archivo de animación y dos clips del arma en la mano que la quitan desde que "
+           "se suelta hasta que se atrapa. Los clips del cuerpo no cambian. Escribe también el trabajo de las "
+           "comprobaciones de animación."),
+         [Arg("src", "--src", "folder", L("The unit's files", "Archivos de la unidad"),
+              L("The folder with, uncompressed: body.gr2 (the body's model), <name>.gr2 (the weapon's model), "
+                "throw.gr2 and reload.gr2 (the body's throw and reload clips).",
+                "La carpeta con, sin comprimir: body.gr2 (el modelo del cuerpo), <nombre>.gr2 (el modelo del "
+                "arma), throw.gr2 y reload.gr2 (los clips de lanzar y recargar del cuerpo)."), required=True),
+          out_dir(help=L("Where the model, the clips, the anim file and the check job go. Never a Steam library.",
+                         "Dónde van el modelo, los clips, el archivo de animación y el trabajo de comprobación. "
+                         "Nunca una biblioteca de Steam.")),
+          Arg("release", "--release", "float", L("Release (seconds)", "Suelta (segundos)"),
+              L("Seconds into the throw clip when the weapon leaves the hand (the clip's Attack tag times its "
+                "length).",
+                "Segundos del clip de lanzar en que el arma sale de la mano (la marca Attack del clip por su "
+                "duración)."), required=True),
+          Arg("catch", "--catch", "float", L("Catch (seconds)", "Atrapada (segundos)"),
+              L("Seconds into the reload clip when the weapon is in the hand again.",
+                "Segundos del clip de recarga en que el arma vuelve a estar en la mano."), required=True),
+          Arg("name", "--name", "text", L("File name start", "Inicio de los nombres"),
+              L("The start of the written files' names and the weapon's model name. Empty: boomerang.",
+                "El inicio de los nombres de los archivos y el nombre del modelo del arma. Vacío: boomerang.")),
+          Arg("turn", "--turn", "float", L("Seconds per turn", "Segundos por vuelta"),
+              L("How long one turn of the projectile takes. Empty: 0.3.",
+                "Cuánto tarda una vuelta del proyectil. Vacío: 0.3.")),
+          Arg("tilt", "--tilt", "float", L("Lean (degrees)", "Inclinación (grados)"),
+              L("How far the spinning weapon leans to one side of its flight: 0 level, 90 upright like a wheel. "
+                "Empty: 0.",
+                "Cuánto se ladea el arma al girar respecto a su vuelo: 0 plana, 90 vertical como una rueda. "
+                "Vacío: 0.")),
+          Arg("side", "--side", "choice", L("Side it comes back on", "Lado por el que vuelve"),
+              L("Seen by the thrower. The weapon turns and leans to that side.",
+                "Visto por quien lanza. El arma gira y se ladea hacia ese lado."), default="left",
+              choices=(("left", L("Left", "Izquierda")), ("right", L("Right", "Derecha")))),
+          Arg("art_path", "--art-path", "text", L("Game folder of the files", "Carpeta del juego"),
+              L("The folder under art\\ where the files will go, for the names in the anim file.",
+                "La carpeta bajo art\\ donde irán los archivos, para los nombres del archivo de animación.")),
+          Arg("stop0", "--stop0", "bool", L("Stop 0 picture", "Imagen de la parada 0"),
+              L("Writes stop0.png: the throw and the reload at their key moments.",
+                "Escribe stop0.png: el lanzamiento y la recarga en sus momentos clave."))],
+         outputs=("out",), minutes=1),
+    Tool("boomerang_catch", "tools/boomerang_catch.py", "art",
+         L("Returning boomerang: the thrower catches it", "Bumerán que vuelve: el lanzador lo atrapa"),
+         L("A reload clip for the thrower of a returning weapon, on a human Bip01 body: he watches it come back, "
+           "steps half a pace towards it with an arm stretched out, catches it, lets it swing on past his side and "
+           "comes round into the pose the next throw starts in. Prints where the weapon is at the catch, the point "
+           "the flying one has to end at, and writes the job of the animation checks. Give the clip to the tool above as its reload.gr2.",
+           "Un clip de recarga para quien lanza un arma que vuelve, sobre un cuerpo humano Bip01: la sigue con la "
+           "vista, da medio paso hacia ella con el brazo estirado, la atrapa, la deja seguir en arco junto al cuerpo "
+           "y vuelve a la pose en que empieza el siguiente lanzamiento. Muestra dónde está el arma al atraparla, el "
+           "punto donde debe terminar la que vuela, y escribe el trabajo de las comprobaciones de animación. Dale el clip a la herramienta de arriba "
+           "como su reload.gr2."),
+         [Arg("src", "--src", "folder", L("The unit's files", "Archivos de la unidad"),
+              L("The folder with, uncompressed: body.gr2, <name>.gr2 (the weapon's model), throw.gr2 and reload.gr2 "
+                "(the clip it replaces, for the checks).",
+                "La carpeta con, sin comprimir: body.gr2, <nombre>.gr2 (el modelo del arma), throw.gr2 y reload.gr2 "
+                "(el clip que reemplaza, para las comprobaciones)."), required=True),
+          out_dir(help=L("Where the clip and the check job go. Never a Steam library.",
+                         "Dónde van el clip y el trabajo de comprobación. Nunca una biblioteca de Steam.")),
+          Arg("catch", "--catch", "float", L("Catch (seconds)", "Atrapada (segundos)"),
+              L("Seconds into the clip when it is caught. Empty: 0.5.",
+                "Segundos del clip en que la atrapa. Vacío: 0.5.")),
+          Arg("length", "--length", "float", L("Length (seconds)", "Duración (segundos)"),
+              L("The clip's length. Empty: 1.2.", "La duración del clip. Vacío: 1.2.")),
+          Arg("name", "--name", "text", L("File name start", "Inicio de los nombres"),
+              L("The start of the written files' names and the weapon's model name. Empty: boomerang.",
+                "El inicio de los nombres de los archivos y el nombre del modelo del arma. Vacío: boomerang."))],
+         outputs=("out",), minutes=1),
+    Tool("plasencia_wear", "tools/plasencia_wear.py", "art",
+         L("Plasencia cannon: worn metal", "Cañón Plasencia: metal gastado"),
+         L("The gun's textures with metal that shines less and a little rust, grime and damage: the specular of the "
+           "bump map tells the metal from the wood, the player-colour stripe is not touched. Run it on the clean "
+           "textures, not on its own result.",
+           "Las texturas del cañón con un metal que brilla menos y un poco de óxido, suciedad y golpes: el brillo "
+           "del mapa de relieve distingue el metal de la madera y la franja del color del jugador no se toca. Se "
+           "aplica a las texturas limpias, no a su propio resultado."),
+         [Arg("src", "--src", "folder", L("Clean textures", "Texturas limpias"),
+              L("The folder with plas500xx_cannon.ddt, p500_steel.ddt and their _b maps.",
+                "La carpeta con plas500xx_cannon.ddt, p500_steel.ddt y sus mapas _b."), required=True),
+          out_dir(help=L("Where the worn textures go: not the folder of the clean ones.",
+                         "Dónde van las texturas gastadas: no la carpeta de las limpias.")),
+          Arg("shine", "--shine", "float", L("Shine of the metal", "Brillo del metal"),
+              L("1 keeps it, 0 leaves it matt.", "1 lo mantiene, 0 lo deja mate."), default=0.5),
+          Arg("rust", "--rust", "float", L("Rust", "Óxido"), L("0: none.", "0: nada."), default=1.0),
+          Arg("grime", "--grime", "float", L("Grime", "Suciedad"), L("0: none.", "0: nada."), default=1.0),
+          Arg("damage", "--damage", "float", L("Dents and scratches", "Golpes y arañazos"),
+              L("0: none.", "0: nada."), default=1.0)],
+         outputs=("out",), minutes=1),
     Tool("gr2_check", "tools/gr2_check.py", "art",
          L("Check models with the game's runtime", "Comprobar modelos con el motor del juego"),
          L("What the game's own granny2.dll reads in a model (meshes, vertices, bone bindings, skeletons), beside "
