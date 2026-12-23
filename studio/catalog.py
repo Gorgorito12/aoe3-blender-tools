@@ -1888,12 +1888,12 @@ TOOLS = [
     Tool("boomerang_catch", "tools/boomerang_catch.py", "art",
          L("Returning boomerang: the thrower catches it", "Bumerán que vuelve: el lanzador lo atrapa"),
          L("A reload clip for the thrower of a returning weapon, on a human Bip01 body: he watches it come back, "
-           "raises an open hand, catches it, gives with the arm and brings it down to the pose the next throw "
-           "starts in. Prints where the weapon is at the catch, the point the flying one has to end at, and writes "
+           "steps half a pace towards it with an arm stretched out, catches it, lets it swing on past his side and "
+           "comes round into the pose the next throw starts in. Prints where the weapon is at the catch, the point the flying one has to end at, and writes "
            "the job of the animation checks. Give the clip to the tool above as its reload.gr2.",
            "Un clip de recarga para quien lanza un arma que vuelve, sobre un cuerpo humano Bip01: la sigue con la "
-           "vista, levanta la mano abierta, la atrapa, cede con el brazo y la baja a la pose en que empieza el "
-           "siguiente lanzamiento. Muestra dónde está el arma al atraparla, el punto donde debe terminar la que "
+           "vista, da medio paso hacia ella con el brazo estirado, la atrapa, la deja seguir en arco junto al cuerpo "
+           "y vuelve a la pose en que empieza el siguiente lanzamiento. Muestra dónde está el arma al atraparla, el punto donde debe terminar la que "
            "vuela, y escribe el trabajo de las comprobaciones de animación. Dale el clip a la herramienta de arriba "
            "como su reload.gr2."),
          [Arg("src", "--src", "folder", L("The unit's files", "Archivos de la unidad"),

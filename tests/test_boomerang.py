@@ -151,12 +151,34 @@ class Catch(unittest.TestCase):
         face = head[:3, :3] @ self.gesture.face
         self.assertGreater(float(face @ bc.gp.unit(hand - head[:3, 3])), 0.8)
 
-    def test_the_feet_never_move_and_the_weapon_stays_in_the_hand(self):
-        for t in np.linspace(0.0, bc.LENGTH, 25):
+    def test_the_front_foot_steps_out_and_back_and_the_rear_one_keeps_its_toes(self):
+        toe = np.array([0.0, 0.0, bc.TOE])
+        rest = self.last["bip01 r foot"][:3, 3] * (1, 0, 1) + toe
+        in_foot = np.linalg.inv(self.last["bip01 r foot"]) @ np.append(rest, 1.0)
+        out = []
+        for t in np.linspace(0.0, bc.LENGTH, 49):
             pose = self.gesture.at(t)
-            for foot in ("bip01 l foot", "bip01 r foot"):
-                np.testing.assert_allclose(pose[foot], self.last[foot], atol=1e-6)
+            np.testing.assert_allclose((pose["bip01 r foot"] @ in_foot)[:3], rest, atol=1e-6)
+            out.append(pose["bip01 l foot"][2, 3] - self.last["bip01 l foot"][2, 3])
+        self.assertGreater(max(out), bc.STEP * 0.9)
+        self.assertLess(abs(out[0]) + abs(out[-1]), 1e-6)
+
+    def test_the_weapon_stays_in_the_hand_and_no_elbow_bends_backward(self):
+        for t in np.linspace(0.0, bc.LENGTH, 49):
+            pose = self.gesture.at(t)
             np.testing.assert_allclose(np.linalg.inv(pose["bip01 r hand"]) @ pose[bc.HOLDS], self.gesture.hold, atol=1e-9)
+            for side in "lr":
+                chain = bc.CHAIN[side, "arm"]
+                a, b, c = (pose[n][:3, 3] for n in chain)
+                bend = np.cross(b - a, c - b)
+                if np.linalg.norm(bend) > 0.02 * np.linalg.norm(b - a) * np.linalg.norm(c - b):
+                    self.assertGreater(float(bend @ (pose[chain[0]][:3, :3] @ self.gesture.bends[side, "arm"])), 0.0)
+
+    def test_a_path_goes_through_its_keys_without_stopping(self):
+        path = bc.Path([(0.0, {"v": (0.0, 0.0)}), (0.5, {"v": (1.0, 1.0)}), (1.0, {"v": (2.0, 0.0)})])
+        np.testing.assert_allclose(path.at(0.5)["v"], (1.0, 1.0))
+        step = path.at(0.501)["v"] - path.at(0.499)["v"]
+        self.assertGreater(float(step[0]), 0.0035)      # 2 m/s across: the middle key does not halt it
 
     def test_another_catch_time_and_length_only_stretch_it(self):
         data = bc.body_clip("w_reload", self.rig, self.gesture, 1.5, 0.75)
