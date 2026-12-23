@@ -21,6 +21,15 @@ three together).
   gun whose bones all hang from the root), the stock falconet's death, bored and cheer carried onto it, each
   body kept on the ground through the death, and the change of mode written again with the mule at its full
   size. `gr2_anim.animation_file` takes a scale per key. Test: `tests/test_plasencia.py`.
+- `tools/plasencia_unit.py --moves --mule`: the same gun's own clips, written as what the gunner does (the shot
+  with its lanyard, the reload, the march behind the trail, start and stop, rest and cheer) and the mule that
+  tows it with a trail that bends at the hitch. `tools/plasencia_wear.py` (a form in Art utilities) wears the
+  metal of its textures. Tests: `tests/test_plasencia_*.py`.
+- `tools/swap_rigid_part.py`: a rigid mesh of a model (a hat, a prop on one bone) replaced by another, its
+  name, bone and material kept. Test: `tests/test_swap_rigid_part.py`.
+- `tools/boomerang_unit.py` and `tools/boomerang_catch.py` (forms in Art utilities): for a thrown weapon that
+  comes back, the projectile's centred model and its spin, the clips that empty the hand from the release to
+  the catch, and a reload clip in which the thrower steps out and catches it. Test: `tests/test_boomerang.py`.
 - `tools/make_leather_cannon.py` and `tools/leather_cannon_unit.py` (forms in Art utilities): a leather
   cannon (wooden bore wrapped in rawhide strips, makeshift flat wooden board wheels with a protruding wooden
   axle, lashed light carriage and rear handspike) as look-dev previews and as a complete game unit adapted
