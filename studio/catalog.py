@@ -1795,6 +1795,33 @@ TOOLS = [
                 "Una copia de prueba de donde leer protoy.xml y stringtabley.xml, escribiendo copias actualizadas con "
                 "LeatherCannon en data/ de la salida (nunca modifica la copia)."))],
          needs=("game",), outputs=("out",), minutes=4),
+    Tool("swap_rigid_part", "tools/swap_rigid_part.py", "art",
+         L("Replace a rigid part of a model", "Cambiar una pieza rígida de un modelo"),
+         L("A unit's hat, a prop or any mesh that hangs whole on one bone takes the mesh of another file: it keeps "
+           "its name, bone, material and texture, the new mesh's shading stays as modelled, and nothing else of the "
+           "model changes. The new piece is given where the old one stands, or scaled and moved here.",
+           "El sombrero de una unidad, un accesorio o cualquier malla que cuelga entera de un hueso toma la malla "
+           "de otro archivo: conserva su nombre, hueso, material y textura, el sombreado de la malla nueva queda "
+           "como se modeló y nada más del modelo cambia. La pieza nueva se da donde está la vieja, o se escala y "
+           "se mueve aquí."),
+         [Arg("model", "--model", "file", L("Model", "Modelo"),
+              L("Uncompressed .gr2.", "Un .gr2 sin comprimir."), required=True, filters=GR2),
+          Arg("mesh", "--mesh", "text", L("Mesh to replace", "Malla a cambiar"),
+              L("Its name in the model, as the model check lists it (hat17).",
+                "Su nombre en el modelo, como lo lista la comprobación de modelos (hat17)."), required=True),
+          Arg("part", "--part", "file", L("New piece", "Pieza nueva"),
+              L("An uncompressed .gr2 whose mesh takes its place.",
+                "Un .gr2 sin comprimir cuya malla ocupa su lugar."), required=True, filters=GR2),
+          Arg("out", "--out", "save", L("Changed model", "Modelo cambiado"),
+              L("A new file: the model you chose is not overwritten.",
+                "Un archivo nuevo: el modelo elegido no se sobrescribe."), required=True, filters=GR2,
+              work="model.gr2"),
+          Arg("part_mesh", "--part-mesh", "text", L("Which mesh of the piece", "Qué malla de la pieza"),
+              L("Left empty: the first.", "Vacío: la primera.")),
+          Arg("scale", "--scale", "float", L("Scale of the piece", "Escala de la pieza"),
+              L("0.01 for a piece exported a hundred times too large.",
+                "0.01 para una pieza exportada cien veces más grande."), default=1.0)],
+         outputs=("out",)),
     Tool("plasencia_unit", "tools/plasencia_unit.py", "art",
          L("Plasencia cannon: deaths, rest, cheer and the mule at full size",
            "Cañón Plasencia: muertes, reposo, festejo y la mula a tamaño real"),
@@ -1828,6 +1855,18 @@ TOOLS = [
           Arg("sheet", "--sheet", "bool", L("A sheet per clip", "Una hoja por clip"),
               L("Writes <clip>-sheet.png, the clip at a few moments.",
                 "Escribe <clip>-sheet.png, el clip en varios instantes.")),
+          Arg("moves", "--moves", "bool", L("Gunner beside the trail", "Artillero junto a la cola"),
+              L("Also makes rest, fire, reload, start, march and stop, with the gunner between the wheel and the trail's "
+                "end; every other clip then starts from that rest.",
+                "También hace reposo, disparo, recarga, arranque, marcha y parada, con el artillero entre la rueda y el "
+                "final de la cola; los demás clips parten de ese reposo.")),
+          Arg("mule", "--mule", "bool", L("Missionary's mule", "Mula del misionero"),
+              L("The stock Missionary's mule tows the gun in place of the horse, nearer to it: the tow model, its rest, "
+                "its bored clip and its trot are written too, and every tow clip is made for it, with the hitch where the gun "
+                "bends in a turn.",
+                "La mula del misionero del juego tira del cañón en lugar del caballo, más cerca de él: también se "
+                "escriben el modelo de tiro, su reposo, su gesto de aburrido y su trote, y todos los clips de tiro se hacen para ella, con el "
+                "enganche donde el cañón se dobla al girar.")),
           Arg("stop0", "--stop0", "bool", L("Stop 0 picture", "Imagen de la parada 0"),
               L("Writes stop0.png: every clip in a row, to approve the poses before anything else.",
                 "Escribe stop0.png: cada clip en una fila, para aprobar las poses antes que nada.")),
@@ -1889,12 +1928,12 @@ TOOLS = [
          L("Returning boomerang: the thrower catches it", "Bumerán que vuelve: el lanzador lo atrapa"),
          L("A reload clip for the thrower of a returning weapon, on a human Bip01 body: he watches it come back, "
            "steps half a pace towards it with an arm stretched out, catches it, lets it swing on past his side and "
-           "comes round into the pose the next throw starts in. Prints where the weapon is at the catch, the point the flying one has to end at, and writes "
-           "the job of the animation checks. Give the clip to the tool above as its reload.gr2.",
+           "comes round into the pose the next throw starts in. Prints where the weapon is at the catch, the point "
+           "the flying one has to end at, and writes the job of the animation checks. Give the clip to the tool above as its reload.gr2.",
            "Un clip de recarga para quien lanza un arma que vuelve, sobre un cuerpo humano Bip01: la sigue con la "
            "vista, da medio paso hacia ella con el brazo estirado, la atrapa, la deja seguir en arco junto al cuerpo "
-           "y vuelve a la pose en que empieza el siguiente lanzamiento. Muestra dónde está el arma al atraparla, el punto donde debe terminar la que "
-           "vuela, y escribe el trabajo de las comprobaciones de animación. Dale el clip a la herramienta de arriba "
+           "y vuelve a la pose en que empieza el siguiente lanzamiento. Muestra dónde está el arma al atraparla, el "
+           "punto donde debe terminar la que vuela, y escribe el trabajo de las comprobaciones de animación. Dale el clip a la herramienta de arriba "
            "como su reload.gr2."),
          [Arg("src", "--src", "folder", L("The unit's files", "Archivos de la unidad"),
               L("The folder with, uncompressed: body.gr2, <name>.gr2 (the weapon's model), throw.gr2 and reload.gr2 "
@@ -1911,6 +1950,26 @@ TOOLS = [
           Arg("name", "--name", "text", L("File name start", "Inicio de los nombres"),
               L("The start of the written files' names and the weapon's model name. Empty: boomerang.",
                 "El inicio de los nombres de los archivos y el nombre del modelo del arma. Vacío: boomerang."))],
+         outputs=("out",), minutes=1),
+    Tool("plasencia_wear", "tools/plasencia_wear.py", "art",
+         L("Plasencia cannon: worn metal", "Cañón Plasencia: metal gastado"),
+         L("The gun's textures with metal that shines less and a little rust, grime and damage: the specular of the "
+           "bump map tells the metal from the wood, the player-colour stripe is not touched. Run it on the clean "
+           "textures, not on its own result.",
+           "Las texturas del cañón con un metal que brilla menos y un poco de óxido, suciedad y golpes: el brillo "
+           "del mapa de relieve distingue el metal de la madera y la franja del color del jugador no se toca. Se "
+           "aplica a las texturas limpias, no a su propio resultado."),
+         [Arg("src", "--src", "folder", L("Clean textures", "Texturas limpias"),
+              L("The folder with plas500xx_cannon.ddt, p500_steel.ddt and their _b maps.",
+                "La carpeta con plas500xx_cannon.ddt, p500_steel.ddt y sus mapas _b."), required=True),
+          out_dir(help=L("Where the worn textures go: not the folder of the clean ones.",
+                         "Dónde van las texturas gastadas: no la carpeta de las limpias.")),
+          Arg("shine", "--shine", "float", L("Shine of the metal", "Brillo del metal"),
+              L("1 keeps it, 0 leaves it matt.", "1 lo mantiene, 0 lo deja mate."), default=0.5),
+          Arg("rust", "--rust", "float", L("Rust", "Óxido"), L("0: none.", "0: nada."), default=1.0),
+          Arg("grime", "--grime", "float", L("Grime", "Suciedad"), L("0: none.", "0: nada."), default=1.0),
+          Arg("damage", "--damage", "float", L("Dents and scratches", "Golpes y arañazos"),
+              L("0: none.", "0: nada."), default=1.0)],
          outputs=("out",), minutes=1),
     Tool("gr2_check", "tools/gr2_check.py", "art",
          L("Check models with the game's runtime", "Comprobar modelos con el motor del juego"),

@@ -1276,6 +1276,11 @@ class Forms(unittest.TestCase):
             cmd, *_ = catalog.command(st, "reference_sheet", {"model": "a.gr2", "front": "f.png"})
             self.assertEqual(cmd[cmd.index("--front") + 1], "f.png")
             self.assertNotIn("--back", cmd)
+            cmd, *_ = catalog.command(st, "swap_rigid_part", {"model": "u.gr2", "mesh": "hat17", "part": "h.gr2",
+                                                              "out": "o.gr2", "scale": 0.01})
+            self.assertEqual(cmd[cmd.index("--mesh") + 1], "hat17")
+            self.assertEqual(cmd[cmd.index("--scale") + 1], "0.01")
+            self.assertNotIn("--part-mesh", cmd)
             cmd, *_ = catalog.command(st, "gr2_check", {"model": "unit.gr2", "granny_install": "game", "rewrite": True})
             self.assertEqual(cmd[cmd.index("--helper") + 1], built)
             self.assertIn("--rewrite", cmd)

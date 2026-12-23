@@ -40,8 +40,10 @@ Per file:
   them in the runtime's own layout (per section: pointer fixups, marshalling fixups, data, packed);
 - the runtime writes the root object's type reference (header words 5 and 6, at 0x34) as 0:0, and
   the game then reads a model whose type tag is older than the runtime's with the wrong type (it
-  exits at its main menu): the input's two words are put back (or the original's, with --like,
-  when the input lost them) and the CRC is recomputed, as uncompress_models.py does;
+  exits at its main menu), and the root object's reference after it (words 7 and 8) as 0:0 as
+  well, which loses the root of a model whose root object is not first in its section (a model
+  this toolkit wrote: the runtime then lists no mesh in it): the input's four words are put back
+  (or the original's, with --like, when the input lost them) and the CRC is recomputed;
 - checked before it is written: the header is the input's but for the total size and the CRC;
   every section has its target format and the input's record (expanded size, alignment, Oodle
   stops, fixup counts) and fixup tables byte for byte, an uncompressed section its bytes; the CRC
@@ -73,6 +75,7 @@ HELPER_SOURCE = os.path.join(HERE, "granny_recompress.c")
 DEFAULT_HELPER = os.path.join(HERE, "granny_recompress.exe")
 TEMP_SUFFIX = ".recompressing"
 TYPE_TAG = 0x44            # the file's type tag (header + 0x24)
+ROOT_REFS = 16             # the root type reference and the root object reference after it (words 5 to 8)
 MIN_TYPE_TAG = 0x80000011  # 0x80000010 passes every check below, yet the game cannot load
 #                            it recompressed: it exits at its main menu (WoL home cities, 2026-11-17);
 #                            0x80000011 and 0x80000012 are untested in game, 0x80000013 and 0x80000015 load
@@ -187,9 +190,9 @@ def assemble(sources, targets):
 
 
 def put_root_type(data, root):
-    """`data` with the root type reference `root` (8 bytes) and its CRC recomputed."""
+    """`data` with the root references `root` (16 bytes: type, then object) and its CRC recomputed."""
     out = bytearray(data)
-    out[ROOT_TYPE:ROOT_TYPE + 8] = root
+    out[ROOT_TYPE:ROOT_TYPE + len(root)] = root
     struct.pack_into("<I", out, 0x28, gr2.file_crc(out))
     return bytes(out)
 
@@ -218,10 +221,10 @@ def verify(raw, out, targets, root):
     section i stored in format targets[i] and the root type reference `root`."""
     w0, s0, r0, m0 = layout(raw)
     w1, s1, r1, m1 = layout(out)
-    same = [k for k in range(len(w0)) if k not in (1, 2, 5, 6)]   # but size, CRC, root type
+    same = [k for k in range(len(w0)) if k not in (1, 2, 5, 6, 7, 8)]   # but size, CRC, root references
     if [w0[k] for k in same] != [w1[k] for k in same]:
         raise Refused("the header differs")
-    if out[ROOT_TYPE:ROOT_TYPE + 8] != root:
+    if out[ROOT_TYPE:ROOT_TYPE + len(root)] != root:
         raise Refused("the root type reference was not put back")
     if w1[1] != len(out):
         raise Refused("the header's total size is not the file's")
@@ -248,9 +251,12 @@ def recompress(data, runtime, fmt, like, tag):
     if type_tag < MIN_TYPE_TAG:
         raise Refused(f"type tag 0x{type_tag:08X} is older than 0x{MIN_TYPE_TAG:08X}: once "
                       "recompressed the game's runtime cannot open it (keep it uncompressed)")
-    root = data[ROOT_TYPE:ROOT_TYPE + 8]
-    if root == bytes(8) and like is not None:
-        root = like[0][ROOT_TYPE:ROOT_TYPE + 8]        # the input lost it: the original's
+    root = bytearray(data[ROOT_TYPE:ROOT_TYPE + ROOT_REFS])
+    if like is not None:
+        for at in (0, 8):                                # a reference the input lost: the original's
+            if root[at:at + 8] == bytes(8):
+                root[at:at + 8] = like[0][ROOT_TYPE + at:ROOT_TYPE + at + 8]
+    root = bytes(root)
     raw = runtime.recompress(data, 0, tag)
     sources = {0: raw}
     for f in sorted({fmt} | ({s.compression for s in like[1]} if like is not None else set())):

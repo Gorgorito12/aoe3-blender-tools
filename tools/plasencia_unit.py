@@ -19,7 +19,8 @@ How a stock clip is carried over:
         [--granny-helper <exe>] [--sheet] [--moments 5]
 
 --src holds the unit's own files, uncompressed: `p500_unit.gr2`, `p500_travel.gr2`, `pm_rest.gr2`,
-`p500_harnessed.gr2`. --out gets the new clips (`pm_die`, `pm_die_tow`, `pm_bored`, `pm_cheer`),
+`p500_harnessed.gr2`. --out gets the new clips (`pm_die`, `pm_die_tow`, `pm_bored`, `pm_cheer`; with --mule
+also the hitched gun's rest, `pm_rest_tow` and `pm_bored_tow`),
 uncompressed, and with --sheet a contact sheet of each. Its outputs hold a game's motion: keep them
 out of the repository.
 """
@@ -67,6 +68,7 @@ ORDER = ["Bip01 Pelvis", "Bip01 Spine", "Bip01 Spine1", "Bip01 Neck", "Bip01 Hea
          "Bip01 R Thigh", "Bip01 R Calf", "Bip01 R Foot"]
 MIRROR = np.diag([-1.0, 1.0, 1.0, 1.0])
 FPS = 30.0
+PLANTED_GIVE = 0.35             # of the stock man's knee bounce, what a gesture on planted feet keeps
 
 
 def man(name):
@@ -145,17 +147,24 @@ class Unit:
 
 class Falconet:
     def __init__(self, game):
-        from aoe3game import gr2, gr2_anim as ga
+        from aoe3game import anim_check as ac, gr2, gr2_anim as ga
         self.game = game
-        self.rig = ga.Rig.of(gr2.load(game.granny(FALCONET + "falconet")).root())
+        root = gr2.load(game.granny(FALCONET + "falconet")).root()
+        self.rig, self.model = ga.Rig.of(root), ac.Model.of_root(root, name="falconet")
         self.clips = {}
 
     def pose(self, clip, t):
-        from aoe3game import gr2_anim as ga
+        """World frames by bone (lower case) with the runtime's scales, so a mirrored bone stays mirrored
+        (the horse's left legs are: without it their movement went to other axes)."""
+        from aoe3game import anim_check as ac, gr2
         if clip not in self.clips:
-            self.clips[clip] = ga.Animation.load(self.game.granny(FALCONET + "falconet_" + clip))
+            self.clips[clip] = ac.Clip.of_root(gr2.load(self.game.granny(FALCONET + "falconet_" + clip)).root(), clip)
         a = self.clips[clip]
-        return {n.lower(): rigid(np.array(w)) for n, w in zip(self.rig.names, self.rig.pose(a, min(t, a.duration)))}
+        out = {}
+        for n, w in zip(self.model.names, ac.pose(self.model, a, min(t, a.duration))):
+            w = np.array(w)
+            out[n.lower()] = rigid(w) if np.linalg.det(w[:3, :3]) > 0 else w
+        return out
 
     def duration(self, clip):
         self.pose(clip, 0.0)
@@ -199,6 +208,13 @@ class Maker:
             target = place @ g[n]
             pose[man(n)] = target if w >= 1 else blend(start[man(n)], target, w)
         if w < 1:
+            # a hand turns on its forearm: blended in the world it spun half a turn in a frame when the
+            # arm of one pose hangs and the other's is raised
+            for n in ("+Bip01 L Hand", "+Bip01 R Hand"):
+                p = TREE[n]
+                ours = np.linalg.inv(start[man(p)]) @ start[man(n)]
+                theirs = np.linalg.inv(g[p]) @ g[n]
+                pose[man(n)] = pose[man(p)] @ blend(ours, theirs, w)
             self.u.chain(pose)
             pose[man("Hat")] = pose[man("Bip01 Head")] @ hat
         return pose
@@ -241,24 +257,41 @@ class Maker:
 
     # -- clips
 
-    def borrowed(self, model, clip, t0, t1, lead, tail=0.0, cannon=False, animal=False):
+    def borrowed(self, model, clip, t0, t1, lead, tail=0.0, cannon=False, animal=False, rate=1.0, planted=False):
         """Our poses over a stretch [t0, t1] of a stock clip: `lead` seconds of blend from our first
         pose, `tail` seconds of blend back to it (0: the clip ends where the stock one does)."""
         start = self.u.start[model]
-        n = int(round((t1 - t0) * FPS)) + 1
-        times = np.linspace(0.0, t1 - t0, n)
+        length = (t1 - t0) / rate                       # rate: how fast the stock clip is played
+        n = int(round(length * FPS)) + 1
+        times = np.linspace(0.0, length, n)
+        if planted:                                     # his feet stay where he stands: only his body gestures
+            from plasencia_moves import LEGS, Body, at, bent, tall
+            body = Body(self.u)
+            marks = {s: start[man(LEGS[s][2])].copy() for s in LEGS}
+            ankles = {s: at(start, LEGS[s][2]) for s in LEGS}
+            stock = [self.gunner_frames(self.s.pose(clip, t0 + t * rate)) for t in times]
+            give = [min(bent(g, s, whole=True) for s in LEGS) for g in stock]
+            stands = min(bent(start, s) for s in LEGS)
+            rest_off = tall(start, ankles, stands)              # nearly 0: the soft minimum's own share
         S0 = self.s.pose(clip, t0)
         place = self.place_gunner(S0, start)
         ca = self.cannon_align(S0, start) if cannon else None
         aa = self.animal_align(S0, start) if animal else None
         poses = []
         for t in times:
-            S = self.s.pose(clip, t0 + t)
+            S = self.s.pose(clip, t0 + t * rate)
             pose = [m.copy() for m in start]
             w = smooth(t / lead) if lead > 0 else 1.0
             if tail > 0:
                 w = min(w, smooth((times[-1] - t) / tail))
             self.gunner(pose, S, place, start, w)
+            if planted:
+                # as tall as he stands at rest: of the stock man's crouch only a share of its bounce
+                knee = stands + PLANTED_GIVE * w * (give[len(poses)] - min(give))
+                body.move(pose, np.array([0.0, tall(pose, ankles, knee) - (1.0 - w) * rest_off, 0.0]))
+                for s, mark in marks.items():
+                    pose[man(LEGS[s][2])][:3, :3] = mark[:3, :3]
+                    body.reach(pose, LEGS[s], mark[:3, 3])
             if cannon:
                 d = self.carry(S0, S, "bone_cannonbody", ca)
                 for i in CANNON:
@@ -281,15 +314,17 @@ class Maker:
                              animal=True)
 
     def bored(self):
-        return self.borrowed("unit", "bombard_bored", 0.6, 3.4, 0.55, tail=0.55)
+        return self.borrowed("unit", "bombard_bored", 0.6, 3.4, 0.55, tail=0.55, planted=True)
 
     def cheer(self):
-        return self.borrowed("unit", "cheer", 0.3, 2.0, 0.40, tail=0.45)
+        return self.borrowed("unit", "cheer", 0.0, 2.0, 0.40, tail=0.60, rate=0.75, planted=True)
 
 
 # The change of mode as it is (pm_limber, pm_unlimber: the gunner swings the gun round while the mule
 # walks in from the side) with the mule at its full size all through: it shrank to a point in the
 # first 0.14 s of its way in (and the last of its way out).
+LIMBER_LENGTH = 4.0                         # the culverin's; pm_unlimber keeps its 2.0, the culverin's too
+LEVEL = (0.04, 0.50)                        # the tube comes down to the horizontal in this share of pm_limber
 TOW_ROOT = np.array([0.0, 0.0, 2.05])       # the point the mule was shrunk about, on its path
 
 
@@ -300,7 +335,7 @@ def tow_origin(s, reverse):
     return TOW_ROOT + np.array([-4.0 * (1 - t), 0.0, (1.6 if reverse else -1.68) * (1 - t * t)])
 
 
-def full_size_tow(unit, name, reverse):
+def full_size_tow(unit, name, reverse, finer=1):
     """(times, poses, scales) of a change of mode with the mule's size restored; the harness keeps
     its own growth onto the mule (its scale curve, as it was)."""
     from aoe3game import gr2, gr2_anim as ga
@@ -310,7 +345,7 @@ def full_size_tow(unit, name, reverse):
     clip = ga.Animation(root)
     curves = {tr.get("Name").lower(): ga.Curve.of(tr.get("ScaleShearCurve"))
               for tr in root.get("TrackGroups")[0].get("TransformTracks")}
-    n = int(round(clip.duration / clip.timestep)) + 1
+    n = finer * int(round(clip.duration / clip.timestep)) + 1
     times = np.linspace(0.0, clip.duration, n)
     poses, hitch = [], []
     for t in times:
@@ -430,6 +465,10 @@ def write_clip(rig, name, times, poses, scales=None):
     return buf
 
 
+MOVES = {"pm_rest": "rest", "pm_act": "fire", "pm_back": "reload", "pm_start": "start", "pm_hurry": "hurry",
+         "pm_roll": "march", "pm_stop": "stop"}     # plasencia_moves.py
+TOW = {"pm_rest_tow": "rest", "pm_bored_tow": "bored"}             # plasencia_idle.py
+LOOPS = ("pm_bored", "pm_rest", "pm_roll", "p500_harnessed", "p500_trot", *TOW)
 CLIPS = {"pm_die": ("unit", "death"), "pm_die_tow": ("travel", "death_tow"), "pm_bored": ("unit", "bored"),
          "pm_cheer": ("unit", "cheer")}
 MODEL_FILE = {"unit": "p500_unit.gr2", "travel": "p500_travel.gr2"}
@@ -473,6 +512,13 @@ def human_rig():
 
 # A limit raised for a clip, and why (the reason goes in the script too: docs/animation-rules.md, B)
 RAISED = {
+    "pm_start": ({"cross": 0.16, "angular_speed": 1700.0}, "he goes sideways round the trail's end, his left foot passing "
+                                                           "behind his right one, and he hurries: the game holds his order"),
+    "pm_hurry": ({"cross": 0.20, "angular_speed": 2300.0}, "pm_start in a fight, in 0.55 s for 0.9: he runs"),
+    "pm_stop": ({"angular_speed": 1700.0}, "he hurries back to his place"),
+    "pm_roll": ({"angular_speed": 1600.0}, "the stock clip's own ankle as the foot leaves the ground (1531 deg/s)"),
+    "p500_trot": ({"cross": 0.35}, "measured across the way he goes, each foot stays 16 cm to its own side; his "
+                                   "hips are turned from it, so the length of the stride counts as crossing"),
     "pm_die": ({"cross": 0.40}, "the stock fall: he is thrown off his feet, his legs cross in the air"),
     "pm_die_tow": ({"cross": 0.40, "angular_speed": 2200.0},
                    "the stock fall, and the stock horse's hoof flicks as it rears (2040 deg/s for a frame)"),
@@ -481,7 +527,7 @@ RAISED = {
 }
 
 
-def write_jobs(src, out, made):
+def write_jobs(src, out, made, grips=()):
     """check_anim's job files, one a model (docs/animation-rules.md, "The job file")."""
     import json
     paths = []
@@ -491,7 +537,7 @@ def write_jobs(src, out, made):
             if m != model:
                 continue
             c = {"anims": {"unit": name + ".gr2"}, "duration": round(float(duration), 4),
-                 "loop": name == "pm_bored"}
+                 "loop": name in LOOPS}
             if name in RAISED:
                 c["limits"] = dict(RAISED[name][0])
             if "die" in name:
@@ -502,7 +548,11 @@ def write_jobs(src, out, made):
         job = {"fps": 30, "ground": 0.0,
                "actors": {"unit": {"model": os.path.abspath(os.path.join(src, MODEL_FILE[model])),
                                    "rig": human_rig()}},
-               "clips": clips}
+               "clips": clips,
+               "grips": [g for g in grips if set(g["clips"]) & set(clips)]}
+        if grips and model == "unit":
+            import plasencia_cord
+            job["speed_exempt"] = [f"unit:{b}" for b in plasencia_cord.BONES]             # a rope, not a limb
         path = os.path.join(out, f"job-{model}.json")
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(job, fh, indent=1)
@@ -540,27 +590,134 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--granny-helper", default=os.path.join(HERE, "granny_recompress.exe"))
     ap.add_argument("--only", default="", help="clip names, comma separated")
+    ap.add_argument("--moves", action="store_true",
+                    help="also the gunner beside the trail: pm_rest, pm_act, pm_back, pm_roll made again from "
+                         "the first ones in --src, and every other clip starting from the new rest")
+    ap.add_argument("--mule", action="store_true",
+                    help="the stock Missionary's mule in place of the falconet's horse, nearer the gun: p500_travel, "
+                         "p500_harnessed and p500_trot written too, and every tow clip made for it")
     ap.add_argument("--sheet", action="store_true", help="a contact sheet of each clip")
     ap.add_argument("--stop0", action="store_true", help="one picture of every clip at a few moments")
     ap.add_argument("--moments", type=int, default=5)
     a = ap.parse_args(argv)
     import make_gun_camel as mgc
     game = mgc.Game(a.game, a.granny_helper, tempfile.mkdtemp(prefix="plasencia-"))
+    os.makedirs(a.out, exist_ok=True)
+    made, mule = {}, None
+    if a.mule:
+        import shutil
+        import plasencia_mule as pmu
+        mule = pmu.Mule(a.src, game)
+        a.src = tempfile.mkdtemp(prefix="plasencia-mule-")
+        made = mule.write(a.src)
+        import plasencia_idle
+        import plasencia_moves
+        import plasencia_tow
+        from aoe3game import gr2_anim as ga
+        first = Unit(a.src)
+        model = first._read("p500_travel")
+        back = plasencia_tow.eye(model, first.start["travel"])        # the hitch goes to the unit's own position
+        for name in made:
+            clip = ga.Animation.load(first._read(name))
+            times = np.linspace(0.0, clip.duration, int(round(clip.duration / clip.timestep)) + 1)
+            poses = [[np.array(w) for w in first.rigs["travel"].pose(clip, float(t))] for t in times]
+            poses = plasencia_tow.set_back(poses, back)
+            if name == "p500_harnessed":                          # he stood by the mule on bent knees
+                upright, up = plasencia_idle.upright(plasencia_moves.Body(first), poses[0])
+                poses = [upright] * len(poses)
+            with open(os.path.join(a.src, name + ".gr2"), "wb") as fh:
+                fh.write(write_clip(first.rigs["travel"], name, times, poses))
+        for name in [MODEL_FILE["travel"]] + [n + ".gr2" for n in made]:
+            shutil.copyfile(os.path.join(a.src, name), os.path.join(a.out, name))
+        model = plasencia_tow.hung_from_the_muzzle(model)
+        with open(os.path.join(a.src, MODEL_FILE["travel"]), "wb") as fh:
+            fh.write(model)
+        model, names = plasencia_tow.renamed(model)
+        with open(os.path.join(a.out, MODEL_FILE["travel"]), "wb") as fh:
+            fh.write(model)
+        print(f"in tow {back:.3f} further back; in the first <component> of the animation file:\n"
+              + plasencia_tow.sections(names, float(first.start["travel"][2][2, 3]), back))
+        print(f"mule: {len(mule.triangles)} triangles, {mule.size:.2f} of the horse's size, moved {mule.back:+.2f}, "
+              f"withers at {pmu.withers(mule, Unit(a.src).start['travel']):.2f}; trot "
+              + ", ".join(f"{k} {v:.2f}" for k, v in mule.trot_report.items()))
+    if a.moves:
+        import shutil
+        import plasencia_cord
+        import plasencia_tow
+        if mule is None:
+            src, a.src = a.src, tempfile.mkdtemp(prefix="plasencia-src-")
+            for f in os.listdir(src):
+                if f.lower().endswith(".gr2"):
+                    shutil.copyfile(os.path.join(src, f), os.path.join(a.src, f))
+        for name in ("p500_unit.gr2", "p500_props.gr2"):
+            path = os.path.join(a.src, name)
+            with open(path, "rb") as fh:
+                data = plasencia_tow.hung_from_the_muzzle(fh.read())
+            if name == "p500_unit.gr2":                          # the lanyard: only the fire clip draws it
+                data = plasencia_cord.add(data)
+            for to in (path, os.path.join(a.out, name)):
+                with open(to, "wb") as fh:
+                    fh.write(data)
     unit = Unit(a.src)
     maker = Maker(unit, Falconet(game))
-    os.makedirs(a.out, exist_ok=True)
     only = {c for c in a.only.split(",") if c}
-    made = {}
+    moves = None
+    if a.moves:
+        import plasencia_moves as pmv
+        moves = pmv.Moves(unit, unit._read, game)
+        for name, fn in MOVES.items():
+            if only and name not in only:
+                continue
+            times, poses = getattr(moves, fn)()
+            rig = moves.props if name == "pm_back" else unit.rigs["unit"]      # the reload has the charge
+            if name == "pm_act":
+                moves.cord.tie(rig.names, poses, times)
+            with open(os.path.join(a.out, name + ".gr2"), "wb") as fh:
+                fh.write(write_clip(rig, name, times, poses))
+            made[name] = ("unit", times[-1])
+            print(f"{name}: {times[-1]:.3f} s, {len(times)} keys, the gunner beside the trail")
+            if a.sheet:
+                print("  ", sheet(a.src, a.out, name, "unit", a.moments))
+        unit.start["unit"] = [m.copy() for m in moves.rest0]      # the borrowed clips start where he now rests
     for name, reverse in (("pm_limber", False), ("pm_unlimber", True)):
         if (only and name not in only) or not os.path.isfile(os.path.join(a.src, name + ".gr2")):
             continue
-        times, poses, scales = full_size_tow(unit, name, reverse)
+        slower = 1.0 if reverse else LIMBER_LENGTH / 2.0
+        times, poses, scales = full_size_tow(unit, name, reverse, finer=int(math.ceil(slower)))
+        if mule is not None:
+            poses = mule.move(poses)
+        if moves is not None:
+            poses = moves.join(times, poses, at_start=not reverse)
+        if mule is not None:
+            import plasencia_moves as pmv
+            poses = plasencia_tow.set_back_changing(pmv.Body(unit), times, poses, back, reverse)
+            poses = plasencia_idle.rise(pmv.Body(unit), times, poses, up, reverse)
+        if moves is not None:                                    # the tube by itself: up in the line, level in tow
+            import plasencia_moves as pmv
+            for t, pose in zip(times, poses):
+                s = t / times[-1]
+                down = smooth(((1.0 - s if reverse else s) - LEVEL[0]) / (LEVEL[1] - LEVEL[0]))
+                pmv.raise_tube(pose, moves.level, pmv.RAISED * (1.0 - down))
+        times = times * slower
         with open(os.path.join(a.out, name + ".gr2"), "wb") as fh:
             fh.write(write_clip(unit.rigs["travel"], name, times, poses, scales))
         made[name] = ("travel", times[-1])
         print(f"{name}: {times[-1]:.3f} s, {len(times)} keys, the mule at full size")
         if a.sheet:
             print("  ", sheet(a.src, a.out, name, "travel", a.moments))
+    idle = None
+    if mule is not None:                                         # the hitched gun at rest is alive
+        idle = plasencia_idle.Tow(unit, mule, unit._read("p500_travel"), game)
+        for name, fn in TOW.items():
+            if only and name not in only:
+                continue
+            times, poses = getattr(idle, fn)()
+            with open(os.path.join(a.out, name + ".gr2"), "wb") as fh:
+                fh.write(write_clip(unit.rigs["travel"], name, times, poses))
+            made[name] = ("travel", times[-1])
+            print(f"{name}: {times[-1]:.3f} s, {len(times)} keys, the mule and the gunner in tow")
+            if a.sheet:
+                print("  ", sheet(a.src, a.out, name, "travel", a.moments))
     for name, (model, fn) in CLIPS.items():
         if only and name not in only:
             continue
@@ -575,11 +732,11 @@ def main(argv=None):
         print(f"{name}: {times[-1]:.3f} s, {len(times)} keys, {model}")
         if a.sheet:
             print("  ", sheet(a.src, a.out, name, model, a.moments))
-    for path in write_jobs(a.src, a.out, made):
+    for path in write_jobs(a.src, a.out, made, (moves.grips() if moves is not None else []) + (idle.grips() if idle is not None else [])):
         print(path)
     if a.stop0:
-        made = [(n, "travel" if n in ("pm_limber", "pm_unlimber") else CLIPS[n][0])
-                for n in ["pm_die", "pm_die_tow", "pm_bored", "pm_cheer", "pm_limber", "pm_unlimber"]
+        made = [(n, "travel" if n in ("pm_limber", "pm_unlimber") else CLIPS.get(n, ("unit",))[0])
+                for n in list(MOVES) + ["pm_die", "pm_die_tow", "pm_bored", "pm_cheer", "pm_limber", "pm_unlimber"]
                 if os.path.isfile(os.path.join(a.out, n + ".gr2"))]
         print(stop0(a.src, a.out, made, a.moments))
     return 0
