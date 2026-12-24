@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""The pieces of tools/armoured_cannon_unit.py that need no game: the recoil's curve, the barrel found in a
+welded mesh, the sections that bend in tow and the animation file.
+
+    venv\\Scripts\\python -I tests\\test_armoured_cannon.py
+"""
+import os
+import sys
+import unittest
+import xml.etree.ElementTree as ET
+
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path.insert(0, os.path.join(ROOT, "aoe3_blender_tools"))
+import armoured_cannon_unit as ac  # noqa: E402
+
+
+class Recoil(unittest.TestCase):
+    def test_it_is_still_before_the_shot_and_back_in_its_place_at_the_end(self):
+        for t in (0.0, ac.FLASH, ac.OUT, ac.END):
+            self.assertEqual(ac.recoil(t), 0.0)
+
+    def test_it_goes_in_at_once_and_stays_a_moment(self):
+        self.assertAlmostEqual(ac.recoil(ac.IN), 1.0)
+        self.assertAlmostEqual(ac.recoil(ac.HELD), 1.0)
+
+    def test_it_comes_out_slower_than_it_went_in_and_never_turns_back(self):
+        out = [ac.recoil(t) for t in np.linspace(ac.HELD, ac.OUT, 60)]
+        self.assertTrue(all(b <= a + 1e-12 for a, b in zip(out, out[1:])))
+        self.assertGreater(ac.OUT - ac.HELD, 5 * (ac.IN - ac.FLASH))
+
+    def test_it_has_no_jump(self):
+        t = np.linspace(0.0, ac.END, 2000)
+        self.assertLess(np.abs(np.diff([ac.recoil(x) for x in t])).max(), 0.03)
+
+
+def box(x, y, z):
+    """The corners of a box: (low, high) an axis."""
+    return np.array([(a, b, c) for a in x for b in y for c in z], float)
+
+
+class Barrel(unittest.TestCase):
+    def setUp(self):
+        c = ac.Cannon.__new__(ac.Cannon)
+        turret, tube = box((-0.5, 0.5), (0.0, 1.0), (-0.5, 0.5)), box((-0.1, 0.1), (0.4, 0.6), (-1.5, 0.2))
+        c.pos = np.concatenate([turret, tube])
+        faces = np.array([(i, j, k) for i, j, k in ((0, 1, 2), (1, 3, 2), (4, 5, 6), (5, 7, 6), (0, 1, 4), (2, 3, 6))])
+        c.tris = np.concatenate([faces, faces + 8])
+        c.piece = np.repeat([0, 1], len(faces))
+        self.cannon = c
+
+    def test_the_piece_that_sticks_out_furthest_is_the_barrel(self):
+        self.assertEqual(self.cannon._barrel(), 1)
+
+    def test_it_measures_what_shows_of_it(self):
+        self.cannon.barrel = 1
+        # The corners of this turret are over and under the barrel's height by more than the measure's reach.
+        self.cannon.pos[:8, 1] = np.tile([0.3, 0.3, 0.7, 0.7], 2)
+        self.assertAlmostEqual(self.cannon._shows(), 1.0)
+
+    def test_the_two_halves_have_every_triangle_once(self):
+        self.cannon.barrel = 1
+        on, off = self.cannon.split()
+        self.assertEqual(len(on) + len(off), len(self.cannon.tris))
+        self.assertTrue((on >= 8).all() and (off < 8).all())
+
+
+class AnimFile(unittest.TestCase):
+    def setUp(self):
+        self.text = ac.anim_file("units\\some\\folder")
+        self.root = ET.fromstring(self.text.encode("utf-8"))
+
+    def test_it_has_windows_line_endings_only(self):
+        self.assertEqual(self.text.count("\n"), self.text.count("\r\n"))
+
+    def test_every_animation_names_a_clip_of_its_model(self):
+        anims = {a.text.strip(): a for a in self.root.findall("anim")}
+        self.assertEqual(set(anims), {n for n, _ in ac.ANIMS})
+        for name, clip in ac.ANIMS:
+            self.assertTrue(anims[name].find("assetreference/file").text.endswith("armoured_" + clip))
+            self.assertEqual(anims[name].find("component").text, ac.CLIPS[clip][0])
+            self.assertEqual(anims[name].find("attach") is not None, clip in ac.LEADS, name)
+
+    def test_the_piece_behind_the_hitch_is_every_mesh_but_the_front_wheels(self):
+        for part in self.root.findall("component"):
+            lead, late = part.findall("linksection")
+            self.assertEqual([c.text for c in lead.findall("linkcomponent")], ["towed_front_wheels"])
+            self.assertEqual({c.text for c in late.findall("linkcomponent")}, {"towed_turret", "towed_gun", "towed_wheels"})
+            self.assertEqual((lead.find("linkconstraint").text, late.find("linkconstraint").text), ("0", "1"))
+
+    def test_the_shot_hits_and_smokes(self):
+        shot = [a for a in self.root.findall("anim") if a.text.strip() == "Bombard_ranged_attack"][0]
+        self.assertEqual({t.get("type") for t in shot.iter("tag")}, {"Attack", "SpecificSoundSet", "Particles"})
+
+
+if __name__ == "__main__":
+    unittest.main()

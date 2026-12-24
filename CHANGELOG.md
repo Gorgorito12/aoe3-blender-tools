@@ -30,6 +30,13 @@ three together).
 - `tools/boomerang_unit.py` and `tools/boomerang_catch.py` (forms in Art utilities): for a thrown weapon that
   comes back, the projectile's centred model and its spin, the clips that empty the hand from the release to
   the catch, and a reload clip in which the thrower steps out and catches it. Test: `tests/test_boomerang.py`.
+- `tools/shoulder_launcher_unit.py` (a form in Art utilities): for a rocket launcher that stood on its tripod all
+  the time, a gunner who carries it on his shoulder and fires it from there: the stock Abus gunner's clips put on his
+  skeleton, with the hands and feet solved again, and a shot, a reload, a ready pose and a cheer of its own. Test:
+  `tests/test_shoulder_launcher.py`.
+- `tools/armoured_cannon_unit.py` (a form in Art utilities): a cannon welded in one mesh gets a barrel that recoils
+  into its turret and, in tow, a carriage that bends at the front axle. Test: `tests/test_armoured_cannon.py`.
+- `gr2_parts` reads the triangles of a model whose indices are 32-bit too, as `gr2_mesh` does.
 - `tools/add_attachpoints.py`: attach points (bones no vertex is bound to) added to a copy of a game model, such as a
   wagon's muzzles for a broadside. In the studio as Add attach points. The studio forms of Icon maker have their
   help texts.

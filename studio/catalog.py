@@ -2077,6 +2077,41 @@ TOOLS = [
               L("The start of the written files' names and the weapon's model name. Empty: boomerang.",
                 "El inicio de los nombres de los archivos y el nombre del modelo del arma. Vacío: boomerang."))],
          outputs=("out",), minutes=1),
+    Tool("shoulder_launcher_unit", "tools/shoulder_launcher_unit.py", "art",
+         L("Rocket launcher on the shoulder", "Lanzacohetes al hombro"),
+         L("For the Cohete and the Mussak, whose launcher stands on its tripod all the time: the gunner carries it on "
+           "his shoulder, sets its two front legs down to fire it from there, pointed up 20 degrees, and loads a rocket "
+           "at the muzzle. Writes, a folder a unit, the model, ten clips (the stock Abus gunner's put on his skeleton, "
+           "and a shot, a reload, a ready pose and a cheer), the anim file and the job of the animation checks.",
+           "Para el Cohete y el Mussak, cuyo lanzador está siempre sobre su trípode: el artillero lo lleva al hombro, "
+           "apoya sus dos patas delanteras para disparar desde ahí, con 20 grados hacia arriba, y mete un cohete por la "
+           "boca. Escribe, en una carpeta por unidad, el modelo, diez clips (los del artillero del Abus original pasados "
+           "a su esqueleto, y un disparo, una recarga, una pose de listo y un festejo), el archivo de animación y el "
+           "trabajo de las comprobaciones de animación."),
+         [game_dir(),
+          out_dir(help=L("Where the files go, a folder a unit. Never a Steam library.",
+                         "Dónde van los archivos, una carpeta por unidad. Nunca una biblioteca de Steam.")),
+          Arg("unit", "--unit", "choice", L("Unit", "Unidad"),
+              L("Which of the two units to write.", "Cuál de las dos unidades escribir."),
+              choices=(("", L("Both", "Las dos")), ("cohete", L("Cohete", "Cohete")), ("mussak", L("Mussak", "Mussak")))),
+          Arg("only", "--only", "text", L("Only these clips", "Solo estos clips"),
+              L("Clip names separated by commas (walk, shot, reload...). Empty: all.",
+                "Nombres de clips separados por comas (walk, shot, reload...). Vacío: todos."))],
+         outputs=("out",), minutes=1),
+    Tool("armoured_cannon_unit", "tools/armoured_cannon_unit.py", "art",
+         L("Armoured cannon: recoil and a carriage that bends", "Cañón blindado: retroceso y carro que se dobla"),
+         L("For the Fahrpanzer, whose model is one welded mesh: the barrel gets a bone of its own and goes back into "
+           "the turret when it fires, then comes out again slowly; and a second model for the march has the sections "
+           "that bend at the front axle when the horse turns. Writes both models, the clips, the anim file and the "
+           "jobs of the animation checks.",
+           "Para el Fahrpanzer, cuyo modelo es una sola malla soldada: el tubo recibe un hueso propio y entra en la "
+           "torre al disparar, y luego sale despacio; y un segundo modelo para la marcha tiene las secciones que se "
+           "doblan en el eje delantero cuando el caballo gira. Escribe los dos modelos, los clips, el archivo de "
+           "animación y los trabajos de las comprobaciones de animación."),
+         [game_dir(),
+          out_dir(help=L("Where the models, the clips and the anim file go. Never a Steam library.",
+                         "Dónde van los modelos, los clips y el archivo de animación. Nunca una biblioteca de Steam."))],
+         outputs=("out",), minutes=1),
     Tool("plasencia_wear", "tools/plasencia_wear.py", "art",
          L("Plasencia cannon: worn metal", "Cañón Plasencia: metal gastado"),
          L("The gun's textures with metal that shines less and a little rust, grime and damage: the specular of the "
