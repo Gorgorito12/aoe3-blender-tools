@@ -35,7 +35,9 @@ three together).
   skeleton, with the hands and feet solved again, and a shot, a reload, a ready pose and a cheer of its own. Test:
   `tests/test_shoulder_launcher.py`.
 - `tools/armoured_cannon_unit.py` (a form in Art utilities): a cannon welded in one mesh gets a barrel that recoils
-  into its turret and, in tow, a carriage that bends at the front axle. Test: `tests/test_armoured_cannon.py`.
+  into its turret and, in tow, a carriage cut at the front axle: the bed, the front wheels and two new shafts turn
+  with the horse, and the rest follows. In the fall the shafts drop with the horse. Test:
+  `tests/test_armoured_cannon.py`.
 - `gr2_parts` reads the triangles of a model whose indices are 32-bit too, as `gr2_mesh` does.
 - `tools/add_attachpoints.py`: attach points (bones no vertex is bound to) added to a copy of a game model, such as a
   wagon's muzzles for a broadside. In the studio as Add attach points. The studio forms of Icon maker have their

@@ -3,8 +3,9 @@
 
 The model comes as one welded mesh, with its wheels as attachments. This tool makes two models of it (`gun`, standing
 to fire, and `tow`, with the front axle), with the barrel and the wheels as meshes on bones of their own, and the clips
-that play on them: the Great Bombard's, which the unit already borrows, and a shot of its own. In tow the gun follows
-the horse late (`sections`: the `<linksection>`s of docs/game-formats.md, "Towed pieces").
+that play on them: the Great Bombard's, which the unit already borrows, and a shot of its own. In tow the bed, the front
+wheels and two shafts turn with the horse (`fore_carriage`) and the gun follows late (`sections`: the `<linksection>`s
+of docs/game-formats.md, "Towed pieces").
 
 --game reads everything from a copy of the game with the mod; --out gets the models, the clips, the animation file and
 two jobs for tools/check_anim.py. Its outputs hold a game's models' sizes: keep them out of the repository."""
@@ -24,7 +25,7 @@ from aoe3game import gr2, gr2_anim as ga, gr2_parts, gr2_pose as gp  # noqa: E40
 
 INCH = 1.0 / 64.0                                           # game units an inch: the model says 1000 a metre, and is in inches
 TO_STOCK = np.array([[-1.0, 0, 0], [0, 0, 1.0], [0, -1.0, 0]])     # its axes (Z up) to the game's (Y up)
-BACK = 0.25                                                 # the share of the barrel that shows which goes into the turret
+BACK = 0.48                                                 # the share of the barrel that shows which goes into the turret
 FLASH = 0.40                                                # seconds into the clip: the shot
 IN, HELD, OUT, END = 0.50, 0.60, 1.90, 2.333                # all the way in; starts back; in its place; the clip's end
 
@@ -80,17 +81,81 @@ def recoil(t):
 # The two models: as it stands to fire, and in tow
 
 SPUN = 3.8                                                   # seconds of the stock limber clip that are good
-ROOT, BODY, GUN, REAR, FRONT, HORSE, POINT = ("Bone_master", "bone_body", "bone_gun", "bone_axle_rear", "bone_axle_front",
-                                              "Bone_horse", "Bone_launchpoint")
-PREFIX = "towed_"                                           # the meshes in tow need names of their own (plasencia_tow.py)
+ROOT, BODY, GUN, REAR, FRONT, FORE, SHAFTS, HORSE, POINT = ("Bone_master", "bone_body", "bone_gun", "bone_axle_rear", "bone_axle_front",
+                                                            "bone_fore", "bone_shafts", "Bone_horse", "Bone_launchpoint")
+PREFIX = "towed_"               # of the meshes of both models, so that the one that unhitches starts as bent as the other was
 HITCH = np.array([0.006, 0.604, -0.018])                    # the front axle, at the unit's own position
 WHEELS = {REAR: (0.478, 0.478, 0.478), FRONT: (0.356, 0.296, 0.296)}        # the size of the wheels' model at each axle
 REAR_AT = np.array([0.0, -0.002, 0.0])                      # the rear axle, from the body's bone
+# The shafts, one on each side of the horse, from under the bed to its harness: (x, y, z) at both ends, and how thick.
+SHAFT = ((0.30, 0.62, 0.45), (0.43, 1.22, 2.75), 0.035)
+DROP = (0.35, 0.95)                                         # seconds into the fall in which they drop with the horse
 
 
 def frame(r, p):
     out = np.eye(4)
     out[:3, :3], out[:3, 3] = r, p
+    return out
+
+
+def cut_beam(pos, nrm, uvs, z, front):
+    """A beam along z (a closed box) with only its part in front of `z`, or behind it: (positions, uvs). The corners on
+    the other side slide along their edges to the cut, so the box stays closed."""
+    away = pos[:, 2] < z if front else pos[:, 2] >= z
+    keep = np.where(~away)[0]
+    pos2, uvs2 = pos.copy(), uvs.copy()
+    for i in np.where(away)[0]:
+        off = np.linalg.norm(pos[keep, :2] - pos[i, :2], axis=1)
+        same = nrm[keep] @ nrm[i] > 0.9
+        j = keep[np.argmin(off + (~same if same.any() else 0))]
+        w = (z - pos[i, 2]) / (pos[j, 2] - pos[i, 2])
+        pos2[i] = pos[i] + w * (pos[j] - pos[i])
+        if same.any():                                      # the face at the end keeps its own bit of the texture
+            uvs2[i] = uvs[i] + w * (uvs[j] - uvs[i])
+    return pos2, uvs2
+
+
+def fore_carriage(cannon, body):
+    """The carriage cut in two: {name: (positions, normals, uvs, triangles, materials)} of `turret`, which follows, and of
+    `fore` and `shafts`, which turn with the horse, in the unit's frame. The bed and the front of the two beams go with the front axle, cut above it, and two shafts reach the horse."""
+    p = cannon.part
+    pos, nrm = cannon.pos @ body[:3, :3].T + body[:3, 3], p["normals"] @ TO_STOCK.T @ body[:3, :3].T
+    parts = {"turret": [], "fore": [], "shafts": []}
+    beams = []
+    for k in range(cannon.piece.max() + 1):
+        if k == cannon.barrel:
+            continue
+        sel = np.where(cannon.piece == k)[0]
+        used, tris = np.unique(cannon.tris[sel], return_inverse=True)
+        q, n, uv, tris = pos[used], nrm[used], p["uvs"][used], tris.reshape(-1, 3)
+        mats = [p["materials"][p["tri_material"][i]] for i in sel]
+        if q[:, 2].min() > HITCH[2]:
+            parts["fore"].append((q, n, uv, tris, mats))
+        elif q[:, 2].max() > HITCH[2] and np.ptp(q[:, 2]) > 2.0:
+            beams.append((q, n, uv, tris, mats))
+            for name, front in (("turret", False), ("fore", True)):
+                cut, uv2 = cut_beam(q, n, uv, HITCH[2], front)
+                parts[name].append((cut, n, uv2, tris, mats))
+        else:
+            parts["turret"].append((q, n, uv, tris, mats))
+    start, end, thick = np.array(SHAFT[0]), np.array(SHAFT[1]), SHAFT[2]
+    for side, (q, n, uv, tris, mats) in zip((-1.0, 1.0), sorted(beams, key=lambda b: b[0][:, 0].mean())):
+        a, b = start * [side, 1, 1], end * [side, 1, 1]
+        z = (b - a) / np.linalg.norm(b - a)
+        x = np.cross([0, 1.0, 0], z)
+        x /= np.linalg.norm(x)
+        turn = np.stack([x, np.cross(z, x), z], 1)
+        ends = q[:, 2] > q[:, 2].mean()
+        flat = np.zeros((len(q), 3))
+        for on in (ends, ~ends):                            # each end of the beam becomes a small square
+            mid = (q[on, :2].min(0) + q[on, :2].max(0)) / 2
+            flat[on, :2] = np.sign(q[on, :2] - mid) * thick
+        parts["shafts"].append((flat @ turn.T + np.where(ends[:, None], b, a), np.round(n) @ turn.T, uv, tris, mats))
+    out = {}
+    for name, some in parts.items():
+        at = np.cumsum([0] + [len(s[0]) for s in some])
+        out[name] = tuple(np.concatenate([s[i] for s in some]) for i in range(3)) + (
+            np.concatenate([s[3] + o for s, o in zip(some, at)]), [m for s in some for m in s[4]])
     return out
 
 
@@ -106,6 +171,11 @@ def meshes(cannon, wheels, worlds, towed):
         out.append({"name": name, "bone": bone, "positions": cannon.pos[used] @ m[:3, :3].T + m[:3, 3],
                     "normals": nrm[used] @ m[:3, :3].T, "uvs": p["uvs"][used], "triangles": tris.reshape(-1, 3),
                     "materials": [p["materials"][p["tri_material"][i]] for i in sel]})
+    if towed:
+        for name, (q, n, uv, tris, mats) in fore_carriage(cannon, worlds[BODY]).items():
+            part = {"name": name, "bone": {"turret": BODY, "fore": FORE, "shafts": SHAFTS}[name], "positions": q, "normals": n, "uvs": uv,
+                    "triangles": tris, "materials": mats}
+            out[0 if name == "turret" else len(out):1 if name == "turret" else len(out)] = [part]
     w = gr2_parts.mesh_parts(wheels)[0]
     for name, bone in (("wheels", REAR), ("front_wheels", FRONT))[:2 if towed else 1]:
         size, m = np.array(WHEELS[bone]), worlds[bone]
@@ -114,7 +184,7 @@ def meshes(cannon, wheels, worlds, towed):
                     "normals": n / np.linalg.norm(n, axis=1, keepdims=True) @ m[:3, :3].T, "tangents": w["tangents"] @ m[:3, :3].T,
                     "uvs": w["uvs"], "triangles": w["triangles"], "materials": [w["materials"][i] for i in w["tri_material"]]})
     for m in out:
-        m["name"] = (PREFIX if towed else "") + m["name"]
+        m["name"] = PREFIX + m["name"]
     return out
 
 
@@ -127,6 +197,7 @@ class Moves:
         self.wheel = ga.Rig.of(gr2.load(rotating).root())
         self.clips = {k: ga.Animation.load(v) for k, v in clips.items()}
         self.tilt = self.body("combatidle", 0.0)[:3, :3]
+        self.towed = self.body("walk", 0.0)
 
     def seconds(self, clip):
         return self.clips[clip].duration
@@ -151,6 +222,8 @@ class Moves:
         muzzle = body @ frame(np.eye(3), self.cannon.muzzle)
         back = frame(np.stack([[-1.0, 0, 0], [0, 1.0, 0], [0, 0, -1.0]], 1), np.zeros(3))      # it looks out of the barrel
         return {ROOT: np.eye(4), HORSE: frame(np.eye(3), [0.0, 0.005, 2.33]), POINT: muzzle @ back, BODY: body, GUN: gun,
+                FORE: body @ np.linalg.inv(self.towed),      # the bed rocks and falls with the rest of the carriage
+                SHAFTS: body @ np.linalg.inv(self.towed),
                 REAR: body @ frame(rear, REAR_AT), FRONT: frame(np.eye(3) if front is None else front, HITCH)}
 
     def stands(self, t=0.0):
@@ -182,10 +255,28 @@ class Moves:
         turn = gp.axis_matrix((0, 1.0, 0), 180.0)
         body = frame(turn @ now[:3, :3] @ first[:3, :3].T @ turn.T @ at[:3, :3], at[:3, 3] + turn @ (now[:3, 3] - first[:3, 3]))
         spin = self.spin("death", t)
-        return self.pose(body, 0.0, spin, spin)
+        q = self.pose(body, 0.0, spin, spin)
+        w = min(max((t - DROP[0]) / (DROP[1] - DROP[0]), 0.0), 1.0) ** 2
+        q[SHAFTS] = self.dropped(q[FORE], w)
+        return q
+
+    @staticmethod
+    def dropped(fore, share):
+        """The shafts that share of their way down, about their end under the bed, until the other one is on the ground."""
+        hinge, tip = np.array([0.0, *SHAFT[0][1:]]), np.array([0.0, *SHAFT[1][1:]])
+
+        def at(angle):
+            turn = gp.axis_matrix((1.0, 0, 0), angle)
+            return fore @ frame(turn, hinge - turn @ hinge)
+        low, high = 0.0, 80.0
+        for _ in range(30):
+            mid = (low + high) / 2
+            low, high = (mid, high) if (at(mid) @ np.append(tip, 1.0))[1] > 2 * SHAFT[2] else (low, mid)
+        return at(share * low)
 
 
-BONES = ((ROOT, None), (POINT, ROOT), (HORSE, ROOT), (BODY, ROOT), (GUN, BODY), (REAR, BODY), (FRONT, ROOT))
+BONES = ((ROOT, None), (POINT, ROOT), (HORSE, ROOT), (BODY, ROOT), (GUN, BODY), (REAR, BODY), (FRONT, ROOT),
+         (FORE, ROOT), (SHAFTS, ROOT))
 
 
 def unit_model(cannon, wheels, moves, towed):
@@ -222,12 +313,12 @@ def write_clip(model, name, times, frames):
 
 
 def sections():
-    """The <linksection>s of the animation file: the horse's axle leads and the gun follows, bent at the hitch."""
+    """The <linksection>s of the animation file: the axle, the bed and the shafts turn with the horse, the gun follows."""
     def one(offset, names, constraint):
         return (f"<linksection><linkoffset>{offset:g}</linkoffset>"
                 + "".join(f"<linkcomponent>{PREFIX}{n}</linkcomponent>" for n in names)
                 + f"<linkconstraint>{constraint}</linkconstraint></linksection>")
-    return [one(0.1, ["front_wheels"], 0), one(-1.74, ["turret", "gun", "wheels"], 1)]
+    return [one(0.1, ["front_wheels", "fore", "shafts"], 0), one(-1.74, ["turret", "gun", "wheels"], 1)]
 
 
 def write_job(moves, out):

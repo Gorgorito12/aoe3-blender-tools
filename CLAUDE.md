@@ -98,7 +98,7 @@ venv/bin/python -I tools/boomerang_unit.py --src <the unit's uncompressed files>
 venv/bin/python -I tools/boomerang_catch.py --src <the same> --out <dir> [--catch <s>] [--length <s>]   # the thrower's reload: he catches it; then boomerang_unit with it as --reload-clip
 venv/bin/python -I tests/test_shoulder_launcher.py  # shoulder_launcher_unit: the least turn, the anim file, the clips' names
 venv/bin/python -I tools/shoulder_launcher_unit.py --game <copy> --out <dir> [--unit cohete|mussak] [--only walk,shot]   # a rocket launcher carried and fired from the shoulder
-venv/bin/python -I tests/test_armoured_cannon.py   # armoured_cannon_unit: the recoil's curve, the barrel found in a welded mesh, the sections, the anim file
+venv/bin/python -I tests/test_armoured_cannon.py   # armoured_cannon_unit: the recoil's curve, the barrel found in a welded mesh, a beam cut in two, the shafts that drop, the sections, the anim file
 venv/bin/python -I tools/armoured_cannon_unit.py --game <copy> --out <dir>   # the barrel recoils into the turret, the carriage bends in tow
 venv/bin/python -I tools/make_pray.py --game <copy> --out <dir> [--preview <png>] [--gifs <dir>]   # villager praying
 venv/bin/python -I tools/make_fanning.py --game <copy> --out <dir> [--sheet <png> --reference <png>] [--risks <png>]   # hammer fanning

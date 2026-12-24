@@ -67,6 +67,51 @@ class Barrel(unittest.TestCase):
         self.assertTrue((on >= 8).all() and (off < 8).all())
 
 
+class Beam(unittest.TestCase):
+    def setUp(self):
+        """A box from z = -3 to 1, with a corner for each face it has."""
+        pos, nrm, uvs = [], [], []
+        for axis in range(3):
+            for side in (0, 1):
+                for a in (0, 1):
+                    for b in (0, 1):
+                        at = [0, 0, 0]
+                        at[axis], at[(axis + 1) % 3], at[(axis + 2) % 3] = side, a, b
+                        pos.append((at[0], at[1], 4.0 * at[2] - 3.0))
+                        nrm.append(np.eye(3)[axis] * (2 * side - 1))
+                        uvs.append((at[2], at[0] + at[1]))
+        self.pos, self.nrm, self.uvs = np.array(pos, float), np.array(nrm, float), np.array(uvs, float)
+
+    def test_the_two_parts_meet_at_the_cut_and_stay_closed(self):
+        back, _ = ac.cut_beam(self.pos, self.nrm, self.uvs, 0.0, False)
+        front, _ = ac.cut_beam(self.pos, self.nrm, self.uvs, 0.0, True)
+        self.assertEqual((back[:, 2].min(), back[:, 2].max()), (-3.0, 0.0))
+        self.assertEqual((front[:, 2].min(), front[:, 2].max()), (0.0, 1.0))
+        np.testing.assert_allclose(back[:, :2], self.pos[:, :2])
+        np.testing.assert_allclose(front[:, :2], self.pos[:, :2])
+
+    def test_the_texture_does_not_stretch(self):
+        cut, uvs = ac.cut_beam(self.pos, self.nrm, self.uvs, 0.0, False)
+        sides = self.nrm[:, 2] == 0
+        np.testing.assert_allclose(uvs[sides, 0], (cut[sides, 2] + 3.0) / 4.0)
+
+
+class Shafts(unittest.TestCase):
+    def tip(self, share, fore):
+        return (ac.Moves.dropped(fore, share) @ np.array([0.0, *ac.SHAFT[1][1:], 1.0]))[1]
+
+    def test_they_drop_until_their_ends_are_on_the_ground(self):
+        for lift in (0.0, 0.2):
+            fore = ac.frame(np.eye(3), [0.0, lift, 0.0])
+            self.assertAlmostEqual(self.tip(0.0, fore), ac.SHAFT[1][1] + lift)
+            self.assertAlmostEqual(self.tip(1.0, fore), 2 * ac.SHAFT[2], places=3)
+            self.assertGreater(self.tip(0.5, fore), 2 * ac.SHAFT[2])
+
+    def test_they_stay_hinged_to_the_bed(self):
+        hinge = np.array([0.0, *ac.SHAFT[0][1:], 1.0])
+        np.testing.assert_allclose(ac.Moves.dropped(np.eye(4), 1.0) @ hinge, hinge, atol=1e-9)
+
+
 class AnimFile(unittest.TestCase):
     def setUp(self):
         self.text = ac.anim_file("units\\some\\folder")
@@ -83,10 +128,10 @@ class AnimFile(unittest.TestCase):
             self.assertEqual(anims[name].find("component").text, ac.CLIPS[clip][0])
             self.assertEqual(anims[name].find("attach") is not None, clip in ac.LEADS, name)
 
-    def test_the_piece_behind_the_hitch_is_every_mesh_but_the_front_wheels(self):
+    def test_the_piece_behind_the_hitch_is_every_mesh_but_the_fore_carriage(self):
         for part in self.root.findall("component"):
             lead, late = part.findall("linksection")
-            self.assertEqual([c.text for c in lead.findall("linkcomponent")], ["towed_front_wheels"])
+            self.assertEqual([c.text for c in lead.findall("linkcomponent")], ["towed_front_wheels", "towed_fore", "towed_shafts"])
             self.assertEqual({c.text for c in late.findall("linkcomponent")}, {"towed_turret", "towed_gun", "towed_wheels"})
             self.assertEqual((lead.find("linkconstraint").text, late.find("linkconstraint").text), ("0", "1"))
 

@@ -613,7 +613,8 @@ compiled (`.xml.xmb`, plain `X1`, inside the art archives); mods ship plain XML.
   every frame, one after the other: the falconet has three, and with a single one a gun stays three times as
   far behind. Judge the angle at a normal frame rate: at 1000 frames a second it hardly bends. The game keeps the sections of the component the unit is
   **created** with (the first of ours) and never those of the one an anim switches to: put them there, and
-  give the meshes names no other model of the unit has, or that one bends too.
+  give the meshes names no other model of the unit has, or that one bends too. Give the model that unhitches the
+  same names on purpose when the piece may still be bent then, or it jumps straight in one frame.
 - A **prop** (measured on `nuggets\bear_campsite`, `objects\el_dorado`, `nuggets\abandoned_cabin`):
   no construction stages, no submodel, no BuildingCompletion; one component with the model and
   a decal (a ground texture or the selection square), one `Idle` anim; a death model and a `Death`
