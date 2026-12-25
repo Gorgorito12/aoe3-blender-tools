@@ -75,6 +75,9 @@ RISE_VERSION = 2
 RISE_POINTS = 16          # the rise's poses, at lift 1/16 .. 16/16
 RUMP_FIRST = 12.0         # degrees the rump leads the chest at mid-rise (it rises hind legs first)
 HOOF_CLEAR = 0.015        # metres a hoof's lowest point keeps above the ground while it rises or settles
+HIND_CLEAR = 0.05         # and a hind hoof this much more at mid-rise: a turn that ends mid-stride settles with
+#                           the stride's offset over these poses, which drives its hind heel down
+LYING_END = 0.32          # the kneeling camel's hocks behind its torso (the reason is in the job)
 SETTLE_MODE = {"body": "offset", "gunner": "offset"}  # how each part settles from a turn that ends mid-step: the
                                                       # DLL's offset rule ("blend" was tried for the walking gunner)
 WALK_CLIP = "range\\march_rifleman"  # the game's walk the tools put on this gunner on foot (arms swinging free);
@@ -531,8 +534,9 @@ class Author:
                     h = c[2] + s
                     frames[h] = W[h].copy()
                     frames[h][:3, :3] = flex(self.P_k[h][:3, :3], self.H[h][:3, :3], self.side, lift)
+            room = {h: HOOF_CLEAR + (HIND_CLEAR * math.sin(math.pi * lift) if h.startswith(BACK[2]) else 0.0) for h in frames}
             for _ in range(3):
-                targets = {h: (f, HOOF_CLEAR - float(cam.part_points(W, [h])[:, 1].min())) for h, f in frames.items()}
+                targets = {h: (f, room[h] - float(cam.part_points(W, [h])[:, 1].min())) for h, f in frames.items()}
                 W = self.legs(W, targets)
                 frames = {h: W[h].copy() for h in frames}
                 knees = min(float(cam.part_points(W, [b + s])[:, 1].min()) for s in (" lt", " rt")
@@ -1023,11 +1027,12 @@ def job_for(author, clips, rider_model):
     for name, (paths, length) in clips.items():
         jc[name] = {"anims": paths, "duration": round(length, 6), "loop": False, "lying": "ends", "ground_speed": 0.0}
         deg = int(name.split("_")[1])
+        jc[name]["limits"] = {"lying_end": LYING_END}
         if deg % int(STEP):     # it ends mid-stride: the DLL's settle rule (see the RISE notes)
-            jc[name]["limits"] = {"sink": 0.10}
+            jc[name]["limits"]["sink"] = 0.11
     # today's deployed clips, which the turn plays over: what of theirs a turn shows is theirs
     jc["deployed (today)"] = {"anims": {"camel": u.clip_paths[0], "gun": u.clip_paths[1], "rider": u.clip_paths[2]},
-                              "loop": True, "ground_speed": 0.0}
+                              "loop": True, "ground_speed": 0.0, "limits": {"lying_end": LYING_END}}
     grips = []
     if u.arms:          # he lets go of the long handles to walk, and takes them again: judged at the ends only
         for name, (_paths, length) in clips.items():
@@ -1042,17 +1047,16 @@ def job_for(author, clips, rider_model):
             "capsules": [{"name": "camel body", "a": "camel:hs bone pelvis", "b": "camel:hs bone chest", "radius": 0.45},
                          {"name": "camel neck", "a": "camel:hs bone neck upper", "b": "camel:hs bone head", "radius": 0.13}],
             "speed_exempt": ["rider:bip01 prop1", "rider:bip01 prop2"],
-            "speed_limits": {"camel:hs bone tail_01": 2000.0} | {
+            "speed_limits": {
                 f"camel:hs bone {b}": 2000.0 for b in ("forearm lt", "forearm rt", "hoof back lt", "hoof back rt")},
-            "reasons": {"tail speed 2000": "the tail is not in the turn's poses: the deployed clip plays on under the "
-                                           "turn, and its own tail flick turns 1817 deg/s at 0.27 s of its 2 s loop "
-                                           "(the clip 'deployed (today)' in this job shows it)",
+            "reasons": {"lying end 0.32": "the hocks lie 13 cm behind the rump's skin, which hangs from the hip bones the "
+                                          "rule does not count as the torso (make_zamburak.LYING_END)",
                         "forearm and hind hoof speed 2000": "a turn that ends mid-swing (75 degrees) settles with "
                                                     "a diagonal pair still lifted 22 cm: those legs come down and "
                                                     "fold into the kush in the 0.45 s settle, the front forearm and "
                                                     "the hind hoof turning 1540 deg/s; every whole-step turn stays "
                                                     "under 1500",
-                        "settle sink 0.10 (turns not a multiple of STEP)": "a turn that does not end on a whole step "
+                        "settle sink 0.11 (turns not a multiple of STEP)": "a turn that does not end on a whole step "
                             "(75, 90 degrees) settles from mid-stride by the DLL's rule: each of the gunner's bones "
                             "takes the lift's share of its offset from the step's first point over the rise's pose; "
                             "the striding legs' offset over the pose turning back to the gun puts a heel or toe up to "

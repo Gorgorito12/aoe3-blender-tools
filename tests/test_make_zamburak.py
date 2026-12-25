@@ -227,6 +227,21 @@ class FuseParticles(unittest.TestCase):
         for n, _s, _f in mz.MUZZLE_FX:
             self.assertIn(f"<attach a=\"{n}\" frombone=\"bone_launchpoint\" tobone=\"bone_launchpoint\"", gun)
 
+    def test_the_clips_of_one_name_share_one_anim_in_the_same_order(self):
+        """Of two <anim> of one name the game keeps the last alone: three bored clips were one in game."""
+        import re
+        files = mz.anim_files({"folder": "f", "name": "z"}, _BuiltStub.all(), "")
+        order = {}
+        for name, text in files.items():
+            blocks = re.findall(r"^\t<anim>\n\t\t(\w+)\n(.*?)^\t</anim>", text, re.S | re.M)
+            names = [n for n, _b in blocks]
+            self.assertEqual(len(names), len(set(names)), name)
+            order[name] = {n: re.findall(r"<file>(.*?)</file>", b) for n, b in blocks}
+        for n, clips in mz.ANIMS:
+            for name in files:
+                self.assertEqual(order[name][n], [f"f\\{c}" for c in clips], (name, n))
+        self.assertEqual(len(order["z.xml"]["Bombard_bored"]), 3)
+
     def test_a_missing_field_is_refused(self):
         import xmbedit
         bare = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<particlefile>\n<emitter/>\n</particlefile>\n"

@@ -380,6 +380,10 @@ in game (test T0 in `docs/game-test.md`).
   a rider standing beside the horse is written in that bone's frame at each moment of the horse
   animation played with it (`make_dismount.py` does), and each pair of animations has one length
   (it writes a horse clip when the rider's is not a whole number of the horse's).
+- **Several clips of one animation** (**measured** in game memory, 2026-12-24): they go in one `<anim>`, an
+  `<assetreference type="GrannyAnim">` each, with an optional `<weight>` (1 without it), and the game picks one at
+  random by weight each time. Of several `<anim>` of the same name it keeps only the last. A piece hung with
+  `syncanims="1"` lists its own in the same order, as the stock riders and horses do.
 - **A model per animation** (**measured** in the stock anim files): an `<anim>` names the
   `<component>` it shows, and a file may define several. The cannon, culverin, falconet, great
   bombard and rocket switch to a stripped model for their Bombard animations, the ships to a

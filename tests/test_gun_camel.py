@@ -336,10 +336,94 @@ class Rhythm(unittest.TestCase):
 
     def test_every_clip_names_its_length(self):
         for variant, clips in gc.CLIPS.items():
-            names = [c["anim"] for c in clips]
+            self.assertEqual(len(clips), len({c["name"] for c in clips}), variant)
+            names = [c["anim"] for c in clips if not c["anim"].endswith("bored")]     # the game picks among the bored ones
             self.assertEqual(len(names), len(set(names)), variant)
             for c in clips:
                 self.assertTrue(("camel" in c) or ("borrow" in c) or ("still" in c and "length" in c), c)
+
+
+class LyingDown(unittest.TestCase):
+    """The camel's own way down and up, its fall and its rider's gestures (2026-12-24)."""
+
+    def test_down_starts_standing_and_ends_lying_and_up_the_other_way(self):
+        ch = gc.Camel._channel
+        for table, first, last in ((gc.Camel.LIE, 0.0, 1.0), (gc.Camel.RISE, 1.0, 0.0)):
+            length = gc.Camel.LIE_LENGTH if table is gc.Camel.LIE else gc.Camel.RISE_LENGTH
+            for name, keys in table.items():
+                times = [t for t, _v in keys]
+                self.assertEqual(times, sorted(times), name)
+                self.assertLessEqual(times[-1], length, name)
+                if name in ("look", "bump"):            # there and back
+                    self.assertEqual((ch(keys, 0.0), ch(keys, length)), (0.0, 0.0), name)
+                else:
+                    self.assertEqual((ch(keys, 0.0), ch(keys, length)), (first, last), name)
+
+    def test_the_front_kneels_before_the_rump_goes_down(self):
+        lie = gc.Camel.LIE
+        self.assertLess(lie["kneel"][-1][0], lie["hl"][0][0])
+
+    def test_a_gesture_starts_and_ends_at_rest(self):
+        self.assertEqual(set(gc.ACT_KEYS), set(gc.ACT_BODY))
+        for name, keys in gc.ACT_KEYS.items():
+            self.assertEqual((keys[0], keys[-1]), ((0.0, "rest"), (1.0, "rest")), name)
+        for name, keys in gc.ACT_BODY.items():
+            for k in (keys[0], keys[-1]):
+                self.assertEqual(tuple(k[1:]), (0, 0, 0, 0), name)
+
+    def test_an_act_of_the_lying_camel_starts_and_ends_at_rest(self):
+        for name, act in gc.LIFE.items():
+            for part in ("neck", "head", "tail"):
+                keys = act[part]
+                times = [k[0] for k in keys]
+                self.assertEqual(times, sorted(times), (name, part))
+                self.assertEqual((times[0], times[-1]), (0.0, act["length"]), (name, part))
+                self.assertFalse(any(keys[0][1:]) or any(keys[-1][1:]), (name, part))
+            for when, count in act["chew"]:
+                self.assertLess(when + 0.42 * count, act["length"], name)
+            for when, seconds, _deg in act.get("shake", ()):
+                self.assertLess(when + seconds, act["length"], name)
+            self.assertEqual(round(act["length"] * 30, 2) % 1, 0.0, name)       # whole frames
+
+    def test_the_bored_clips_keep_the_gun_at_its_rest(self):
+        """turretArc brings the gun home in a clip whose name holds "deploy"; each needs an act of the camel's."""
+        bored = [c for c in gc.CLIPS["B"] if c["anim"] == "Bombard_bored"]
+        self.assertEqual(len(bored), 3)
+        for c in bored:
+            self.assertIn("deploy", c["name"])
+            self.assertEqual(c["length"], gc.LIFE[c["life"]]["length"])
+
+    def test_the_gunner_looks_at_his_camel_and_back(self):
+        self.assertEqual(gc.watching(1.0, None), 0.0)
+        self.assertEqual([gc.watching(t, (1.0, 3.0)) for t in (0.0, 1.0, 2.0, 3.0, 3.5)], [0.0, 0.0, 1.0, 1.0, 0.0])
+        ahead, left = np.array([0.0, 0.0, 1.0]), np.array([1.0, 0.0, 0.0])
+        np.testing.assert_allclose(gc.unit(gc.turned_to(ahead, left, 0.5)), (math.sqrt(0.5), 0.0, math.sqrt(0.5)), atol=1e-9)
+
+    def test_the_tail_hangs_whatever_the_clip_does_with_its_bone(self):
+        """The gallop lifts a horse's tail 80 degrees; this one is a stiff board and may swing a third of that."""
+        class Rig:
+            names = ["HS Bone Pelvis", gc.TAIL]
+
+            def rest_worlds(self):
+                return [np.eye(4), gc.tr((0.0, 0.0, -0.5))]
+        cam = gc.Camel.__new__(gc.Camel)
+        cam.rig = Rig()
+        hips = gc.tr((0.0, 1.0, 0.0))
+        for lifted in (0.0, 20.0, 80.0, 100.0):
+            tail = hips @ gc.tr((0.0, 0.1, -0.5))
+            tail[:3, :3] = gc.axis_matrix(np.array([1.0, 0.0, 0.0]), lifted)
+            P = cam.hung_tail({"hs bone pelvis": hips, gc.TAIL: tail})
+            shown = math.degrees(math.acos(min(1.0, float(P[gc.TAIL][1, 1]))))
+            self.assertAlmostEqual(shown, lifted / (1.0 + lifted / gc.Camel.TAIL_SOFT), places=4)
+            np.testing.assert_allclose(P[gc.TAIL][:3, 3], (0.0, 1.0, -0.5), atol=1e-9)     # its root stays on the rump
+
+    def test_a_frame_is_mixed_the_short_way(self):
+        A, B = np.eye(4), np.eye(4)
+        B[:3, :3] = gc.axis_matrix(np.array([0.0, 1.0, 0.0]), 90.0)
+        B[:3, 3] = (2.0, 0.0, 0.0)
+        M = gc.frame_mix(A, B, 0.5)
+        np.testing.assert_allclose(M[:3, 3], (1.0, 0.0, 0.0), atol=1e-9)
+        np.testing.assert_allclose(M[:3, :3], gc.axis_matrix(np.array([0.0, 1.0, 0.0]), 45.0), atol=1e-6)
 
 
 class Refusals(unittest.TestCase):

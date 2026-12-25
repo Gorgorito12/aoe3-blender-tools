@@ -6,6 +6,20 @@ three together).
 
 ## Unreleased
 
+- `tools/make_gun_camel.py` and `tools/make_zamburak.py`, a second look at both camels. The camel lies down and
+  gets up its own way (`Camel.lie_down`, `Camel.get_up`: on its front knees first, then the rump), its hooves where
+  the standing clips have them, in place of the bighorn sheep's clips; lying, its rump and thighs are on the ground
+  and its tail, which was skinned to the pelvis and never moved, has its own bone and hangs from it (`hung_tail`).
+  Lying, it is alive (`LIFE`): an idle of 8 s in which it chews, breathes and looks about, three bored ones (it looks
+  at its gunner, lays its chin on the ground, shakes off flies) and a start at each shot. Killed lying down it falls
+  on its side (`Camel.fall_over`). The gatling has a bored and a cheer clip in both variants, mounted and on foot; its gunner
+  holds the gun's own crank all round the arc, so the dropped crank, the slanted shaft and the traverse bar are no
+  longer made (`--handles` still builds them). The zamburak's rider moves in the bored clips, his cheers start and
+  end in the idle's pose, his hands no longer cross from clip to clip, and the linstock of the dead model lies on
+  the ground instead of hanging in the air. Leaning a rider no longer swings his legs, whose bones hang from his
+  spine. Clips of one name go in one `<anim>`: the game keeps only the last of several, so the zamburak showed one of
+  its three bored clips and one of its four cheers. Tests: `tests/test_gun_camel.py` (`LyingDown`),
+  `tests/test_make_zamburak.py`.
 - `check_anim`'s `stretch` (`aoe3game/skin_stretch.py`): a small piece of a human figure's skin torn away
   from the rest, as a vertex on the wrong bone is; its limit is measured on 8,311 of the original game's
   clips (`docs/animation-rules.md`, "Torn skin"). `tools/check_skin.py --poses [--sheet]` asks the same of a

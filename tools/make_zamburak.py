@@ -922,14 +922,17 @@ LIMBERED = [  # (our name, the anim it plays under, the camel's own clip, the ri
     ("bored_b", "Bored", mgc.ZAMB + "zamburak_camel_idle03", None, 0.0, False),
     ("bored_c", "Bored", mgc.ZAMB + "zamburak_camel_idle06", None, 0.0, False),
 ]
-# Cheer: today's rider cheers, unchanged, each on one of the camel's idles of the same length (the
+# Bored: what the rider does (make_gun_camel.ACT_KEYS), one gesture per clip (2026-12-24: only the camel moved)
+ACTS = {"bored_a": "bored", "bored_b": "nape", "bored_c": "stretch"}
+CHEER_IN, CHEER_OUT = 0.45, 0.50        # the cheer from the idle's pose and back to it (seconds)
+# Cheer: today's rider cheers, each on one of the camel's idles of the same length (the
 # 3.67 s cheer H on idle03 played a little faster); the camel clips written with the rider's bone held
 # and its head kept off the barrel
 CHEERS = [("cheer_a", mgc.ZAMB + "zamburak_camel_idle02", mgc.LIB + "cavalry\\sword_cheer_F"),
           ("cheer_b", mgc.ZAMB + "zamburak_camel_idle03", mgc.LIB + "cavalry\\sword_cheer_H"),
           ("cheer_c", Z_IDLE, mgc.LIB + "cavalry\\sword_bored_A"),
           ("cheer_d", mgc.ZAMB + "zamburak_camel_idle06", mgc.LIB + "cavalry\\sword_cheer_E")]
-UNLIMBER, LIMBER_T, DEPLOYED, FIRE, RELOAD, DEATH_B = 6.3333, 5.1667, 2.0, 2.0, 3.0, 3.0
+UNLIMBER, LIMBER_T, DEPLOYED, FIRE, RELOAD, DEATH_B = 6.3333, 5.1667, mgc.LIFE["idle"]["length"], 2.0, 3.0, 3.0
 # The shot (z-fuse script, 2026-11-26: the artist asked for a longer fuse, more recoil, fuse sparks):
 # the hot tip on the vent at TOUCH, held there until TOUCH_END, the fuse burns FUSE seconds, the
 # shot at SHOT; the muzzle jumps KICK degrees, the lying camel rocks ROCK degrees away from the shot
@@ -1299,7 +1302,8 @@ class ZUnit:
         for t in times:
             tt = min(max(float(t) - start, 0.0), anim.duration)
             if tt not in cache:
-                cache[tt] = cam.fix_hang(cam.grounded(anim, [tt])[0])
+                own = {mgc.B_DOWN: cam.lie_down, mgc.B_UP: cam.get_up}.get(rel)     # the camel's own way
+                cache[tt] = cam.fix_hang(own(tt) if own else cam.grounded(anim, [tt])[0])
             poses.append(cache[tt])
         return poses, anim, cam.hang_scale(poses[0], cam.borrowed_scales(anim))
 
@@ -1373,9 +1377,34 @@ class ZUnit:
                              for i in range(m)])
             bend = np.r_[bend, bend[0]]
         else:
-            bend = np.array([max(need[j] * kernel[j - i + half] for j in range(max(0, i - half), min(len(need), i + half + 1)))
-                             for i in range(len(need))])
+            # (a clip played once starts and ends in the idle's pose: a bend needed sooner than the easing
+            # is long takes the time there is)
+            n = len(need)
+
+            def share(i, j):
+                room = j if i < j else n - 1 - j
+                return ease(1.0 - abs(i - j) / room) if i != j and 0 < room < half else kernel[j - i + half]
+            bend = np.array([max(need[j] * share(i, j) for j in range(max(0, i - half), min(n, i + half + 1))
+                                 if i == j or abs(i - j) <= (j if i < j else n - 1 - j) or not 0 < (j if i < j else n - 1 - j) < half)
+                             for i in range(n)])
         return [cam.lower_head(P, float(a)) if a > 0 else P for P, a in zip(poses, bend)], float(bend.max())
+
+    # his gestures (make_gun_camel.Unit's, shared with the gatling's rider)
+    body_axes, _between, gesture = mgc.Unit.body_axes, staticmethod(mgc.Unit._between), mgc.Unit.gesture
+    act_body, act_goal, act_look = mgc.Unit.act_body, mgc.Unit.act_goal, mgc.Unit.act_look
+    HEAD_BONES = ("hs bone neck lower", "hs bone neck upper", "hs bone head", "hs bone jaw", "hs bone ear left", "hs bone ear right")
+
+    def from_idle(self, poses, times, secs=0.55):
+        """A standing clip of the camel begun and ended with its head where the idle has it (idle03 begins 20 cm
+        away): the neck and the head eased from there and back over `secs`."""
+        cam = self.camel
+        S = cam._stand_and_kush()[0]
+        L = float(times[-1])
+        out = []
+        for t, P in zip(times, poses):
+            w = ease(float(t) / secs) * ease((L - float(t)) / secs)
+            out.append(cam._between_poses(P, S, P, self.HEAD_BONES, w) if w < 1.0 else P)
+        return out
 
     def limbered(self, name, anim_name, rel, gait, reins_only, look=None):
         cam = self.camel
@@ -1384,19 +1413,29 @@ class ZUnit:
         b = Built(name, anim_name, times)
         poses, anim, scales = self.camel_own(rel, times)
         fr = self.gun_frames(self.limber)
+        act = ACTS.get(name)
+        if act:
+            poses = self.from_idle(poses, times)
         poses, b.head_bend = self.keep_head_clear(poses, times, fr, loop=name in LOOPS)
         for t, P in zip(times, poses):
             u = t / length
             R = self.seated(P, t if not gait else 0.0, length if not gait else None)
             if gait:
                 R = self.fwd_lean(R, gait * math.sin(4 * math.pi * u))
+            if act:
+                R = self.act_body(R, act, u)
             goals = {"r": self.reins(R, P, "r"),
                      "l": self.reins(R, P, "l") if reins_only else self.cascabel(P, fr)}
+            if act:
+                goals["r"] = self.act_goal(R, act, u, ("world",) + tuple(goals["r"]))[1:]
             R = self.hands(R, goals, b, True)
-            R = self.look(R, self.gaze_limbered(R, P, fr, t, look))
+            at = self.gaze_limbered(R, P, fr, t, None if act else look)
+            R = self.look(R, self.act_look(R, act, u, at) if act else at)
             b.camel.append(P)
             b.gun.append(dict(fr, linstock=self.d.linstock_rest()))
             b.rider.append(R)
+        if act:
+            b.rider = limit_arm_rates(self.rider.rig, b.rider, 1400.0)
         b.camel_src = (anim, scales)
         return b
 
@@ -1942,17 +1981,29 @@ class ZUnit:
         b = Built(name, "Cheer", times)
         canim = cam.anim(camel_rel)
         k = canim.duration / anim.duration
-        poses = [cam.fix_hang(cam.pose(canim, float(t) * k)) for t in times]
+        poses = self.from_idle([cam.fix_hang(cam.pose(canim, float(t) * k)) for t in times], times)
         fr = self.gun_frames(self.limber)
         b.camel, b.head_bend = self.keep_head_clear(poses, times, fr)
         b.gun = [dict(fr, linstock=self.d.linstock_rest())] * len(times)
         b.rider = [self.rider.seated(anim, float(t), rigid(P[cam.rider_bone]), square=False)
                    for t, P in zip(times, b.camel)]
+        # from the idle's seat and hands and back to them (his sword arm was up from the first frame to the
+        # last: 1.47 m from the reins, crossed in the game's quarter of a second between clips)
+        from aoe3game.gr2_pose import blend
+        rests = []
+        for t, P in zip(times, b.camel):
+            R = self.seated(P)
+            rests.append(self.look(self.hands(R, {"r": self.reins(R, P, "r"), "l": self.cascabel(P, fr)}, b, True),
+                                   self.gaze_limbered(R, P, fr, 0.0, None)))
+        # the cheer itself kept clear of the breech, then eased from the rest and back to it
         b.rider, b.chest_back = self.keep_chest_clear(b.rider, b.camel, fr)
         b.rider, b.arm_moved = self.keep_arms_clear(b.rider, b.camel, fr)
-        moved = b.arm_moved or b.chest_back
+        L = float(times[-1])
+        w = [ease(float(t) / CHEER_IN) * ease((L - float(t)) / CHEER_OUT) for t in times]
+        b.rider = [R if k >= 1.0 else blend(self.rider.rig, S, R, k) for R, S, k in zip(b.rider, rests, w)]
+        b.rider = limit_arm_rates(self.rider.rig, b.rider, 1450.0)
         b.camel_src = (canim, cam.hang_scale(b.camel[0], cam._scales[id(canim)]))
-        b.stock_rider = None if moved else rel     # moved: written as a clip of ours
+        b.stock_rider = None
         return b
 
     def rider_gap(self, R, P, fr):
@@ -2074,6 +2125,8 @@ class ZUnit:
         out["unlimber"] = v2.unlimber()
         out["limber"] = v2.limber()
         out["deployed"] = v2.deployed()
+        for name in ("deployed_bored_a", "deployed_bored_b", "deployed_bored_c"):
+            out[name] = v2.deployed(clip=name)
         out["fire"] = v2.fire()
         out["reload"] = v2.reload()
         out["death"] = v2.death()
@@ -2237,10 +2290,13 @@ HOOVES = [{"name": "hoof front left", "bone": "HS Bone Hoof Frnt Lt"}, {"name": 
 LOOPS = ("idle", "walk", "jog", "run", "deployed")
 MOVES = ("walk", "jog", "run")
 AHEAD_MIN = -0.10         # a palm at most this far behind its shoulder (metres; the deaths aside)
+AHEAD_OWN = {"unlimber": -0.18, "limber": -0.18, "bored_b": -0.25}     # (the reasons are in the job)
+LYING_END = 0.32         # the kneeling camel's hocks behind its torso (the reason is in the job)
 # the unlimbered clips (the gun's bone_turret follows its yaw in them), and the names their files and
 # animations take: turretArc keeps the gun at its rest while a clip whose name holds "deploy", "reload"
 # or "death" plays, so the unlimber and the limber are named as a deploy and an undeploy
-UNLIMBERED = ("unlimber", "limber", "deployed", "fire", "reload", "death")
+UNLIMBERED = ("unlimber", "limber", "deployed", "fire", "reload", "death", "deployed_bored_a", "deployed_bored_b",
+              "deployed_bored_c")
 FILE_TAGS = {"unlimber": "deploy", "limber": "undeploy"}
 
 
@@ -2282,14 +2338,16 @@ def write_checks(folder, check, game, unit, built, gun_path, camel_path, dead_pa
             # heel comes against the flank, inside the body's rough capsule (radius 0.45) by 21 cm: the
             # pictures show it on the skin, not in it
             c["limits"] = {"look_yaw": 85.0, "penetration": 0.22}
+        if name in UNLIMBERED:
+            c.setdefault("limits", {})["lying_end"] = LYING_END
         if name == "fire":
             # the shot rocks the kneeling camel ROCK degrees onto its far knees for 0.3 s (the user,
             # 2026-11-26: a visible recoil): its near side, belly and knees, lifts with it
-            c["limits"] = {"lying_belly": 0.08, "lying_knee": 0.30}
+            c["limits"].update({"lying_belly": 0.08, "lying_knee": 0.30})
         if name == "death":
-            c["limits"] = {"look_yaw": 115.0, "look_pitch_down": 80.0, "look_pitch_up": 80.0,
+            c["limits"] = {"lying_end": LYING_END, "look_yaw": 115.0, "look_pitch_down": 80.0, "look_pitch_up": 80.0,
                            "angular_speed": 2000.0, "sink": 0.30, "slide": 0.30, "penetration": 0.30, "cross": 0.40}
-        if name not in ("unlimber", "limber", "deployed", "fire", "reload", "death"):
+        if name not in UNLIMBERED:
             c["routes"] = {"linstock": {"start": "ring", "end": "ring"}}
         if name == "reload":
             c["routes"] = {"charge": {"start": "hidden", "end": "hidden"}, "ball": {"start": "hidden", "end": "hidden"}}
@@ -2339,6 +2397,9 @@ def write_checks(folder, check, game, unit, built, gun_path, camel_path, dead_pa
     living = [n for n in clips if n != "death"]
     ahead = [{"name": f"{'right' if s == 'r' else 'left'} palm not behind his shoulder", "clips": living,
               "point": hand[s], "of": f"rider:bip01 {s} upperarm", "min": AHEAD_MIN} for s in ("r", "l")]
+    for a in ahead:             # the clips with a reach of their own (AHEAD_OWN)
+        a["clips"] = [n for n in living if n not in AHEAD_OWN]
+    ahead += [dict(a, clips=[n], min=v) for a in ahead for n, v in AHEAD_OWN.items() if n in living]
     job = {"fps": FPS, "ground": 0.0, "actors": actors, "clips": clips,
            "mounts": [{"name": "the fork in its socket", "part": "gun:bone_yaw",
                        "mount": {"bone": "camel:hs bone chest", "at": "gun:bone_yaw"}},
@@ -2384,6 +2445,12 @@ def write_checks(folder, check, game, unit, built, gun_path, camel_path, dead_pa
                                                                         "fast, its toes go through the ground (26 cm at "
                                                                         "0.13 s, 23 cm at 1.40 s) and its legs cross "
                                                                         "(30 cm at 0.77 s) as the body drops",
+                       "lying end 0.32": "the hocks lie 13 cm behind the rump's skin, as a kneeling camel's do; that skin "
+                                         "hangs from the hip bones, which the rule does not count as the torso "
+                                         "(it measured to the tail's tip until the tail got its own bone)",
+                       "palms, unlimber and limber -0.18": "he leans back against the tilt of the camel's back, his "
+                                                           "hand low on the reins",
+                       "palms, bored_b -0.25": "he rubs the back of his neck",
                        "palms -0.10": "a palm at most 10 cm behind its shoulder: today's rider cheer H holds one "
                                       "6.5 cm behind"},
            "removed": dict(REMOVED)}
@@ -2668,12 +2735,32 @@ class V2:
         across = unit(np.cross(Y, ax))
         return palm + side_off * across, fin, nor
 
-    def lean_seated(self, R, t, t0):
-        """The lean as the camel lies down (from t0) or rises: back 15 as the front drops, forward 10."""
-        if t < t0 or t > t0 + 3.33:
-            return R
-        k = t - t0
-        return self.u.fwd_lean(R, -15.0 * span(k, 0.3, 1.6) + 25.0 * span(k, 1.6, 3.0) - 10.0 * span(k, 3.0, 3.33))
+    def lean_seated(self, R, P):
+        """His back held toward upright against the camel's tilt as it lies down or rises."""
+        ahead = float((rigid(P[self.u.camel.rider_bone])[:3, :3] @ Z)[1])
+        return self.u.fwd_lean(R, mgc.Unit.TILT_SHARE * math.degrees(math.asin(max(-1.0, min(1.0, ahead)))))
+
+    def first_grip(self):
+        """The places his palm takes on the staff at his station: the shot's (Round2.touch), so the idle, the
+        reload and the walks end and start with the hand where the shot has it."""
+        if getattr(self, "_lock0", None) is None:
+            u = self.u
+            keep_, used_ = getattr(u, "_locks", None), getattr(u, "_used", set())
+            u._locks, u._used = {}, set()
+            self.r2.touch(REST_YAW, stand_yaw=REST_YAW)
+            u.grip_on(self.S0, self.W0, self.G, "r")
+            self._lock0 = dict(u._locks)
+            u._locks, u._used = keep_, used_
+        return self._lock0
+
+    def grip_as_first(self, R, W):
+        """His right palm on the staff `W` in the places of first_grip."""
+        u = self.u
+        keep_ = u._locks
+        u._locks = dict(self.first_grip())
+        g = u.grip_on(R, W, self.G, "r")
+        u._locks = keep_
+        return g
 
     # -- the unlimber (6.67 s) and the limber (5.5 s)
 
@@ -2693,7 +2780,7 @@ class V2:
             fr = u.gun_frames({"yaw": yaw, "pitch": lim["pitch"] * (1 - span(t, 3.83, 4.40))})
             ring = u.ring(P)
             if t < 4.73:
-                R = self.lean_seated(u.seated(P), t, 0.0)
+                R = self.lean_seated(u.seated(P), P)
             elif t < 5.63:
                 R = u.climb(keys, (t - 4.73) / 0.90)
             else:
@@ -2711,7 +2798,11 @@ class V2:
             reins_r, reins_l = u.reins(R, P, "r"), u.reins(R, P, "l")
             goals = {}
             goals["r"] = reins_r if t < 3.33 else u.blend_goal(reins_r, u.grip_on(R, W, self.G, "r"), span(t, 3.33, 3.43), 0.04)
-            if t < 3.73:
+            if t > 5.65:            # walking to his station, the palm goes round the staff to where he will hold it
+                goals["r"] = u.blend_goal(goals["r"], self.grip_as_first(R, W), span(t, 5.65, 6.50))
+            if t < 0.45:            # riding, his left hand is on the cannon: he takes the reins as it lets itself down
+                goals["l"] = u.blend_goal(u.cascabel(P, fr), reins_l, span(t, 0.0, 0.45), 0.05)
+            elif t < 3.73:
                 goals["l"] = reins_l
             elif t < 4.25:
                 goals["l"] = u.blend_goal(reins_l, u.cascabel(P, fr), span(t, 3.73, 3.83), 0.04)
@@ -2740,7 +2831,8 @@ class V2:
             b.camel.append(P)
             b.gun.append(dict(fr, linstock=u.staff_design(P, W)))
             b.rider.append(R)
-        self.keep(b, 3.43, UNLIMBER2, "r")
+        self.keep(b, 3.43, 5.65, "r")               # (5.65-6.50: the palm goes round the staff)
+        self.keep(b, 6.50, UNLIMBER2, "r", name="right palm on the linstock (at his station)")
         self.keep(b, 3.85, 4.25, "l", "cannon", "left palm on the cascabel")
         b.rider = limit_arm_rates(u.rider.rig, b.rider, 1450.0)       # the hump's higher seat: 1525 deg/s
         b.camel_src = (anim, scales)
@@ -2770,7 +2862,7 @@ class V2:
             elif t < 1.80:
                 R = u.climb(keys, 1.0 - (t - 0.90) / 0.90)
             else:
-                R = self.lean_seated(u.seated(P), t, 3.33)
+                R = self.lean_seated(u.seated(P), P)
             if t < 0.90:
                 W = u.staff_mix(u._carry(R, self.G), self.held_high(R), span(t, 0.70, 0.90))
             elif t < 1.80:
@@ -2782,6 +2874,8 @@ class V2:
             reins_r, reins_l = u.reins(R, P, "r"), u.reins(R, P, "l")
             goals = {"r": u.grip_on(R, W, self.G, "r") if t < 3.05 else
                      u.blend_goal(u.grip_on(R, ring, self.G, "r"), reins_r, span(t, 3.05, 3.25), 0.04)}
+            if t < 0.45:            # the palm goes round the staff, from where the idle has it to where he carries it
+                goals["r"] = u.blend_goal(self.grip_as_first(R, W), goals["r"], span(t, 0.0, 0.45))
             if t < 0.22:
                 goals["l"] = u.blend_goal(u.hang_hand(R, "l"), u.cascabel(P, fr), span(t, 0.0, 0.22))
             elif t < 0.42:
@@ -2796,7 +2890,8 @@ class V2:
             elif t < 2.60:
                 goals["l"] = u.cascabel(P, fr)
             else:
-                goals["l"] = u.blend_goal(u.cascabel(P, fr), reins_l, span(t, 2.60, 2.75))
+                goals["l"] = u.blend_goal(u.cascabel(P, fr), reins_l, span(t, 2.60, 2.75) * (1.0 - span(t, 5.00, 5.45)),
+                                          0.05 if t > 4.9 else 0.0)
             R = u.hands(R, goals, b, seated=t >= 1.40)
             A = rigid(P[cam.rider_bone])[:3, :3]
             if t < 0.90:
@@ -2813,7 +2908,7 @@ class V2:
             b.camel.append(P)
             b.gun.append(dict(fr, linstock=u.staff_design(P, W)))
             b.rider.append(R)
-        self.keep(b, 0.0, 3.05, "r")
+        self.keep(b, 0.45, 3.05, "r")
         self.keep(b, 0.24, 0.42, "l", "cannon", "left palm on the cascabel (at his station)")
         self.keep(b, 1.92, 2.60, "l", "cannon", "left palm on the cascabel")
         b.rider = limit_arm_rates(u.rider.rig, b.rider, 1450.0)       # the hump's higher seat: 1560 deg/s
@@ -2854,14 +2949,16 @@ class V2:
         return P
 
     def alive(self, P, t, clip):
-        """The kneeling camel kept alive (make_gun_camel.alive, shared with the gatling camel): one
-        breath and the tail swaying in every clip; at SHOT the ears pinned back and the tail flicked up;
-        in the reload three chews, an ear flicked at 0.80 and the other at 2.20, the head turned toward
-        the gun as it comes round to him; in the deployed idle two chews and an ear. Nothing at a clip's
-        first and last frames; never the chest, which carries the gun."""
-        L = {"fire": FIRE, "reload": RELOAD2, "deployed": DEPLOYED}[clip]
-        kind = {"fire": "fire", "reload": "reload", "deployed": "idle"}[clip]
-        return mgc.alive(self.u.camel, P, t, L, kind, shots=(SHOT,) if clip == "fire" else ())
+        """The kneeling camel kept alive (make_gun_camel.alive and life, shared with the gatling camel): one
+        breath and the tail swaying in every clip; at SHOT it starts, its ears pinned back and its tail
+        flicked up; in the reload three chews, an ear flicked at 0.80 and the other at 2.20, the head turned
+        toward the gun as it comes round to him; the deployed idle and the three bored ones are LIFE's acts.
+        Nothing at a clip's first and last frames; never the chest, which carries the gun."""
+        act = {"deployed": "idle", "deployed_bored_a": "look", "deployed_bored_b": "rest", "deployed_bored_c": "flies"}.get(clip)
+        if act:
+            return mgc.life(self.u.camel, P, t, act)
+        L = {"fire": FIRE, "reload": RELOAD2}[clip]
+        return mgc.alive(self.u.camel, P, t, L, clip, shots=(SHOT,) if clip == "fire" else ())
 
     def stand(self, t=0.0, lean=0.0):
         u = self.u
@@ -2873,24 +2970,47 @@ class V2:
     def downrange(self, P, fr):
         return self.u.downrange(P, fr)
 
-    def deployed(self, yaw=REST_YAW):
-        """The idle at the gun; with `yaw`, the gun turned there (he looks down its line: a row of the
-        aim table)."""
+    # what he does in the idle and in the bored ones: his camel's act, when he looks at it, at his linstock, and
+    # (time, degrees to his right) how he looks about, his chest turning a third of it
+    IDLES = {"deployed": ("idle", (5.9, 7.1), (4.2, 4.9), None), "deployed_bored_a": ("look", (0.75, 3.6), None, None),
+             "deployed_bored_b": ("rest", None, None, [(0.0, 0), (0.6, 0), (1.7, -48), (2.7, -48), (3.9, 48), (4.9, 48), (6.0, 0), (6.6667, 0)]),
+             "deployed_bored_c": ("flies", (0.6, 2.6), None, None)}
+
+    def deployed(self, yaw=REST_YAW, clip="deployed", length=None):
+        """The idle at the gun, or a bored one (IDLES); with `yaw`, the gun turned there (he looks down its line: a
+        row of the aim table, which needs the first `length` seconds only)."""
         u = self.u
-        times = u.times(DEPLOYED)
-        b = Built("deployed", "Bombard_ranged_idle", times)
-        poses, anim, scales = self.lying(times)
+        act, watch, staff, about = self.IDLES[clip]
+        whole = mgc.LIFE[act]["length"]
+        length = length or whole
+        times = u.times(length)
+        b = Built(clip, "Bombard_ranged_idle" if clip == "deployed" else "Bombard_bored", times)
+        poses, anim, scales = self.lying(times, borrow=False)
         fr = u.gun_frames({"yaw": yaw})
+        u._locks.update(self.first_grip())
+        cycle = whole / max(1, round(whole / mgc.STAND_CYCLE))
         for t, P in zip(times, poses):
-            R = self.stand(t / DEPLOYED * u.stand_anim.duration)
+            t = float(t)
+            P = self.alive(P, t, clip)
+            R = self.stand((t % cycle) / cycle * u.stand_anim.duration if t < whole - 1e-9 else 0.0)
+            turn = 0.0
+            for a, z in zip(about or (), (about or ())[1:]):
+                if a[0] <= t <= z[0]:
+                    turn = a[1] + (z[1] - a[1]) * span(t, a[0], z[0])
+            if turn:
+                R = u.plant(u.turn_chest(R, turn / 3.0), {s: self.S0[f"bip01 {s} foot"] for s in ("l", "r")})
             R = u.hands(R, {"r": u.grip_on(R, self.W0, self.G, "r"), "l": u.hang_hand(R, "l")}, b, False)
-            w = math.sin(math.pi * min(1.0, max(0.0, (t - 0.8) / 0.6))) if 0.8 < t < 1.4 else 0.0
-            look = lerp(self.downrange(P, fr), point(self.W0, (0.0, u.src.linstock_length, 0.0)), w)
-            R = u.look(R, look, max_pitch=30.0)
-            b.camel.append(self.alive(P, t, "deployed"))
+            head = R["bip01 head"][:3, 3]
+            d = axis_matrix(Y, turn) @ (self.downrange(P, fr) - head)
+            for at, w in ((point(self.W0, (0.0, u.src.linstock_length, 0.0)), mgc.watching(t, staff, 0.35)),
+                          (P["hs bone head"][:3, 3], mgc.watching(t, watch))):
+                if w > 0.0:
+                    d = mgc.turned_to(d, at - head, w)
+            R = u.look(R, head + d, max_pitch=27.0)
+            b.camel.append(P)
             b.gun.append(dict(fr, linstock=u.staff_design(P, self.W0)))
             b.rider.append(R)
-        self.keep(b, 0.0, DEPLOYED, "r")
+        self.keep(b, 0.0, length, "r")
         b.camel_src = (anim, scales)
         return b
 
@@ -2926,11 +3046,11 @@ class V2:
             R = self.stand(0.0, lean=-4.0 * span(t, 0.0, 0.5) * (1.0 - span(t, TOUCH_END, 1.25)))
             R = u.hands(R, {"r": u.grip_on(R, W, self.G, "r"), "l": u.hang_hand(R, "l")}, b, False)
             away = span(t, TOUCH_END, 1.05) * (1.0 - span(t, 1.55, 1.95))
-            look = lerp(vent, self.downrange(self.P, fr), span(t, 1.55, 1.95))
+            look = lerp(vent + 0.04 * Y, self.downrange(self.P, fr), span(t, 1.55, 1.95))
             if away > 0:
                 hpos = R["bip01 head"][:3, 3]
                 look = hpos + axis_matrix(Y, -45.0 * away) @ (look - hpos)
-            R = u.look(R, look, max_yaw=60.0, max_pitch=35.0)
+            R = u.look(R, look, max_yaw=60.0, max_pitch=34.0)
             b.camel.append(self.alive(P, t, "fire"))
             b.gun.append(dict(fr, linstock=u.staff_design(P, W)))
             b.rider.append(R)
@@ -2979,6 +3099,7 @@ class V2:
         times = u.times(RELOAD2)
         b = Built("reload", "Bombard_reload", times)
         P = self.P
+        u._locks.update(self.first_grip())
         anim = u.camel.anim(mgc.B_IDLE)
         scales = u.camel.hang_scale(P, u.camel.borrowed_scales(anim))
         S_load, _m, _ax = self.spots()
@@ -3004,9 +3125,9 @@ class V2:
                 return CA + (LOAD_YAW - CA) * span(t, 1.15, 1.27)
             if t < 2.08:
                 return LOAD_YAW - (LOAD_YAW - CA) * span(t, 2.00, 2.08)
-            if t < 2.58:
-                return CA - (CA - PU) * span(t, 2.08, 2.50)
-            return PU - (PU - REST_YAW) * span(t, 2.58, 2.70)
+            if t < 2.48:
+                return CA - (CA - PU) * span(t, 2.08, 2.43)
+            return PU - (PU - REST_YAW) * span(t, 2.48, 2.59)
 
         def crouched(A, S, feet, w):
             return u.plant(blend_pose(u, A, S, w), feet)
@@ -3022,13 +3143,13 @@ class V2:
                 return u.walk(self.S0, S_load, (t - 0.60) / 0.30, "l")
             if t < 2.12:
                 return S_load
-            if t < 2.40:
-                return u.walk(S_load, self.S0, (t - 2.12) / 0.28, "r")
-            if t < 2.70:
+            if t < 2.38:
+                return u.walk(S_load, self.S0, (t - 2.12) / 0.26, "r")
+            if t < 2.57:
                 return self.S0
-            if t < 2.85:
-                return crouched(self.S0, S_sq, feet0, span(t, 2.70, 2.85))
-            return crouched(self.S0, S_sq, feet0, 1.0 - span(t, 2.85, 3.00))
+            if t < 2.75:
+                return crouched(self.S0, S_sq, feet0, span(t, 2.57, 2.75))
+            return crouched(self.S0, S_sq, feet0, 1.0 - span(t, 2.75, 2.96))
 
         for t in times:
             yaw = yaw_at(t)
@@ -3037,13 +3158,13 @@ class V2:
             ax = unit(m - a)
             st = {"yaw": yaw}
             R = body(t)
-            # the linstock: from his hand to the ground (0.0-0.15), stuck there, back in his hand (2.85-3.00)
+            # the linstock: from his hand to the ground (0.0-0.15), stuck there, back in his hand (2.75-2.96)
             if t < 0.15:
                 W = u.staff_mix(self.W0, Wp, span(t, 0.0, 0.15))
-            elif t < 2.85:
+            elif t < 2.75:
                 W = Wp
             else:
-                W = u.staff_mix(Wp, self.W0, span(t, 2.85, 3.00))
+                W = u.staff_mix(Wp, self.W0, span(t, 2.75, 2.96))
             st["linstock"] = u.staff_design(P, W)
             fr = u.gun_frames(st)
             # his hands
@@ -3087,19 +3208,20 @@ class V2:
             elif t < 2.08:
                 goals["r"] = u.blend_goal(mouth, bar(fr, 0.04), span(t, 1.87, 2.00))
                 goals["l"] = u.blend_goal(hang_l, bar(fr, 0.15), span(t, 1.87, 2.00), arc=-0.10 * rt)
-            elif t < 2.42:                                 # he lets it go and steps back
+            elif t < 2.34:                                 # he lets it go and steps back
                 at_ca = u.gun_frames({"yaw": CA})
                 goals["r"] = u.blend_goal(bar(at_ca, 0.04), hang_r, span(t, 2.08, 2.22))
                 goals["l"] = u.blend_goal(bar(at_ca, 0.15), hang_l, span(t, 2.08, 2.22), arc=-0.10 * rt)
-            elif t < 2.58:                                 # and reaches for the cascabel coming back
+            elif t < 2.48:                                 # and reaches for the cascabel coming back
                 at_pu = u.gun_frames({"yaw": PU})
-                goals["r"] = u.blend_goal(hang_r, self.cascabel2(P, at_pu, 0.04), span(t, 2.42, 2.56))
-                goals["l"] = u.blend_goal(hang_l, self.cascabel2(P, at_pu, -0.04), span(t, 2.42, 2.56))
-            elif t < 2.70:
+                goals["r"] = u.blend_goal(hang_r, self.cascabel2(P, at_pu, 0.04), span(t, 2.34, 2.47))
+                goals["l"] = u.blend_goal(hang_l, self.cascabel2(P, at_pu, -0.04), span(t, 2.34, 2.47))
+            elif t < 2.58:
                 goals["r"], goals["l"] = self.cascabel2(P, fr, 0.04), self.cascabel2(P, fr, -0.04)
             else:
-                goals["r"] = u.blend_goal(self.cascabel2(P, fr, 0.04), u.grip_on(R, W, self.G, "r"), span(t, 2.70, 2.84))
-                goals["l"] = u.blend_goal(self.cascabel2(P, fr, -0.04), hang_l, span(t, 2.70, 2.90))
+                # (in the same places of the staff as in the idle and the shot that follow)
+                goals["r"] = u.blend_goal(self.cascabel2(P, fr, 0.04), self.grip_as_first(R, W), span(t, 2.58, 2.74))
+                goals["l"] = u.blend_goal(self.cascabel2(P, fr, -0.04), hang_l, span(t, 2.58, 2.80))
             R = u.hands(R, goals, b, False)
             # the charge and the ball: hidden inside him (the pouch at his left hip), in his right hand,
             # into the muzzle and down the bore (out of sight there). He holds each at his fingertips
@@ -3110,7 +3232,9 @@ class V2:
             fingers = unit(palm - R["bip01 r hand"][:3, 3])
             held = palm + self.PINCH * fingers
             for prop, (t_draw, t_in, t_gone) in (("charge", (1.35, 1.45, 1.52)), ("ball", (1.60, 1.81, 1.87))):
-                if t < t_draw:
+                if t < 0.47:            # in the bore still (they crossed from it to him in the fade between clips)
+                    pos = None
+                elif t < t_draw:
                     pos = inside
                 elif t < t_in:
                     pos = lerp(inside, held, span(t, t_draw, t_draw + 0.03))
@@ -3121,11 +3245,11 @@ class V2:
                 if pos is not None:
                     st[prop] = u.staff_design(P, tr(pos))
             fr = u.gun_frames(st)
-            if t < 0.24 or t >= 2.70:
+            if t < 0.24 or t >= 2.58:
                 look = point(Wp, (0, 0.8, 0))
-            elif 0.55 <= t < 0.95 or 2.08 <= t < 2.42:
+            elif 0.55 <= t < 0.95 or 2.08 <= t < 2.34:
                 look = point(C, fr["cannon"][:3, 3])
-            elif t < 1.27 or 2.42 <= t < 2.70:
+            elif t < 1.27 or 2.34 <= t < 2.58:
                 look = point(C, fr["cannon"][:3, 3])
             else:
                 look = m
@@ -3137,7 +3261,7 @@ class V2:
         self.keep(b, 0.42, 0.55, "r", "cannon", "right palm on the cascabel (push)")
         self.keep(b, 1.19, 1.27, "r", "cannon", "right palm on the chase (catch)")
         self.keep(b, 2.02, 2.08, "r", "cannon", "right palm on the chase (push off)")
-        self.keep(b, 2.60, 2.70, "r", "cannon", "right palm on the cascabel (settle)")
+        self.keep(b, 2.50, 2.57, "r", "cannon", "right palm on the cascabel (settle)")
         self.keep(b, 2.96, RELOAD2, "r")
         b.rider = limit_arm_rates(u.rider.rig, b.rider)
         b.rider = limit_arm_rates(u.rider.rig, b.rider, 720.0, bones=("bip01 neck", "bip01 head"))
@@ -3148,11 +3272,12 @@ class V2:
         u, cam = self.u, self.u.camel
         times = u.times(DEATH_B)
         b = Built("death", "Bombard_death", times)
-        still = self.P
-        poses = [cam.fix_hang(cam.slump(still, float(t))) for t in times]
+        # it falls on its right side, away from him (Camel.fall_over, 2026-12-24: before, it only let its head
+        # down and looked asleep); the gun swings on its post to lie along it, clear of the ground
+        still = u.lie()
+        poses = [cam.fix_hang(cam.fall_over(still, float(t), turned=NECK_TURN)) for t in times]
         anim = cam.anim(mgc.B_IDLE)
         scales = cam.hang_scale(poses[0], cam.borrowed_scales(anim))
-        fr = u.gun_frames({"yaw": REST_YAW})
         dies = u.rider.anim(mgc.FOOT_DEATH_BACK)
         R0 = u.rider.standing(u.foot, dies, 0.0, self.h, self.at)
         palm0 = u.rider.palm_of(R0, "r")
@@ -3172,6 +3297,7 @@ class V2:
                 lying = u.staff(np.array([foot[0], STAFF_R, foot[2]]), out)
                 w = min(1.0, (t - RELEASE) / 0.40) ** 1.3
                 W = u.staff_mix(u.staff(foot, released[:3, 1], side=released[:3, 2]), lying, w)
+            fr = u.gun_frames({"yaw": REST_YAW + (mgc.DEATH_YAW - REST_YAW) * span(t, 0.05, 0.85)})
             b.camel.append(P)
             b.gun.append(dict(fr, linstock=u.staff_design(P, W)))
             b.rider.append(R)
@@ -3614,7 +3740,7 @@ DECAL = ("\t\t<decal>\n\t\t\t<effecttype>default</effecttype>\n"
 ANIMS = (("Idle", ("idle",)), ("Walk", ("walk",)), ("Jog", ("jog",)), ("Run", ("run",)),
          ("Bored", ("bored_a", "bored_b", "bored_c")), ("Cheer", ("cheer_a", "cheer_b", "cheer_c", "cheer_d")),
          ("Bombard_unlimber", ("unlimber",)), ("Bombard_limber", ("limber",)),
-         ("Bombard_ranged_idle", ("deployed",)), ("Bombard_bored", ("deployed",)), ("Bombard_aim", ("deployed",)),
+         ("Bombard_ranged_idle", ("deployed",)), ("Bombard_bored", ("deployed_bored_a", "deployed_bored_b", "deployed_bored_c")), ("Bombard_aim", ("deployed",)),
          ("Bombard_ranged_attack", ("fire",)), ("Bombard_reload", ("reload",)), ("Bombard_death", ("death",)))
 
 
@@ -3679,11 +3805,11 @@ def anim_files(recipe, built, rider_head):
     gun_name = f"{name}_gun"
 
     def anim(an, files, comp="ModelComp", tags="", attach=""):
-        out = []
-        for f in files:
-            out.append(f"\t<anim>\n\t\t{an}\n\t\t<assetreference type=\"GrannyAnim\">\n\t\t\t<file>{f}</file>\n"
-                       f"{tags}\t\t</assetreference>\n\t\t<component>{comp}</component>\n{attach}\t</anim>\n")
-        return "".join(out)
+        # one <anim> with every clip in it, in the same order in the three files: of two <anim> of one name the
+        # game keeps the last alone (read in its memory, 2026-12-24), and the attached files follow the pick
+        refs = "".join(f"\t\t<assetreference type=\"GrannyAnim\">\n\t\t\t<file>{f}</file>\n{tags}\t\t</assetreference>\n"
+                       for f in files)
+        return f"\t<anim>\n\t\t{an}\n{refs}\t\t<component>{comp}</component>\n{attach}\t</anim>\n"
 
     def ours(kind, clip):
         b = built[clip]
@@ -3775,13 +3901,14 @@ def aim_table(unit, built):
     v2 = V2(unit)
     rider, cam, d = unit.rider, unit.camel, unit.d
     names = rider.rig.names
-    rows = {"deployed": v2.deployed, "fire": v2.fire}
+    # (his idle repeats every STAND_CYCLE under the camel's longer one: the table holds one cycle)
+    rows = {"deployed": lambda yaw: v2.deployed(yaw, length=mgc.STAND_CYCLE), "fire": v2.fire}
     tables = []
     for key, make in rows.items():
         b0 = built[key]
-        length = float(b0.times[-1])
+        length = mgc.STAND_CYCLE if key == "deployed" else float(b0.times[-1])
         count = max(2, int(round(length * mgc.AIM_TABLE_FPS)) + 1)
-        idx = [int(round(k * (len(b0.times) - 1) / (count - 1))) for k in range(count)]
+        idx = [int(round(k * length * FPS / (count - 1))) for k in range(count)]
         per_yaw = []
         for yaw in AIM_YAWS:
             b = make(yaw)
@@ -3987,13 +4114,17 @@ def main(argv):
             # the limbered unit's dead model: the camel with the cannon (in its limber pose, the
             # linstock in its ring) built in, playing today's camel deaths
             lim_gun = posed_gun_bytes(design, f"{recipe['name']}_gun", src.data, dict(recipe["limber"]))
-            files[f"{recipe['name']}_camel_dead"] = mgc.dead_model(cut, lim_gun, camel.hang_bind,
-                                                                    recipe["camel"]["mount_bone"])
+            files[f"{recipe['name']}_camel_dead"] = mgc.dead_model(
+                mgc.stock_tail(cut, recipe["camel"]["mesh"]), lim_gun, camel.hang_bind, recipe["camel"]["mount_bone"])
             # the unlimbered unit's dead model (seen in game 2026-11-26: the cannon as an attachment
             # stood in the air while the corpse faded out, as the gatling camel's did): the cannon at
             # yaw 0 on bone_turret, which the death clip holds at +90, and the linstock lying where
             # the death clip leaves it, on the camel's root bone
-            lying = built["death"].gun[-1]["linstock"]
+            # (that bone stays where it was while the camel falls: Camel.fall_over)
+            last, root = built["death"].camel[-1], camel.rig.names[0]
+            root_bind = mgc.column(gr2_mesh.bind_matrices(gr2.load(cut).root())[root])
+            lying = (np.linalg.inv(camel.hang_bind @ design.S) @ root_bind @ np.linalg.inv(last[root.lower()])
+                     @ unit_.C(last) @ built["death"].gun[-1]["linstock"])
             gun0 = posed_gun_bytes(design, f"{recipe['name']}_gun", src.data, {"linstock": lying})
             sticks = {f"{recipe['name']}_gun_{k}": camel.rig.names[0] for k in ("linstock", "linstock_tip")}
             files[f"{recipe['name']}_camel_dead_deployed"] = mgc.dead_model(cut, gun0, camel.hang_bind, "bone_turret",

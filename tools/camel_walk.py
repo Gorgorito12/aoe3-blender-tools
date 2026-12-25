@@ -574,7 +574,7 @@ def job_for(w, clips, rider_model):
                 grips.append({"name": "right palm on the linstock", "clips": [name], "hand": hand["r"],
                               "grip": {"bone": "gun:bone_linstock", "at": hand["r"]}, "frames": frames})
         else:
-            jc[name]["limits"] = {"plant_slip": 1.0, "sink": 0.15}
+            jc[name]["limits"] = {"plant_slip": 1.0, "sink": 0.15, "lying_end": ct.LYING_END, "penetration": 0.03}
     jc["deployed (today)"] = job["clips"]["deployed (today)"]
     job["clips"] = jc
     job["grips"] = grips
@@ -584,6 +584,8 @@ def job_for(w, clips, rider_model):
         "the way gone only once the rise reaches OFFSET_FROM (the legs unfolded first), so the hooves stay home "
         "while the ground runs about 0.3 under them in the first 0.26 s of the rise; the walking loop is checked "
         "with the hooves and feet planted")
+    job["reasons"]["start and stop: penetration 0.03"] = (
+        "a front hoof folding under the chest is 2.8 cm inside the body's rough capsule (radius 0.45) for a frame")
     job["reasons"]["start and stop: sink 0.15"] = (
         "the stop settles from mid-stride by the DLL's rule (as a turn that ends mid-step): each bone takes the "
         "lift's share of its stride's offset over the rise's pose, and the gunner's right toe goes 11 to 13 cm "
