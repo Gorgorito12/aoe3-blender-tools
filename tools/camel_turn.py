@@ -40,6 +40,15 @@ body rises). Semantics for a lift l < 1: x = l * K, k = floor(x); the pose is bl
 1], RISE[k], x - k); while it settles from point p of a step, each bone also takes l of TURN(p)'s offset from
 TURN(0): position + l * (TURN(p) - TURN(0)), rotation nlerp(identity, TURN(p) * conj(TURN(0)), l) * that pose's.
 
+The STND section (2026-12-25; the last of the file, after WALK): the turn standing, before the camel lies down.
+A camel that comes to a target it cannot reach with its gun turned after it had lain down (it rose, turned and
+settled: 2 s more). Now it turns as it arrives, still on its feet, its rider mounted: it looks the way it will
+turn, steps round its origin in quick short steps by diagonal pairs (STAND_STEP degrees a cycle) and stops with
+every hoof down; then it lies down. The layout is TURN's: b"STND", u32 1, f32 step, f32 rise and settle (here the
+look round and back), f32 rate, u32 points, the body's part and the rider's (no bones: he rides on the camel's
+attach bone). The poses are blended over the first frame of the deploy clip, which the DLL holds meanwhile. The
+DLL turns whole steps only: the gun's arc takes the few degrees left.
+
 Reads only. Refuses a Steam folder as output.
 """
 import argparse
@@ -87,6 +96,18 @@ WALK_SAMPLES = 96         # samples of one walk cycle
 NEAR_GROUND = 0.03        # metres: a walking foot this near the ground is set flat (heel strike, stance, toe-off)
 FLAT_RAMP = 12            # samples over which a foot flattens before touchdown and lifts its heel after
 
+STAND_STEP = 45.0         # degrees of the standing turn's cycle (both diagonal pairs once)
+STAND_RISE = 0.10         # seconds it looks round before it steps
+STAND_SETTLE = 0.10       # and straightens after
+STAND_RATE = 225.0        # degrees a second: 90 in 0.6 s, 135 in 0.8 s, 180 in 1.0 s with the look and the end
+STAND_POINTS = 24
+STAND_LIFT = 0.16         # metres a hoof rises: short high steps
+STAND_CURL = 25.0         # degrees it folds back at mid-swing
+STAND_LOOK = 16.0         # degrees the neck turns the way it goes
+STAND_BANK = 2.5          # degrees the body leans into the turn
+STAND_SINK = 0.05         # metres it is lowered on its legs as it steps
+STAND_SPEED = 2600.0      # degrees a second its legs may turn (check_anim)
+
 BODY_BONES = ["HS Bone Master", "HS Bone Chest", "HS Bone Stomach", "HS Bone Pelvis",
               "HS Bone Hip Lt", "HS Bone Leg Lt", "HS Bone Shin Lt", "HS Bone Hoof Back Lt",
               "HS Bone Hip Rt", "HS Bone Leg Rt", "HS Bone Shin Rt", "HS Bone Hoof Back Rt",
@@ -111,10 +132,11 @@ def name32(s):
     return b + b"\0" * (32 - len(b))
 
 
-def turn_section(step, rise, settle, rate, body, gunner):
-    """The TURN section's bytes. `body` and `gunner`: (bone names, array [2][points][bones][7])."""
+def turn_section(step, rise, settle, rate, body, gunner, tag=b"TURN"):
+    """The TURN section's bytes (or STND's, by `tag`). `body` and `gunner`: (bone names, array
+    [2][points][bones][7])."""
     points = np.asarray(body[1]).shape[1]
-    out = [b"TURN", struct.pack("<I4fI", TURN_VERSION, step, rise, settle, rate, points)]
+    out = [tag, struct.pack("<I4fI", TURN_VERSION, step, rise, settle, rate, points)]
     for names, data in (body, gunner):
         data = np.asarray(data, np.float32)
         if data.shape != (2, points, len(names), 7):
@@ -148,10 +170,36 @@ def read_rise_section(data, at, nbody, ngunner):
     return out[0], out[1], at
 
 
-def read_turn_section(data, at=0):
+def stand_section(body):
+    """The STND section's bytes: the body's part (bone names, array [2][points][bones][7]), and no rider's."""
+    points = np.asarray(body[1]).shape[1]
+    return turn_section(STAND_STEP, STAND_RISE, STAND_SETTLE, STAND_RATE, body, ([], np.zeros((2, points, 0, 7))),
+                        tag=b"STND")
+
+
+def with_stand(aim, section):
+    """The aim file with `section` (STND) at its end, in place of one it had there."""
+    at = stand_at(aim)
+    return (aim if at is None else aim[:at]) + section
+
+
+def stand_at(aim):
+    """Where the aim file's STND section starts, or None: the last of the file, whose layout must end with it."""
+    at = aim.rfind(b"STND")
+    while at >= 0:
+        try:
+            if read_turn_section(aim, at, b"STND")[5] == len(aim):
+                return at
+        except (ValueError, struct.error):
+            pass
+        at = aim.rfind(b"STND", 0, at)
+    return None
+
+
+def read_turn_section(data, at=0, tag=b"TURN"):
     """(step, rise, settle, rate, [(names, array)] x 2, end) of a TURN section at `at`, as the DLL reads it."""
-    if data[at:at + 4] != b"TURN":
-        raise ValueError("no TURN section here")
+    if data[at:at + 4] != tag:
+        raise ValueError(f"no {tag.decode()} section here")
     version, step, rise, settle, rate, points = struct.unpack_from("<I4fI", data, at + 4)
     if version != TURN_VERSION:
         raise ValueError(f"TURN version {version}")
@@ -214,7 +262,7 @@ def with_turn(aim, section):
     (and its RISE) it had at its end."""
     turn, end = aim_sections(aim)
     tail = b""
-    if aim[end:end + 4] == b"WALK":              # camel_walk.py's section, last: kept after the new TURN
+    if aim[end:end + 4] in (b"WALK", b"STND"):   # camel_walk.py's section and the standing turn's: kept after it
         tail = aim[end:]
     elif end != len(aim):
         raise ValueError(f"the aim file has {len(aim) - end} bytes after its sections")
@@ -352,13 +400,14 @@ class TurnUnit:
 
     # -- the track's poses
 
-    def camel_track_locals(self, W):
+    def camel_track_locals(self, W, base=None, scales=None):
         """The body part's locals of a target pose `W` (world frames by name): each listed bone's frame
-        on its parent's (the parent as the DLL composes it: listed, from `W`; else the deployed clip's),
-        its scale/shear taken out as Camel.track_bytes does."""
+        on its parent's (the parent as the DLL composes it: listed, from `W`; else the deployed clip's, or
+        `base`'s), its scale/shear taken out as Camel.track_bytes does."""
         from aoe3game.gr2_anim import matrix_quat
         rig = self.camel.rig
-        base = self.compose(self.camel_locals(0.0))
+        base = self.compose(self.camel_locals(0.0)) if base is None else base
+        scales = self.scales if scales is None else scales
         listed = {n.lower() for n in BODY_BONES}
         out = []
         for n in BODY_BONES:
@@ -370,7 +419,7 @@ class TurnUnit:
                 pn = rig.names[par].lower()
                 Wp = W[pn] if (pn in listed and rig.parents[par] >= 0) else base[pn]
                 m = np.linalg.inv(Wp) @ W[n.lower()]
-            r = m[:3, :3] @ np.linalg.inv(self.scales[i])
+            r = m[:3, :3] @ np.linalg.inv(scales[i])
             u, _sv, vt = np.linalg.svd(r)
             r = u @ vt
             if np.linalg.det(r) < 0:
@@ -625,6 +674,100 @@ class Author:
             i = u.index[n.lower()]
             locs[i] = blend_local(locs[i], (body_row[j][:3], body_row[j][3:]), lift)
         return u.compose(locs)
+
+
+class Stander:
+    """The camel turning on its feet before it lies down, its rider mounted: over the first frame of the
+    deploy clip (`deploy`: the camel's, the gun's and the rider's clip files)."""
+
+    def __init__(self, unit, deploy):
+        from aoe3game.gr2_anim import Animation
+        self.u, cam = unit, unit.camel
+        self.paths = [p.replace("\\", "/") for p in deploy]
+        c, g, r = (rd(p) for p in deploy)
+        self.ca = cam.load(c)
+        self.ga, self.ra = Animation.load(g), Animation.load(r)
+        self.scales = cam._scales[id(self.ca)]
+        self.locs = cam.locals_(self.ca, 0.0)
+        self.W0 = cam.worlds(self.locs, self.scales)
+        self.fwd, self.side, _c = cam.body_frame(self.W0)
+        self.home = {c[2] + s: self.W0[c[2] + s].copy() for s in (" lt", " rt") for c in (FRONT, BACK)}
+
+    def body(self, way, p):
+        """The camel's target worlds at point `p` of a step, the way `way` (0: growing heading)."""
+        from aoe3game.gr2_pose import about, axis_matrix, transform_branch
+        s, rig = (1.0 if way == 0 else -1.0), self.u.camel.rig
+        chest, tr = self.W0["hs bone chest"][:3, 3], self.u.mgc.tr
+        low = 1.0 - 0.35 * math.cos(4.0 * math.pi * p)          # it sinks a little onto each pair as it lands
+        for sg in (1.0, -1.0):                                   # the body leans into the turn
+            bank = about(np.array([chest[0], 0.0, chest[2]]), axis_matrix(self.fwd, sg * STAND_BANK))
+            if (bank[:3, :3] @ np.array([0.0, 1.0, 0.0])) @ (rot_heading(90.0 * s) @ self.fwd) > 0:
+                break
+        W = transform_branch(self.W0, rig, "hs bone chest", tr((0.0, -STAND_SINK * low, 0.0)) @ bank)
+        for bone in ("hs bone neck lower", "hs bone neck upper"):  # it looks where it goes
+            m = np.eye(4)
+            m[:3, :3] = rot_heading(s * STAND_LOOK / 2.0)
+            q = W[bone][:3, 3]
+            W = transform_branch(W, rig, bone, tr(q) @ m @ tr(-q))
+        targets = {}
+        for chain in (FRONT, BACK):
+            a, b = chain[2] + " lt", chain[2] + " rt"
+            lead = a if lead_of(self.home[a][:3, 3], self.home[b][:3, 3], s) else b
+            for hoof in (a, b):
+                ang, h = foot_cycle(p, s, STAND_STEP, hoof == lead)
+                G = turned(self.home[hoof], ang)
+                if h > 0.0:
+                    G = Author.curl(self, G, STAND_CURL * h)
+                targets[hoof] = (G, STAND_LIFT * h)
+        return Author.legs(self, W, targets)
+
+    def table(self):
+        """The body part's array [way][point][bone][7]."""
+        out = np.zeros((2, STAND_POINTS, len(BODY_BONES), 7))
+        for way in (0, 1):
+            for k in range(STAND_POINTS):
+                out[way, k] = self.u.camel_track_locals(self.body(way, k / STAND_POINTS), self.W0, self.scales)
+        return out
+
+    def replica(self, arr, by, after=None, fps=FPS):
+        """Per frame of a standing turn of `by` degrees as the DLL draws it, then `after` seconds of the deploy
+        clip: (t, camel worlds, gun worlds, rider worlds, rider locals)."""
+        u, rig = self.u, self.u.rider.rig
+        way = 0 if by > 0 else 1
+        line = [(t, by * 0.5 * (k + smooth(k)), lift) for t, k, lift in stand_line(by, fps)]
+        frames = []
+        end = line[-1][0]
+        rows = [(t, shown, lift, 0.0) for t, shown, lift in line]
+        if after:
+            rows += [(end + k / fps, by, 0.0, k / fps) for k in range(1, int(round(after * fps)) + 1)]
+        for t, shown, lift, tc in rows:
+            locs = list(u.camel.locals_(self.ca, tc))
+            if lift > 0.0:
+                x = abs(shown) / STAND_STEP
+                locs = part_pose(locs, BODY_BONES, u.index, arr, way, x - math.floor(x + 1e-9), lift)
+            P = u.camel.worlds(locs, self.scales)
+            rl = rig.localise(rig.by_name(rig.pose(self.ra, tc)))
+            R = u.rider_worlds(rl, P)
+            H = u.mgc.rigid(P[u.camel.hang])
+            G = {k: H @ v for k, v in u.gun_rig.by_name(u.gun_rig.pose(self.ga, tc)).items()}
+            frames.append((t, *({k: turned(v, shown) for k, v in W.items()} for W in (P, G, R)), rl, tc))
+        return frames
+
+
+def stand_line(by, fps=FPS):
+    """[(t, share of the turn before its easing, lift)] of a standing turn of `by` degrees, as ShownHeading."""
+    rise, settle = int(STAND_RISE * 1000 + 0.5), int(STAND_SETTLE * 1000 + 0.5)
+    middle = int(abs(by) * 1000.0 / STAND_RATE + 0.5)
+    total, out = rise + middle + settle, []
+    for k in range(int(math.ceil(total / 1000.0 * fps)) + 1):
+        t = min(k / fps * 1000.0, float(total))
+        if t < rise:
+            out.append((t / 1000.0, 0.0, smooth(t / rise)))
+        elif t < rise + middle:
+            out.append((t / 1000.0, (t - rise) / middle, 1.0))
+        else:
+            out.append((t / 1000.0, 1.0, 1.0 - smooth((t - rise - middle) / settle)))
+    return out
 
 
 def gunner_bones_of(u):
@@ -987,18 +1130,21 @@ def replica(author, body, gunner, by, rise=None):
 
 
 def write_clips(author, frames, folder, name):
-    """The camel's, the gun's and the rider's clip of a baked turn (.gr2), for check_anim."""
+    """The camel's, the gun's and the rider's clip of a baked turn (.gr2), for check_anim. `author`: the
+    turn's (Author: over the deployed clip) or the standing turn's (Stander: over the deploy clip)."""
     from aoe3game.gr2_anim import animation_file
     u = author.u
+    src = author if isinstance(author, Stander) else u
     times = np.array([f[0] for f in frames])
-    cam_bytes = u.camel.track_bytes(name + "_camel", times, [f[1] for f in frames], u.ca, u.scales)
-    rider_bytes = u.rider.track_bytes(name + "_rider", times, [f[4] for f in frames], u.ra)
+    cam_bytes = u.camel.track_bytes(name + "_camel", times, [f[1] for f in frames], src.ca, src.scales)
+    rider_bytes = u.rider.track_bytes(name + "_rider", times, [f[4] for f in frames], src.ra)
     grig = u.gun_rig
-    glocs = [grig.localise(u.gun_worlds(t % u.ga.duration)) for t in times]
+    glocs = [grig.localise(grig.by_name(grig.pose(src.ga, f[5] if len(f) > 5 else f[0] % u.ga.duration)))
+             for f in frames]
     tracks = [(bone, times, np.array([f[i][0] for f in glocs]), np.array([f[i][1] for f in glocs]))
               for i, bone in enumerate(grig.names)]
     gun_bytes = animation_file(name + "_gun", float(times[-1]), grig.names[0], tracks, basis=grig.basis,
-                               accumulation=u.ga.accumulation, timestep=u.ga.timestep, source=name + "_gun")
+                               accumulation=src.ga.accumulation, timestep=src.ga.timestep, source=name + "_gun")
     paths = {}
     for who, data in (("camel", cam_bytes), ("gun", gun_bytes), ("rider", rider_bytes)):
         p = os.path.join(folder, f"{name}_{who}.gr2")
@@ -1077,7 +1223,68 @@ def load_units(mgc, game, pack):
                  "bone_zamburak_cannon_gun",
                  ("zamburak_cannon_camel_deployed", "zamburak_cannon_gun_deployed", "zamburak_cannon_rider_deployed"),
                  "zamburak_cannon.aim", arms=False)
+    for u in (g, z):          # the clip in which it lies down, for the standing turn before it
+        u.deploy = [p.replace("_deployed.gr2", "_deploy.gr2") for p in u.clip_paths]
     return {"gatling": g, "zamburak": z}
+
+
+def stand_job(unit, clips, rider_model):
+    """The check_anim job of a unit's standing turns."""
+    actors = {"camel": {"model": unit.camel_path.replace("\\", "/"), "rig": {"preset": "bare", "feet": HOOVES}},
+              "gun": {"model": unit.gun_path.replace("\\", "/"),
+                      "attach": {"to": "camel", "bone": "bone attachpoint", "from_bone": unit.gun_bone}},
+              "rider": {"model": rider_model, "rig": "human", "attach": {"to": "camel", "bone": "bone attachpoint"}}}
+    legs = ("arm", "forearm", "hoof frnt", "leg", "shin", "hoof back")
+    return {"fps": 60, "ground": 0.0, "actors": actors,
+            "clips": {n: {"anims": p, "duration": round(length, 6), "loop": False, "ground_speed": 0.0}
+                      for n, (p, length) in clips.items()},
+            "mounts": [{"name": "the gun on its post", "part": "gun:bone_yaw",
+                        "mount": {"bone": "camel:hs bone chest", "at": "gun:bone_yaw"}}],
+            "speed_exempt": ["rider:bip01 prop1", "rider:bip01 prop2"],
+            "speed_limits": {f"camel:hs bone {b} {s}": STAND_SPEED for b in legs for s in ("lt", "rt")},
+            "reasons": {f"legs' speed {STAND_SPEED:.0f}": "quick short steps: each hoof swings in a tenth of a second",
+                        "prop bones exempt": "the rider's Prop1 and Prop2 bones hold nothing in these units"},
+            "removed": {}}
+
+
+def main_stand(args, mgc, game):
+    """--stand: the STND section put at the end of both aim files, its checks, and its clips."""
+    status, report = 0, {}
+    for key, u in load_units(mgc, game, args.pack).items():
+        st = Stander(u, u.deploy)
+        arr = st.table()
+        aim = with_stand(u.aim, stand_section((BODY_BONES, arr)))
+        aim_dir, check = os.path.join(args.out, "aim"), os.path.join(args.out, key)
+        os.makedirs(aim_dir, exist_ok=True)
+        os.makedirs(check, exist_ok=True)
+        out = os.path.join(aim_dir, os.path.basename(u.aim_path))
+        with open(out, "wb") as f:
+            f.write(aim)
+        rider_model = os.path.join(check, "rider_model.gr2").replace("\\", "/")
+        with open(rider_model, "wb") as f:
+            f.write(game.granny(u.rider_model))
+        clips = {}
+        for deg in (45, 90, 135, 180):
+            for sgn, tag in ((1.0, "right"), (-1.0, "left")):
+                name = f"stand_{deg}_{tag}"
+                clips[name] = write_clips(st, st.replica(arr, sgn * deg, fps=60), check, name)
+        job_path = os.path.join(check, "stand_job.json")
+        with open(job_path, "w", encoding="utf-8") as f:
+            json.dump(stand_job(u, clips, rider_model), f, indent=1)
+        film = {n: write_clips(st, st.replica(arr, d, after=st.ca.duration), check, n)
+                for n, d in (("arrive_90", -90.0), ("arrive_180", 180.0))}
+        with open(os.path.join(check, "arrive_job.json"), "w", encoding="utf-8") as f:
+            json.dump(stand_job(u, film, rider_model), f, indent=1)
+        report[key] = {"aim": out, "aim bytes": len(aim), "job": job_path}
+        if not args.no_check:
+            r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "check_anim.py"), job_path],
+                               capture_output=True, text=True)
+            with open(os.path.join(check, "report.txt"), "w", encoding="utf-8") as f:
+                f.write(r.stdout + r.stderr)
+            report[key]["check exit"] = r.returncode
+            status |= r.returncode
+    print(json.dumps(report, indent=1))
+    return status
 
 
 def main(argv):
@@ -1088,6 +1295,8 @@ def main(argv):
     ap.add_argument("--granny-helper", default=os.path.join(HERE, "granny_recompress.exe"))
     ap.add_argument("--turns", default="60,90,180", help="the baked turns, degrees (each way)")
     ap.add_argument("--no-check", action="store_true")
+    ap.add_argument("--stand", action="store_true", help="only the standing turn before the camel lies down (STND); "
+                                                          "run it last, on aim files with their turn and walk")
     ap.add_argument("--preview", action="store_true", help="also check_anim's preview of the 90 and 180 degree turns")
     args = ap.parse_args(argv)
     from aoe3game.deploy import RefusedPath, refuse_steam
@@ -1100,6 +1309,8 @@ def main(argv):
     work = tempfile.mkdtemp(prefix="camelturn_")
     game = mgc.Game(args.game, args.granny_helper, work)
     os.makedirs(args.out, exist_ok=True)
+    if args.stand:
+        return main_stand(args, mgc, game)
     report = {}
     status = 0
     for key, u in load_units(mgc, game, args.pack).items():

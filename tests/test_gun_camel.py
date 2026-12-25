@@ -324,7 +324,10 @@ class Rhythm(unittest.TestCase):
 
     def test_the_climb_holds_the_camel_down(self):
         b = {c["name"]: c for c in gc.CLIPS["B"]}
-        self.assertGreater(b["deploy"].get("hold_after", 0.0), 1.0)       # gets off after it lies down
+        # he gets off while it settles: his leg goes over once its rump is down, and he is off before the clip ends
+        self.assertGreater(b["deploy"]["off_at"], gc.Camel.LIE_LENGTH / 2.0)
+        self.assertLess(b["deploy"]["off_at"], gc.Camel.LIE_LENGTH)
+        self.assertGreater(b["deploy"]["length"], gc.Camel.LIE_LENGTH + 1.0)
         self.assertGreater(b["undeploy"].get("hold_before", 0.0), 1.0)    # gets on before it rises
         for variant in ("A", "B"):
             names = {c["name"] for c in gc.CLIPS[variant]}

@@ -2671,7 +2671,7 @@ def neck_turned(unit, P, share):
 
 # The unlimbered clips of script v2 (approved 2026-11-26), at the gun's rest yaw (+90); a game key
 # (turretArc, aim file version 2) turns the gun from there. Times are the script's.
-UNLIMBER2, LIMBER2, RELOAD2 = 6.6667, 5.5, 3.0
+UNLIMBER2, LIMBER2, RELOAD2 = 4.0, 5.5, 3.0
 LOAD_YAW = 270.0          # the reload swings the gun round through its back until its muzzle points at him
 
 
@@ -2762,68 +2762,81 @@ class V2:
         u._locks = keep_
         return g
 
-    # -- the unlimber (6.67 s) and the limber (5.5 s)
+    # -- the unlimber (4 s) and the limber (5.5 s)
+
+    # The unlimber's beats (seconds; the user's script of 2026-12-25, 6.67 s before: he waited for the camel to
+    # lie down, and each gesture for the last one): still riding down he draws the linstock and swings the gun
+    # round; he gets off once the camel is down (Camel.LIE_LENGTH less its neck), steps back and is ready.
+    BEND = 11.0      # degrees he bends to the holster
+    B = {"bend": (0.60, 0.96), "up": (1.20, 1.62), "grip": (0.74, 0.94), "draw": (1.02, 1.42), "gun": (1.22, 1.34), "push": (1.34, 1.74), "on": (1.74, 2.08),
+         "level": (1.34, 1.88), "neck": (1.38, 2.38), "let_go": (1.74, 1.98), "off": (2.06, 3.00), "down": (2.76, 3.06),
+         "raise": (2.06, 2.28), "walk": (3.00, 4.00), "lower": (3.00, 3.32), "round": (3.02, 3.85)}
 
     def unlimber(self):
         u, cam = self.u, self.u.camel
         times = u.times(UNLIMBER2)
         b = Built("unlimber", "Bombard_unlimber", times)
         poses, anim, scales = u.camel_borrow(mgc.B_DOWN, times, 0.0)
-        poses = [neck_turned(u, P, span(t, 3.33, 4.73)) for t, P in zip(times, poses)]
+        B = self.B
+        poses = [neck_turned(u, P, span(t, *B["neck"])) for t, P in zip(times, poses)]
         P_lie = poses[-1]
         keys = u.climb_keys(P_lie)
         S_beside = keys[-1][1]
         lim = u.limber
         for t, P in zip(times, poses):
-            # he pushes it from pose B to 60 (3.83-4.25), it swings on to its rest at +90 (4.25-4.63)
-            yaw = lim["yaw"] + (60.0 - lim["yaw"]) * span(t, 3.83, 4.25) + (REST_YAW - 60.0) * span(t, 4.25, 4.63)
-            fr = u.gun_frames({"yaw": yaw, "pitch": lim["pitch"] * (1 - span(t, 3.83, 4.40))})
+            # he pushes it from pose B to 60, it swings on to its rest at +90
+            yaw = lim["yaw"] + (60.0 - lim["yaw"]) * span(t, *B["push"]) + (REST_YAW - 60.0) * span(t, *B["on"])
+            fr = u.gun_frames({"yaw": yaw, "pitch": lim["pitch"] * (1 - span(t, *B["level"]))})
             ring = u.ring(P)
-            if t < 4.73:
+            off, walk = B["off"], B["walk"]
+            if t < off[0]:
+                # he bends to the holster as he takes the linstock: the camel's rump is still up
                 R = self.lean_seated(u.seated(P), P)
-            elif t < 5.63:
-                R = u.climb(keys, (t - 4.73) / 0.90)
+                R = u.fwd_lean(R, self.BEND * span(t, *B["bend"]) * (1.0 - span(t, *B["up"])))
+            elif t < walk[0]:
+                R = u.climb(keys, (t - off[0]) / (off[1] - off[0]))
             else:
-                R = u.walk(S_beside, self.S0, (t - 5.63) / 1.04, "l")
+                R = u.walk(S_beside, self.S0, (t - walk[0]) / (walk[1] - walk[0]), "l")
             # the linstock: in its holster, drawn up 0.30 and held by his thigh, held high as he gets off,
             # then at his side
-            if t < 3.43:
+            if t < B["draw"][0]:
                 W = ring
-            elif t < 4.73:
-                W = self.drawn(ring, 0.30 * span(t, 3.43, 3.73))
-            elif t < 5.63:
-                W = u.staff_mix(self.drawn(ring, 0.30), self.held_high(R), span(t, 4.73, 4.95))
+            elif t < off[0]:
+                W = self.drawn(ring, 0.30 * span(t, *B["draw"]))
+            elif t < walk[0]:
+                W = u.staff_mix(self.drawn(ring, 0.30), self.held_high(R), span(t, *B["raise"]))
             else:
-                W = u.staff_mix(self.held_high(R), u._carry(R, self.G), span(t, 5.63, 5.95))
+                W = u.staff_mix(self.held_high(R), u._carry(R, self.G), span(t, *B["lower"]))
             reins_r, reins_l = u.reins(R, P, "r"), u.reins(R, P, "l")
             goals = {}
-            goals["r"] = reins_r if t < 3.33 else u.blend_goal(reins_r, u.grip_on(R, W, self.G, "r"), span(t, 3.33, 3.43), 0.04)
-            if t > 5.65:            # walking to his station, the palm goes round the staff to where he will hold it
-                goals["r"] = u.blend_goal(goals["r"], self.grip_as_first(R, W), span(t, 5.65, 6.50))
-            if t < 0.45:            # riding, his left hand is on the cannon: he takes the reins as it lets itself down
-                goals["l"] = u.blend_goal(u.cascabel(P, fr), reins_l, span(t, 0.0, 0.45), 0.05)
-            elif t < 3.73:
+            goals["r"] = reins_r if t < B["grip"][0] else u.blend_goal(reins_r, u.grip_on(R, W, self.G, "r"), span(t, *B["grip"]), 0.04)
+            if t > B["round"][0]:            # walking to his station, the palm goes round the staff to where he will hold it
+                goals["r"] = u.blend_goal(goals["r"], self.grip_as_first(R, W), span(t, *B["round"]))
+            if t < 0.40:            # riding, his left hand is on the cannon: he takes the reins as it lets itself down
+                goals["l"] = u.blend_goal(u.cascabel(P, fr), reins_l, span(t, 0.0, 0.40), 0.05)
+            elif t < B["gun"][0]:
                 goals["l"] = reins_l
-            elif t < 4.25:
-                goals["l"] = u.blend_goal(reins_l, u.cascabel(P, fr), span(t, 3.73, 3.83), 0.04)
-            elif t < 4.83:
-                let_go = u.cascabel(P, u.gun_frames({"yaw": 60.0, "pitch": lim["pitch"] * (1 - span(4.25, 3.83, 4.40))}))
-                goals["l"] = u.blend_goal(let_go, self.left_saddle(P, R), span(t, 4.25, 4.50), 0.04)
-            elif t < 5.40:
+            elif t < B["let_go"][0]:
+                goals["l"] = u.blend_goal(reins_l, u.cascabel(P, fr), span(t, *B["gun"]), 0.04)
+            elif t < B["let_go"][1]:
+                at = B["let_go"][0]
+                let_go = u.cascabel(P, u.gun_frames({"yaw": 60.0, "pitch": lim["pitch"] * (1 - span(at, *B["level"]))}))
+                goals["l"] = u.blend_goal(let_go, self.left_saddle(P, R), span(t, *B["let_go"]), 0.04)
+            elif t < B["down"][0]:
                 goals["l"] = self.left_saddle(P, R)
             else:
-                goals["l"] = u.blend_goal(self.left_saddle(P, R), u.hang_hand(R, "l"), span(t, 5.40, 5.70))
-            R = u.hands(R, goals, b, seated=t < 5.0)
+                goals["l"] = u.blend_goal(self.left_saddle(P, R), u.hang_hand(R, "l"), span(t, *B["down"]))
+            R = u.hands(R, goals, b, seated=t < off[0] + 0.3 * (off[1] - off[0]))
             A = rigid(P[cam.rider_bone])[:3, :3]
-            if t < 3.33:
+            if t < B["grip"][0]:
                 look = R["bip01 head"][:3, 3] + 12.0 * (A @ Z)
-            elif t < 3.73:
+            elif t < B["gun"][0]:
                 look = point(ring, (0.0, 0.3, 0.0))
-            elif t < 4.73:
+            elif t < off[0]:
                 look = u.cascabel(P, fr)[0]
-            elif t < 5.40:
+            elif t < B["down"][0]:
                 look = R["bip01 head"][:3, 3] + 2.0 * (-(A @ X)) + 1.0 * (A @ Z) - 2.0 * Y
-            elif t < 5.63:
+            elif t < walk[0]:
                 look = rigid(P[cam.rider_bone])[:3, 3]
             else:
                 look = self.vent
@@ -2831,9 +2844,9 @@ class V2:
             b.camel.append(P)
             b.gun.append(dict(fr, linstock=u.staff_design(P, W)))
             b.rider.append(R)
-        self.keep(b, 3.43, 5.65, "r")               # (5.65-6.50: the palm goes round the staff)
-        self.keep(b, 6.50, UNLIMBER2, "r", name="right palm on the linstock (at his station)")
-        self.keep(b, 3.85, 4.25, "l", "cannon", "left palm on the cascabel")
+        self.keep(b, B["draw"][0], B["round"][0], "r")               # (then the palm goes round the staff)
+        self.keep(b, B["round"][1], UNLIMBER2, "r", name="right palm on the linstock (at his station)")
+        self.keep(b, B["push"][0] + 0.02, B["push"][1], "l", "cannon", "left palm on the cascabel")
         b.rider = limit_arm_rates(u.rider.rig, b.rider, 1450.0)       # the hump's higher seat: 1525 deg/s
         b.camel_src = (anim, scales)
         return b

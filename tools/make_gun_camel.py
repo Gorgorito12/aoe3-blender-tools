@@ -1268,15 +1268,16 @@ class Camel:
     # down on its knees, the hind feet step out a little, the hind legs fold under it and it sinks back
     # and down; getting up, the rump rises first, then one foreleg and the other. A hoof or a knee on
     # the ground stays where it is; what moves is in the air.
-    # (channel: [(time, share), ...]) of LIE_LENGTH and RISE_LENGTH seconds, the lengths of the clips
-    # they take the place of (the rider's part is timed on them)
-    LIE_LENGTH, RISE_LENGTH = 10.0 / 3.0, 6.5 / 3.0
-    LIE = {"look": [(0.0, 0.0), (0.45, 1.0), (1.10, 1.0), (2.40, 0.0)],
-           "fl": [(0.20, 0.0), (0.96, 1.0)], "fr": [(0.42, 0.0), (1.10, 1.0)],
-           "kneel": [(0.46, 0.0), (1.10, 1.0)], "bump": [(1.08, 0.0), (1.20, 1.0), (1.42, 0.0)],
-           "hl": [(1.18, 0.0), (1.44, 1.0)], "hr": [(1.36, 0.0), (1.62, 1.0)],
-           "rump": [(1.58, 0.0), (2.46, 1.0)], "sink": [(1.66, 0.0), (2.50, 1.0)],
-           "tail": [(1.90, 0.0), (2.75, 1.0)], "neck": [(1.70, 0.0), (3.00, 1.0)]}
+    # (channel: [(time, share), ...]) of LIE_LENGTH and RISE_LENGTH seconds. The way down took the sheep's
+    # clip's 3.33 s until 2026-12-25: the user asked for a quicker one, so both guns are ready 4 s after
+    # their camel stops (the rider's part overlaps it)
+    LIE_LENGTH, RISE_LENGTH = 2.4, 6.5 / 3.0
+    LIE = {"look": [(0.0, 0.0), (0.32, 1.0), (0.79, 1.0), (1.73, 0.0)],
+           "fl": [(0.14, 0.0), (0.69, 1.0)], "fr": [(0.30, 0.0), (0.79, 1.0)],
+           "kneel": [(0.33, 0.0), (0.79, 1.0)], "bump": [(0.78, 0.0), (0.86, 1.0), (1.02, 0.0)],
+           "hl": [(0.80, 0.0), (0.98, 1.0)], "hr": [(0.90, 0.0), (1.09, 1.0)],
+           "rump": [(1.00, 0.0), (1.72, 1.0)], "sink": [(1.06, 0.0), (1.76, 1.0)],
+           "tail": [(1.37, 0.0), (1.98, 1.0)], "neck": [(1.22, 0.0), (2.16, 1.0)]}
     RISE = {"look": [(0.0, 0.0), (0.35, 0.45), (0.90, 0.7), (1.75, 0.0)],
             "neck": [(0.0, 1.0), (0.90, 0.0)], "tail": [(0.10, 1.0), (0.80, 0.0)],
             "rump": [(0.16, 1.0), (0.86, 0.0)], "sink": [(0.20, 1.0), (0.90, 0.0)],
@@ -1921,8 +1922,8 @@ CLIPS = {
          "seat": True},
         {"name": "run", "anim": "Run", "camel": LIB + "cavalry\\horse_gallop", "gait": 4.0, "lower": 12.0,
          "reins_only": True, "seat": True},
-        # the lying-down clip, then the camel held down while he gets off step by step (2 s)
-        {"name": "deploy", "anim": "Bombard_unlimber", "borrow": B_DOWN, "do": "dismount", "hold_after": 2.0},
+        # the camel lies down (Camel.LIE_LENGTH), and he starts getting off as its rump comes to rest
+        {"name": "deploy", "anim": "Bombard_unlimber", "borrow": B_DOWN, "do": "dismount", "length": 4.0, "off_at": 1.60},
         {"name": "deployed", "anim": "Bombard_ranged_idle", "still": B_IDLE, "length": LIFE["idle"]["length"], "do": "stand",
          "life": "idle", "watch": (5.9, 7.1)},
         {"name": "fire", "anim": "Bombard_ranged_attack", "still": B_IDLE, "length": 1.0, "do": "fire"},
@@ -2822,7 +2823,7 @@ class Unit:
             length = float(clip.get("length", anim.duration))      # the camel's clip played over it whole
         elif "borrow" in clip:
             anim = cam.anim(clip["borrow"])
-            length = anim.duration + clip.get("hold_before", 0.0) + clip.get("hold_after", 0.0)
+            length = clip.get("length") or anim.duration + clip.get("hold_before", 0.0) + clip.get("hold_after", 0.0)
         else:
             anim = cam.anim(clip["still"])
             length = float(clip["length"])
@@ -2843,7 +2844,8 @@ class Unit:
             b.camel_bytes = cam.track_bytes(cname, times, poses, anim, scales)
         elif "borrow" in clip:
             before = clip.get("hold_before", 0.0)
-            src_t = [min(max(t - before, 0.0), anim.duration) for t in times]
+            end = cam.LIE_LENGTH if clip["borrow"] == B_DOWN else anim.duration
+            src_t = [min(max(t - before, 0.0), end) for t in times]
             uniq = {}
             own = {B_DOWN: cam.lie_down, B_UP: cam.get_up}.get(clip["borrow"])     # the camel's own way down and up
             for tt in src_t:                     # a held pose is one object, so the climb's keys are made once
@@ -2852,7 +2854,8 @@ class Unit:
             poses = [uniq[tt] for tt in src_t]
             b.camel_bytes = cam.track_bytes(cname, times, poses, anim, scales)
             # the rider climbs while the camel is held down: after it lies down, or before it gets up
-            b.window = (0.0, before) if before else (anim.duration, length)
+            b.window = (0.0, before) if before else (clip.get("off_at", end), length)
+            b.lain = end
         elif clip.get("do") == "foot_death" and self.home:
             # it lies at the gun with its neck turned (NECK_TURN), then falls on its side (Camel.fall_over)
             still = cam.fix_hang(cam.grounded(anim, [0.0])[0])
@@ -2975,8 +2978,8 @@ class Unit:
         do = clip.get("do")
         if do in ("stand", "fire", "reload", "foot_death"):
             return 1.0
-        if do == "dismount":                  # the lying-down clip plays before the window
-            t1 = getattr(b, "window", (length, length))[0]
+        if do == "dismount":
+            t1 = getattr(b, "lain", length)
             return smooth(min(1.0, max(0.0, (t - 0.45 * t1) / (0.5 * t1))))
         if do == "mount":                     # the getting-up clip plays after the window
             t0 = getattr(b, "window", (0.0, 0.0))[1]

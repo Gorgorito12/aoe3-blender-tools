@@ -152,16 +152,21 @@ The camel's own clips:
 
 The only change is that the head is kept clear of the barrel beside its neck.
 
-## Unlimber (6.67 s)
+## Unlimber (4.0 s; 6.67 s until 2026-12-25)
+
+The gestures overlap instead of waiting for each other: that is what took 2.67 s out of it without speeding any of them up
+much.
 
 | Time (s) | Camel | Meanwhile |
 |---|---|---|
-| 0.00–0.30 | Standing, starts to lie down | The rider on the reins |
-| 0.30–1.60 | Kneels: the front goes down | The rider leans back 15° |
-| 1.60–3.00 | The hindquarters go down | The rider leans forward |
-| 3.00–3.33 | Settles in the kush | |
-| 3.33–4.73 | Turns its neck aside | He draws the linstock; the gun swings from 30° to its rest at 90° (3.83–4.63) |
-| 4.73–6.67 | Lies still | He gets off on the left (4.73–5.63) and walks to his station |
+| 0.00–0.80 | Kneels: the front goes down | He bends 11° to the holster (0.60–0.96) |
+| 0.80–1.72 | Its hind hooves step in, the hindquarters go down | He draws the linstock (1.02–1.42); the gun swings to its rest at 90° (1.22–2.08) |
+| 1.38–2.38 | Turns its neck aside, once the barrel is clear of it | |
+| 2.06–3.00 | Settled in the kush (2.40) | He gets off on the left |
+| 3.00–4.00 | Lies still | He walks to his station and lowers the match (3.00–3.32) |
+
+When the target is not at its right side, the camel turns on its feet first (`camel_turn.py --stand`): 90° in 0.6 s, 135° in
+0.8 s, 180° in 1.0 s, in short steps of 45° a cycle, each hoof lifted 16 cm.
 
 ## Deployed idle (2.0 s, looped)
 

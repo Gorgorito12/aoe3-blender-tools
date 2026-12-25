@@ -109,6 +109,27 @@ class InTheAimFile(unittest.TestCase):
             again = ct.with_turn(new, sec)
             self.assertEqual(again, new)
 
+    def test_the_standing_turn_is_the_last_section(self):
+        """STND (the turn on its feet before it lies down): TURN's layout with a body and no gunner, after every
+        other section; a new one takes its place, and a new TURN keeps it."""
+        body, gunner = parts(points=ct.STAND_POINTS)
+        turn = ct.turn_section(30.0, 0.3, 0.3, 90.0, *parts()) + ct.rise_section(np.ones((2, 2, 3, 7)), np.ones((2, 2, 2, 7)))
+        aim = ct.with_turn(aim_file(band=True), turn)
+        self.assertIsNone(ct.stand_at(aim))
+        new = ct.with_stand(aim, ct.stand_section(body))
+        self.assertEqual((ct.stand_at(new), new[:len(aim)]), (len(aim), aim))
+        step, rise, settle, rate, got, end = ct.read_turn_section(new, len(aim), b"STND")
+        self.assertEqual((step, rate, end), (ct.STAND_STEP, ct.STAND_RATE, len(new)))
+        np.testing.assert_array_equal(got[0][1], body[1])
+        self.assertEqual(got[1][0], [])
+        self.assertEqual(ct.with_stand(new, ct.stand_section(body)), new)
+        self.assertEqual(ct.with_turn(new, turn), new)
+
+    def test_the_standing_turn_is_quick(self):
+        """Its whole time, as the DLL counts it, for the three turns of the approved script."""
+        for by, seconds in ((90.0, 0.6), (135.0, 0.8), (180.0, 1.0)):
+            self.assertAlmostEqual(ct.stand_line(by)[-1][0], seconds, delta=0.04)
+
     def test_trailing_bytes_are_refused(self):
         with self.assertRaises(ValueError):
             ct.with_turn(aim_file() + b"junk1234", b"")

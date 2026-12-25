@@ -6,6 +6,11 @@ three together).
 
 ## Unreleased
 
+- `tools/camel_turn.py --stand`: the camels' turn on their feet before they lie down (the aim file's `STND` section, its
+  last: `TURN`'s layout with a body and no gunner), checked at 45, 90, 135 and 180 degrees each way, and the whole arrival
+  baked for the preview. Both camels lie down in 4.0 s (5.33 and 6.67 before): the way down takes 2.4 s, and the men's
+  gestures overlap it (`off_at` and `length` of the gatling's `deploy`, the beat table `V2.B` of the zamburak). Tests:
+  `tests/test_camel_turn.py`, `tests/test_gun_camel.py`.
 - `tools/make_gun_camel.py` and `tools/make_zamburak.py`, a second look at both camels. The camel lies down and
   gets up its own way (`Camel.lie_down`, `Camel.get_up`: on its front knees first, then the rump), its hooves where
   the standing clips have them, in place of the bighorn sheep's clips; lying, its rump and thighs are on the ground
