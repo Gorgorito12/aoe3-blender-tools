@@ -31,12 +31,14 @@ three together).
   comes back, the projectile's centred model and its spin, the clips that empty the hand from the release to
   the catch, and a reload clip in which the thrower steps out and catches it. Test: `tests/test_boomerang.py`.
 - `tools/shoulder_launcher_unit.py` (a form in Art utilities): for a rocket launcher that stood on its tripod all
-  the time, a gunner who carries it on his shoulder and fires it from there: the stock Abus gunner's clips put on his
-  skeleton, with the hands and feet solved again, and a shot, a reload, a ready pose and a cheer of its own. Test:
+  the time, a gunner who carries it on his shoulder and fires it from there, its two front legs on the ground: the stock
+  Abus gunner's clips put on his skeleton, with the hands and feet solved again, and a march, a rest with the tube
+  upright beside him, a shot, a reload and a cheer of its own. He has one mode. Test:
   `tests/test_shoulder_launcher.py`.
 - `tools/armoured_cannon_unit.py` (a form in Art utilities): a cannon welded in one mesh gets a barrel that recoils
-  into its turret and, in tow, a carriage cut at the front axle: the bed, the front wheels and two new shafts turn
-  with the horse, and the rest follows. In the fall the shafts drop with the horse. Test:
+  into its turret, and a carriage cut at the front axle: the bed, the front wheels and two new shafts turn with the
+  horse, and the rest follows. The horse never leaves it: to fire, it steps aside with the front axle (its own clips,
+  hooves planted) and only the turret goes round. In the fall the shafts drop with the horse. Test:
   `tests/test_armoured_cannon.py`.
 - `gr2_parts` reads the triangles of a model whose indices are 32-bit too, as `gr2_mesh` does.
 - `tools/add_attachpoints.py`: attach points (bones no vertex is bound to) added to a copy of a game model, such as a

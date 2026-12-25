@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """A rocket launcher carried and fired from the shoulder, as the stock Abus gunner does with his gun.
 
-A unit whose launcher stands on a tripod all the time, pushed about by its gunner with a falconet's
-clips, becomes one man: the tube on his shoulder when he walks, upright beside him at rest, and on
-its two front legs, pointed up by `AIM` degrees, when he is ready to fire. The man and his hat stay
-the mod's own models; his clips are the Abus gunner's put on his skeleton (aoe3game.gr2_retarget),
-with the hands and feet solved again, because his shins and forearms are shorter and the tube is
-thicker than the gun.
+A unit whose launcher stands on a tripod all the time, pushed about by its gunner with a falconet's clips,
+becomes one man with one mode, as the Abus gunner: the tube nearly flat on his shoulder when he walks, its
+muzzle ahead; upright beside him at rest; and on its two front legs, pointed up by `AIM` degrees, from his
+first shot until he moves. The man and his hat stay the mod's own models; his clips are the Abus gunner's put
+on his skeleton (aoe3game.gr2_retarget), with the hands and feet solved again, because his shins and forearms
+are shorter and the tube is thicker than the gun, and some of his own.
 
 - **The launcher** (`Launcher`): the mod's model in four pieces (tube with its rod, two front legs,
   rear leg), each on a bone of its own, in the frame of the tube: y along it to the muzzle, z to the
@@ -344,7 +344,11 @@ class Man:
     CROUCH = 0.13                   # how much lower his hips are than the Abus gunner's as he aims
     SPREAD = 0.42                   # each front leg's tip from the middle, standing
     KICK = 8.0                      # degrees the shot throws the muzzle up
-    MIDDLE = 1.02                   # units of the tube ahead of his shoulder when he carries it
+    BACK = 0.98                     # units of the tube behind his shoulder when he carries it: its middle, in balance
+    CARRY = {"walk": 9.0, "jog": 9.0, "run": 6.0}           # degrees the muzzle points up then
+    ROLL = 45.0                     # degrees it is turned on itself then: its shut legs below and outside his shoulder
+    TAKE = (1.52, 100.0)            # his palm on it then, ahead of the shoulder and on top
+    BESIDE = (1.42, 100.0)          # and on the tube that stands beside him
     DOWN = (62.0, 0.33, 0.02)       # the tube set down to load: its slope, and where its rear end stands (x, z)
     ASIDE = np.array([-0.12, 0.0, -0.08])   # his place beside it then, from the Abus gunner's
     GAZE = 3.0                      # degrees up he looks as he aims: along the ground ahead, at who he fires at
@@ -353,15 +357,16 @@ class Man:
     LOW, BEHIND = np.array([0.6, -0.1, -0.8]), np.array([0.55, 0.0, -0.85])     # and the right one as he loads
     HIGH, SIDE = np.array([0.8, -0.55, -0.1]), np.array([0.7, -0.4, -0.55])
 
-    def sloped(self, degrees, at):
+    def sloped(self, degrees, at, yaw=0.0):
         """A tube's frame that points ahead and up, its rear end at a point."""
         a = math.radians(degrees)
-        return frame(np.stack([[1.0, 0.0, 0.0], [0.0, math.sin(a), math.cos(a)], [0.0, -math.cos(a), math.sin(a)]], 1), at)
+        m = np.stack([[1.0, 0.0, 0.0], [0.0, math.sin(a), math.cos(a)], [0.0, -math.cos(a), math.sin(a)]], 1)
+        return frame(gp.axis_matrix((0, 1.0, 0), yaw) @ m, at)
 
-    def aimed(self, shoulder, degrees, side=0.03):
+    def aimed(self, shoulder, degrees, side=0.03, on=None, yaw=0.0):
         """The tube's frame on a shoulder's joint, its muzzle ahead and up."""
-        m = self.sloped(degrees, (0, 0, 0))
-        m[:3, 3] = np.asarray(shoulder) + [side, 0.0, 0.0] - m[:3, 2] * self.OVER - m[:3, 1] * self.ON
+        m = self.sloped(degrees, (0, 0, 0), yaw)
+        m[:3, 3] = np.asarray(shoulder) + [side, 0.0, 0.0] - m[:3, 2] * self.OVER - m[:3, 1] * (self.ON if on is None else on)
         return m
 
     def grip(self, tube, along, around, off=0.035):
@@ -453,28 +458,37 @@ class Man:
     # The clips: each gives (pose, tube, legs, rocket frame or None) at a time
 
     def ready(self, t, length):
-        """The rest of the Bombard mode: ready to fire, breathing, his eyes along the ground ahead."""
+        """Between two shots: ready to fire, breathing, his eyes along the ground ahead."""
         u = t / length
         p, tube = self.aim_pose((1 - math.cos(4 * math.pi * u)) / 2, 5.0 * math.sin(2 * math.pi * u))
         return self.hands(p, tube), tube, self.on_legs(tube), None
 
     def carry(self, clip, t):
-        """He walks (or runs) with the tube on his shoulder, the muzzle behind him, its legs shut on top."""
-        src, gun = self.source(clip, t)
-        p = self.carried(src)
-        up = gp.unit(np.array([0.0, 1.0, 0.0]) - gun[1, 1] * gun[:3, 1])
-        on = p["bip01 r upperarm"][:3, 3] + [0.03, 0.0, 0.0] + up * (self.launcher.radius + 0.075)
-        tube = frame(np.stack([np.cross(gun[:3, 1], up), gun[:3, 1], up], 1), on - gun[:3, 1] * self.MIDDLE)
-        p = self.put_palm(p, "r", self.grip(tube, self.MIDDLE - 0.36, 130.0), pole=(0.6, -0.8, 0.1))
+        """He walks (or runs) with the tube in balance on his shoulder, its muzzle ahead, a hand on its front half.
+        It gives a little with each step, a moment after his shoulder, and turns less than his chest."""
+        p = self.carried(self.source(clip, t)[0])
+        line = p["bip01 r upperarm"][:3, 3] - p["bip01 l upperarm"][:3, 3]
+        yaw = 0.3 * math.degrees(math.atan2(-line[2], line[0]))
+        give = (2.2 if clip == "run" else 1.2) * math.sin(4 * math.pi * (t / self.clips[clip].duration - 0.10))
+        tube = self.aimed(p["bip01 r upperarm"][:3, 3], self.CARRY[clip] + give, on=self.BACK, yaw=yaw)
+        tube = tube @ frame(gp.axis_matrix((0, 1.0, 0), self.ROLL), (0, 0, 0))
+        p = self.put_palm(p, "r", self.grip(tube, *self.TAKE), pole=(0.7, -0.5, 0.2))
         return p, tube, self.launcher.folded(), None
 
-    def upright(self, clip, t, fist=0.0):
-        """The rest of the Limber mode: the tube stands beside him with its legs shut, his hand on it.
-        `fist`: his left fist raised, 0 to 1."""
-        src, gun = self.source(clip, t)
-        p = self.carried(src)
-        tube = gun.copy()
-        tube[:3, 3] += [0.05, 0.0, 0.05]
+    def upright(self, t, fist=0.0, sway=0.0, breath=0.0, gaze=None):
+        """At rest: the tube stands beside him with its legs shut, his hand on it. `fist`: his left fist raised,
+        0 to 1. `sway`: his weight on one leg or the other, -1 to 1. `gaze`: (which way he looks from his eyes, how much)."""
+        p = self.carried(self.source("idle", t % self.clips["idle"].duration)[0])
+        feet = {s: p[LEG[s][2]].copy() for s in "lr"}
+        p = gp.translate(p, self.rig, "bip01", (0.025 * sway + 0.015, -0.012 * sway ** 2 - 0.006 * breath, 0.0))
+        p = self.turned(p, "bip01 pelvis", gp.axis_matrix((0, 0, 1), -2.5 * sway))
+        p = self.turned(p, "bip01 spine", gp.axis_matrix((0, 0, 1), 2.0 * sway) @ gp.axis_matrix((1, 0, 0), 1.0 * breath))
+        for s in "lr":
+            p = self.limb(p, s, "leg", feet[s][:3, 3], feet[s][:3, :3])
+        if gaze:                                            # his arms hang from his neck's bone: before his hand
+            p = self.looking(p, p["bip01 head"][:3, 3] + gaze[0], gaze[1])
+        tube = self.source("idle", 0.0)[1].copy()
+        tube[:3, 3] += [0.02, 0.0, 0.05]
         tube[1, 3] += 0.01 - self.launcher.lowest(tube, self.launcher.folded())
         still = p
         if fist > 0:
@@ -485,8 +499,25 @@ class Man:
             p = self.put_palm(p, "l", way, pole=(-0.9, -0.35, 0.1))
             p = self.looking(p, p["bip01 head"][:3, 3] + [-0.15, 0.9 * fist, 3.0], 0.8 * fist)
             p = gp.blend(self.rig, still, p, gp.smooth(fist / 0.35))
-        p = self.put_palm(p, "r", self.grip(tube, 1.42, 100.0), pole=(0.8, -0.5, -0.4))
-        return p, tube, self.launcher.folded(), None
+        return self.put_palm(p, "r", self.grip(tube, *self.BESIDE), pole=(0.8, -0.5, -0.4)), tube, self.launcher.folded(), None
+
+    def idle(self, t, length):
+        """He breathes, his weight goes from one leg to the other, and his eyes go along the ground ahead."""
+        u = t / length
+        return self.upright(t, 0.0, math.sin(2 * math.pi * u), (1 - math.cos(6 * math.pi * u)) / 2,
+                            ([0.7 * math.sin(2 * math.pi * u - 0.6), 0.05, 3.0], 0.7))
+
+    def bored(self, t, length):
+        """He wipes his brow with his free hand, looks at the sky, and lets it drop."""
+        b = [x * length for x in (0.10, 0.32, 0.36, 0.60, 0.80)]
+        w = gp.smooth((t - b[0]) / (b[1] - b[0])) * (1 - gp.smooth((t - b[3]) / (b[4] - b[3])))       # 1: at his brow
+        q, *rest = self.upright(t, 0.0, 0.8 * w, 0.0, ([-0.3, 0.55 * w, 3.0], 0.7 + 0.1 * w))
+        wipe = gp.smooth((t - b[1]) / (b[3] - b[1]))
+        head = q["bip01 head"]
+        brow = head[:3, 3] + (head[:3, :3] @ self.face) * 0.17 + [0.09 - 0.17 * wipe, 0.17, 0.0]
+        home = self.hand(q, "l")
+        way = home + (brow - home) * w + np.array([-0.18, 0.0, 0.16]) * math.sin(math.pi * w)
+        return gp.blend(self.rig, q, self.put_palm(q, "l", way, pole=(-0.9, -0.2, 0.35)), gp.smooth(w / 0.3)), *rest
 
     def shot(self, t, length):
         """The shot: he holds still until `FIRE`, is thrown back, and settles."""
@@ -562,7 +593,7 @@ class Man:
         """The tube stands at his right, his hand on it, and his left fist goes up twice."""
         f = keyed(t / length, ((0.0, 0.0), (0.06, 0.0), (0.24, 1.0), (0.32, 1.0), (0.46, 0.45), (0.62, 1.0), (0.72, 1.0),
                                (0.96, 0.0), (1.0, 0.0)))
-        return self.upright("idle", (t % self.clips["idle"].duration), f)
+        return self.upright(t, f)
 
     def death(self, t):
         """The Abus gunner's death; the launcher leaves his hands and drops with its legs shut: the breech with
@@ -586,7 +617,7 @@ class Man:
         return self.carried(src), tube, legs, None
 
 
-FIRE = 0.19                         # seconds into the shot clip when the rocket leaves, as the unit's own today
+FIRE = 0.30                         # seconds into the shot clip when the rocket leaves: the game has joined the march to it
 # The reload's moments, in seconds of a clip of `end`: the tube on the ground, his hand behind his hip, the rocket
 # taken, over the muzzle, pushed in; he starts to lift, his hand is back on the tube, it is on his shoulder.
 BEATS = {"down": 0.45, "hip": 0.68, "took": 0.76, "over": 1.06, "pushed": 1.24, "up": 1.28, "back": 1.40, "on": 1.86, "end": 2.0}
@@ -692,19 +723,21 @@ LOOPS = ("walk", "jog", "run", "idle", "bored", "ready")
 def lengths(man, shot, cycle, reload):
     """Seconds of each clip. shot: his attack's; cycle: seconds from one shot to the next; reload: how long he
     takes to load (he waits on aim for the rest)."""
-    out = {k: man.clips[k].duration for k in ("walk", "jog", "run", "idle", "bored", "death")}
-    return {**out, "ready": 4.0, "cheer": 7.0 / 3.0, "shot": shot, "reload": cycle - shot, "load": reload}
+    out = {k: man.clips[k].duration for k in ("walk", "jog", "run", "death")}
+    three = 3 * man.clips["idle"].duration                  # his feet and hands go through the stock idle three times
+    return {**out, "idle": three, "bored": three, "ready": 4.0, "cheer": 7.0 / 3.0, "shot": shot, "reload": cycle - shot, "load": reload}
 
 
 def sample(man, clip, size, fps=30.0):
     """(times, frames) of a clip."""
     n = max(2, int(round(size[clip] * fps)) + 1)
     times = np.linspace(0.0, size[clip], n)
-    f = {"ready": lambda t: man.ready(t, size["ready"]), "shot": lambda t: man.shot(t, size["shot"]),
-         "reload": lambda t: man.reload(min(t, size["load"]), size["load"]), "cheer": lambda t: man.cheer(t, size["cheer"]),
-         "death": man.death}.get(clip)
-    if f is None:
-        f = (lambda t: man.carry(clip, t)) if clip in ("walk", "jog", "run") else (lambda t: man.upright(clip, t))
+    if clip in ("walk", "jog", "run"):
+        f = lambda t: man.carry(clip, t)                                    # noqa: E731
+    elif clip == "reload":
+        f = lambda t: man.reload(min(t, size["load"]), size["load"])        # noqa: E731
+    else:
+        f = man.death if clip == "death" else (lambda t: getattr(man, clip)(t, size[clip]))
     frames = [f(t) for t in times]
     if clip in LOOPS:
         frames[-1] = frames[0]
@@ -717,13 +750,13 @@ def sample(man, clip, size, fps=30.0):
 # A limit raised for a clip, and why (docs/animation-rules.md, B)
 STOCK = "the Abus gunner's own clip, whose turns are kept: "
 RAISED = {
-    "bored": ({"look_yaw": 95.0}, STOCK + "he looks over his shoulder"),
     "death": ({"look_pitch_down": 45.0}, STOCK + "his head falls on his chest (847 deg/s, so the head's limit is 860)"),
     "run": ({"angular_speed": 1600.0}, STOCK + "his left foot as it leaves the ground (1550 deg/s)"),
 }
 
 # What the unit did with a falconet's clips and does no more, and why (docs/animation-rules.md, A3)
 REMOVED = {
+    "the two modes, to march and to fire": "he walks and fires in one, as the Abus gunner",
     "the stand's rear leg, unfolded": "his shoulder holds that end; it stays folded under the tube",
     "shot: the torch in his left hand": "both hands hold the tube; the fuse's sparks and smoke stay",
     "reload: the stick of dynamite, and his walk round the stand": "he takes a rocket from behind his hip and loads it from where he is",
@@ -751,8 +784,8 @@ def write_job(man, out, size, load):
            "clips": clips,
            "grips": [grip("right palm on the tube, aiming", ["ready", "shot"], "r", *man.HOLD["r"]),
                      grip("left palm on the tube, aiming", ["ready", "shot"], "l", *man.HOLD["l"]),
-                     grip("right palm on the tube, on his shoulder", ["walk", "jog", "run"], "r", man.MIDDLE - 0.36, 130.0),
-                     grip("right palm on the tube, at rest", ["idle", "bored", "cheer"], "r", 1.42, 100.0),
+                     grip("right palm on the tube, on his shoulder", ["walk", "jog", "run"], "r", *man.TAKE),
+                     grip("right palm on the tube, at rest", ["idle", "bored", "cheer"], "r", *man.BESIDE),
                      grip("right palm on the tube, setting it down", ["reload"], "r", *man.HOLD["r"], frames=[[0.0, 0.05 * k]]),
                      grip("right palm on the tube, on aim again", ["reload"], "r", *man.HOLD["r"],
                           frames=[[BEATS["on"] * k, size["reload"]]])],
@@ -773,11 +806,10 @@ def write_job(man, out, size, load):
 # --------------------------------------------------------------------------------------------------
 # The game's animation file
 
+# One mode: its tactic names the plain ones, and the attack's keep the names its actions have.
 ANIMS = (("Walk", "walk"), ("Jog", "jog"), ("Run", "run"), ("Idle", "idle"), ("Bored", "bored"), ("Cheer", "cheer"),
          ("Death_by_melee", "death"), ("Death_by_range", "death"), ("Bombard_ranged_idle", "ready"), ("Bombard_ranged_attack", "shot"),
-         ("Bombard_aim", "ready"), ("Bombard_reload", "reload"), ("Bombard_bored", "ready"), ("Bombard_walk", "walk"),
-         ("Bombard_jog", "jog"), ("Bombard_run", "run"), ("Bombard_cheer", "cheer"), ("Bombard_Recoil", "ready"),
-         ("Bombard_death", "death"))
+         ("Bombard_reload", "reload"), ("Bombard_bored", "ready"))
 STEPS = {"walk": (0.15, 0.65), "jog": (0.60, 0.10), "run": (0.18, 0.68)}       # left and right, the Abus gunner's own
 LANDS = 0.68                        # seconds into the death when the launcher is on the ground
 
@@ -785,8 +817,8 @@ LANDS = 0.68                        # seconds into the death when the launcher i
 def anim_file(folder, hat, size):
     """The text of a unit's animation file. folder: the art folder of its new files; hat: the hat's model."""
     sound = '<tag type="SpecificSoundSet" checkvisible="1" set="{}">{:.4g}</tag>'
-    tags = {"shot": [f'<tag type="Attack">{FIRE / size["shot"]:.4g}</tag>', sound.format("DERocketShoot", 0.14 / size["shot"]),
-                     sound.format("GrenadeLight", 0.467 / size["shot"])],
+    tags = {"shot": [f'<tag type="Attack">{FIRE / size["shot"]:.4g}</tag>', sound.format("DERocketShoot", (FIRE - 0.05) / size["shot"]),
+                     sound.format("GrenadeLight", (FIRE + 0.277) / size["shot"])],
             "death": [sound.format("Thud", LANDS / size["death"]), sound.format("CartBreak", LANDS / size["death"]),
                       sound.format("RagdollImpact", 0.52), sound.format("RagdollImpact", 0.73)]}
     for clip, (left, right) in STEPS.items():

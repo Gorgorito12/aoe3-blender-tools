@@ -112,6 +112,26 @@ class Shafts(unittest.TestCase):
         np.testing.assert_allclose(ac.Moves.dropped(np.eye(4), 1.0) @ hinge, hinge, atol=1e-9)
 
 
+class Changes(unittest.TestCase):
+    def test_they_start_in_one_mode_and_end_in_the_other(self):
+        tow, ready = (0.0, 0.0, 0.0), (ac.ROLLS, ac.ASIDE, 180.0)
+        np.testing.assert_allclose(ac.deploys(0.0), tow, atol=1e-9)
+        np.testing.assert_allclose(ac.deploys(ac.DEPLOY), ready, atol=1e-9)
+        np.testing.assert_allclose(ac.hitches(0.0), ready, atol=1e-9)
+        np.testing.assert_allclose(ac.hitches(ac.HITCH_UP), tow, atol=1e-9)
+
+    def test_nothing_goes_back_and_forth(self):
+        go = np.diff([ac.deploys(t) for t in np.linspace(0.0, ac.DEPLOY, 90)], axis=0)
+        back = np.diff([ac.hitches(t) for t in np.linspace(0.0, ac.HITCH_UP, 90)], axis=0)
+        self.assertTrue((go >= -1e-9).all() and (back <= 1e-9).all())
+
+    def test_the_wheels_close_their_loop_and_hardly_slide(self):
+        for axle, m in ac.spun(1.0).items():
+            np.testing.assert_allclose(m, np.eye(4)[:len(m), :len(m)], atol=1e-9)
+            for seconds in (ac.MARCH, ac.DRAW):
+                self.assertLess(abs(ac.TURNS[axle] * 2 * np.pi * ac.RADIUS[axle] / (seconds * ac.PACE) - 1), 0.03)
+
+
 class AnimFile(unittest.TestCase):
     def setUp(self):
         self.text = ac.anim_file("units\\some\\folder")
@@ -120,20 +140,30 @@ class AnimFile(unittest.TestCase):
     def test_it_has_windows_line_endings_only(self):
         self.assertEqual(self.text.count("\n"), self.text.count("\r\n"))
 
-    def test_every_animation_names_a_clip_of_its_model(self):
+    def test_every_animation_names_a_clip_and_keeps_the_horse(self):
         anims = {a.text.strip(): a for a in self.root.findall("anim")}
         self.assertEqual(set(anims), {n for n, _ in ac.ANIMS})
         for name, clip in ac.ANIMS:
             self.assertTrue(anims[name].find("assetreference/file").text.endswith("armoured_" + clip))
-            self.assertEqual(anims[name].find("component").text, ac.CLIPS[clip][0])
-            self.assertEqual(anims[name].find("attach") is not None, clip in ac.LEADS, name)
+            self.assertTrue(ac.CLIPS[clip][2], name)
+            self.assertEqual(anims[name].find("attach").get("syncanims"), "1", name)
 
     def test_the_piece_behind_the_hitch_is_every_mesh_but_the_fore_carriage(self):
-        for part in self.root.findall("component"):
-            lead, late = part.findall("linksection")
-            self.assertEqual([c.text for c in lead.findall("linkcomponent")], ["towed_front_wheels", "towed_fore", "towed_shafts"])
-            self.assertEqual({c.text for c in late.findall("linkcomponent")}, {"towed_turret", "towed_gun", "towed_wheels"})
-            self.assertEqual((lead.find("linkconstraint").text, late.find("linkconstraint").text), ("0", "1"))
+        lead, late = self.root.find("component").findall("linksection")
+        self.assertEqual([c.text for c in lead.findall("linkcomponent")], ["towed_front_wheels", "towed_fore", "towed_shafts"])
+        self.assertEqual([c.text for c in late.findall("linkcomponent")], ["towed_bed", "towed_dome", "towed_gun", "towed_wheels"])
+        self.assertEqual((lead.find("linkconstraint").text, late.find("linkconstraint").text), ("0", "1"))
+
+    def test_the_horse_has_a_clip_for_each_of_the_units(self):
+        horse = {a.text.strip(): [f.text for f in a.iter("file")] for a in
+                 ET.fromstring(ac.horse_file("some\\folder").encode("utf-8")).findall("anim")}
+        self.assertEqual(set(horse), {n for n, _ in ac.ANIMS})
+        for name, clip in ac.ANIMS:
+            for f in horse[name]:
+                ours = f.startswith("some\\folder\\armoured_horse_")
+                self.assertTrue(ours or f.startswith(ac.CAVALRY), f)
+                if ours:
+                    self.assertTrue(ac.CLIPS[f.rsplit("horse_", 1)[1]][3], f)
 
     def test_the_shot_hits_and_smokes(self):
         shot = [a for a in self.root.findall("anim") if a.text.strip() == "Bombard_ranged_attack"][0]
