@@ -6,6 +6,8 @@ three together).
 
 ## Unreleased
 
+- `tools/make_filled_decals.py` (a form in Art utilities): the filled version of the game's selection pictures
+  (circle, oval, star), in the original's size, format and line. Test: `tests/test_filled_decals.py`.
 - `check_anim`'s `stretch` (`aoe3game/skin_stretch.py`): a small piece of a human figure's skin torn away
   from the rest, as a vertex on the wrong bone is; its limit is measured on 8,311 of the original game's
   clips (`docs/animation-rules.md`, "Torn skin"). `tools/check_skin.py --poses [--sheet]` asks the same of a
