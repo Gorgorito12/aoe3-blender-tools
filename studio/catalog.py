@@ -1748,6 +1748,38 @@ TOOLS = [
                                                     "Hojas texturizadas de las animaciones (carpeta)")),
           Arg("no_verify", "--no-verify", "bool", L("Skip the runtime checks", "Omitir las comprobaciones del runtime"))],
          needs=("game",), outputs=("out",)),
+    Tool("camel_turn", "tools/camel_turn.py", "art",
+         L("Deployed camel: its turn on the spot", "Camello desplegado: su giro en el sitio"),
+         L("The steps of a lying camel with a gun that has to turn to its target: it rises rump-high, steps round, and lies "
+           "down again while its gunner walks round with it; and the turn on its feet, before it lies down. Written as the "
+           "TURN, RISE and STND sections of the unit's aim file, which the turretArc key of the DLL plays, with the checks.",
+           "Los pasos de un camello echado con un arma que tiene que girar hacia su objetivo: levanta la grupa, da la vuelta "
+           "paso a paso y se echa otra vez mientras el artillero camina con él; y el giro de pie, antes de echarse. Se "
+           "escriben como las secciones TURN, RISE y STND del archivo de puntería de la unidad, que reproduce la clave "
+           "turretArc de la DLL, con sus comprobaciones."),
+         [game_dir(),
+          Arg("pack", "--pack", "folder", L("Folder with the units' packs", "Carpeta con los paquetes de las unidades"), required=True),
+          out_dir(),
+          Arg("turns", "--turns", "text", L("Turns baked (degrees)", "Giros generados (grados)"), default="60,90,180"),
+          Arg("stand", "--stand", "bool", L("Only the turn on its feet", "Solo el giro de pie")),
+          Arg("preview", "--preview", "bool", L("Also the preview", "También la vista previa")),
+          Arg("no_check", "--no-check", "bool", L("Skip the checks", "Omitir las comprobaciones"))],
+         needs=("game",), outputs=("out",)),
+    Tool("camel_walk", "tools/camel_walk.py", "art",
+         L("Deployed camel: its slow walk", "Camello desplegado: su paso lento"),
+         L("The slow walk of a lying camel with a gun that is moved without limbering: it rises rump-high and walks in big "
+           "unhurried steps with the gunner pushing at its flank. Written as the WALK section of the unit's aim file, after "
+           "those of its turn, with the checks.",
+           "El paso lento de un camello echado con un arma que se mueve sin enganchar: levanta la grupa y avanza a pasos "
+           "grandes y tranquilos con el artillero empujándole el costado. Se escribe como la sección WALK del archivo de "
+           "puntería de la unidad, después de las de su giro, con sus comprobaciones."),
+         [game_dir(),
+          Arg("pack", "--pack", "folder", L("Folder with the units' packs", "Carpeta con los paquetes de las unidades"), required=True),
+          out_dir(),
+          Arg("only", "--only", "choice", L("Only this camel", "Solo este camello"), choices=("", "gatling", "zamburak")),
+          Arg("preview", "--preview", "bool", L("Also the preview", "También la vista previa")),
+          Arg("no_check", "--no-check", "bool", L("Skip the checks", "Omitir las comprobaciones"))],
+         needs=("game",), outputs=("out",)),
     Tool("recompress_models", "tools/recompress_models.py", "art",
          L("Compress models again", "Volver a comprimir modelos"),
          L("Compresses Granny models a tool wrote uncompressed (a bone scale fix, an own texture, a rebake) through "

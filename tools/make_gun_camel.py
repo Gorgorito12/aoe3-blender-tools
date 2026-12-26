@@ -1704,6 +1704,74 @@ class Rider:
         place = tr(at) @ rot4(axis_matrix(Y, heading))
         return {k: place @ v for k, v in worlds.items()}
 
+    def foot_cheer(self, foot_rig, still, t, fist="r", kept_up=0.0):
+        """The game's infantry cheer (FOOT_CHEER) at `t` s for a man who stands as in `still`: he bends his knees, stretches,
+        leans back a little and shakes his fist three times. The clip shakes the right one; for the left each arm gets the
+        other's movement, as seen from the chest. `kept_up`: how much of the fist's way down is left out (a gun in front of him).
+        `still` at both ends. The caller puts his feet and his other hand back."""
+        from aoe3game.gr2_pose import blend, slerp, translate
+        from aoe3game.gr2_retarget import Retarget
+        rig, length = self.rig, FOOT_CHEER["length"]
+        w = smooth(min(1.0, t / FOOT_CHEER["in"])) * smooth(min(1.0, (length - t) / FOOT_CHEER["out"]))
+        if w <= 0.0:
+            return dict(still)
+        clip = self.anim(FOOT_CHEER["clip"])
+        if getattr(self, "_to_him", None) is None:
+            self._to_him = Retarget(foot_rig, rig)
+        rest = rig.by_name(rig.rest_worlds())
+        swap = np.diag([-1.0, 1.0, 1.0])
+
+        def at(s):
+            p = rig.by_name(self._to_him.worlds(self._to_him.source_pose(clip, s)))
+            turned = {k: p[k][:3, :3] @ rest[k][:3, :3].T for k in p}
+            chest, out = turned["bip01 spine1"], {}
+            for i, name in enumerate(rig.names):
+                low, up = name.lower(), rig.parents[i]
+                above = rig.names[up].lower() if up >= 0 else None
+                turn = turned[low]
+                if fist == "l" and low.startswith(("bip01 l ", "bip01 r ")) and any(k in low for k in ("clavicle", "arm", "hand", "finger")):
+                    other = turned[low.replace(" l ", " @ ").replace(" r ", " l ").replace(" @ ", " r ")]
+                    turn = chest @ swap @ chest.T @ other @ swap
+                m = np.eye(4)
+                m[:3, :3] = turn @ rest[low][:3, :3]
+                m[:3, 3] = point(out[above] @ np.linalg.inv(rest[above]), rest[low][:3, 3]) if above in out else p[low][:3, 3]
+                out[low] = m
+            return out
+        def lift(q):
+            return smooth(min(1.0, max(0.0, (q[f"bip01 {fist} hand"][1, 3] - q[f"bip01 {fist} upperarm"][1, 3]) / 0.45)))
+        p, first = at(t / length * clip.duration), at(0.0)
+        if kept_up:
+            if getattr(self, "_fist_up", None) is None:
+                self._fist_up = max((at(s) for s in np.linspace(0.0, clip.duration, 40)[1:-1]), key=lambda q: q[f"bip01 {fist} hand"][1, 3])
+            k, a, b = kept_up * (1.0 - lift(p)), rig.localise(p), rig.localise(self._fist_up)
+            arm = [low.lower().startswith(f"bip01 {fist} ") and any(w_ in low.lower() for w_ in ("arm", "hand", "finger")) for low in rig.names]
+            p = rig.by_name(rig.worlds([(pa, slerp(qa, qb, k) if on else qa) for on, (pa, qa), (_pb, qb) in zip(arm, a, b)]))
+        # the clip keeps his hips in place and moves his feet: here it is the other way round
+        x0, y0, z0 = np.array([first[f"bip01 {s} foot"][:3, 3] for s in "lr"]).T
+        x, y, z = np.array([p[f"bip01 {s} foot"][:3, 3] for s in "lr"]).T
+        by = np.array([0.4 * (x0 - x).mean(), 1.3 * min(y0.min() - y.min(), 0.0), 0.5 * (z0 - z).mean()])
+        high = lift(p)
+        p = self.turn(p, "bip01 spine", X, -FOOT_CHEER["lean"] * high)
+        # less of the clip's lean to one side ("upright"), and his fist never behind his shoulder ("ahead", m, as his chest faces)
+        tip = p["bip01 spine1"][:3, :3] @ rest["bip01 spine1"][:3, :3].T @ Y
+        p = self.turn(p, "bip01 spine", Z, FOOT_CHEER["upright"] * math.degrees(math.atan2(tip[0], tip[1])))
+        ahead = p["bip01 spine1"][:3, :3] @ rest["bip01 spine1"][:3, :3].T @ Z
+        ahead = unit(ahead * np.array([1.0, 0.0, 1.0]))
+        for _ in range(3):
+            v = self.palm_of(p, fist) - p[f"bip01 {fist} upperarm"][:3, 3]
+            short = FOOT_CHEER["ahead"] - v @ ahead
+            if short <= 0.0 or v[1] <= 0.0:
+                break
+            p = self.turn(p, f"bip01 {fist} upperarm", np.cross(Y, ahead),
+                          math.degrees(math.atan2(short, v[1])) * smooth(min(1.0, v[1] / 0.15)))
+        # turned to the way he stands, his hips where they are
+        f = still["bip01 pelvis"][:3, :3] @ (rest["bip01 pelvis"][:3, :3].T @ Z)
+        M = rot4(axis_matrix(Y, math.degrees(math.atan2(f[0], f[2]))))
+        p = {k: M @ v for k, v in p.items()}
+        root = rig.names[0].lower()
+        p = translate(p, rig, root, still["bip01 pelvis"][:3, 3] + M[:3, :3] @ by - p["bip01 pelvis"][:3, 3])
+        return blend(rig, still, p, w)
+
     def turn(self, P, bone, axis, degrees):
         """The branch of `bone` turned about the world `axis` through the bone. His back ("bip01 spine")
         turns from its joint without his legs: in this skeleton the thighs hang from that bone, so every
@@ -1858,6 +1926,16 @@ LIFE = {
               "tail": [(0.0, 0, 0), (0.1, 0, 0), (0.4, 36, 14), (0.75, -34, 10), (1.1, 16, 4), (1.5, 0, 0), (1.75, 0, 0), (2.05, -34, 14),
                        (2.4, 28, 8), (2.8, -8, 2), (3.2, 0, 0), (3.6667, 0, 0)]},
 }
+# Deployed, the gunner celebrates on his feet: the game's infantry cheer with his whole body, one hand kept on the gun (or
+# on his linstock). The camel stays down, lifts its head and looks round at him (LIFE's "cheer").
+FOOT_CHEER = {"clip": LIB + "shared\\cheer_B", "length": 3.0, "in": 0.30, "out": 0.40, "lean": 8.0, "upright": 0.6,
+              "ahead": 0.0}
+LIFE["cheer"] = {
+    "length": FOOT_CHEER["length"], "breaths": 1,
+    "neck": [(0.0, 0, 0), (0.12, 0, 0), (0.75, -20, -11), (2.05, -24, -12), (2.85, 0, 0), (3.0, 0, 0)],
+    "head": [(0.0, 0, 0, 0), (0.15, 0, 0, 0), (0.80, -16, -8, -4), (1.40, -18, -3, 4), (2.05, -18, -9, -4), (2.80, 0, 0, 0), (3.0, 0, 0, 0)],
+    "chew": [], "ears": [(0.25, "both", 24), (1.15, "left", 26), (1.75, "right", 26)],
+    "tail": [(0.0, 0, 0), (0.3, 0, 0), (0.75, 20, 8), (1.25, -16, 6), (1.75, 12, 4), (2.3, -4, 0), (2.8, 0, 0), (3.0, 0, 0)]}
 SHAKE_RATE = 4.2          # shakes of the head a second
 BREATH = {"rump": 2.0, "neck": 2.2}     # degrees: the rump risen about the belly by a breath, and the neck with it
 STARTLE = {"neck": 13.0, "head": 9.0, "jolt": 1.6}      # degrees: ducked at a shot, and each shot of a burst felt in the neck
@@ -1943,6 +2021,8 @@ CLIPS = {
          "life": "rest", "act": "bored"},
         {"name": "deployed_bored_c", "anim": "Bombard_bored", "still": B_IDLE, "length": LIFE["flies"]["length"], "do": "stand",
          "life": "flies", "watch": (0.6, 2.6)},
+        {"name": "deployed_cheer", "anim": "Bombard_cheer", "still": B_IDLE, "length": FOOT_CHEER["length"], "do": "stand",
+         "life": "cheer", "foot_cheer": True},
     ],
 }
 # the reload: (share of the clip, where the magazine is) - the left hand leaves the casing for the
@@ -3216,6 +3296,12 @@ class Unit:
             plan_at = getattr(self, "_plan_at", None) if do == "reload" else None
             if plan_at is not None:
                 return rider.look(R, plan_at[0]["look"][plan_at[1]])
+            if clip.get("foot_cheer"):
+                still = rider.look(self.at_gun(stand, C, fr, do, 0.0, b), self.gaze(do, clip, R, C, fr, attach))
+                if t <= 1e-9 or t >= length - 1e-9:
+                    return still
+                R = self.plant(rider.foot_cheer(self.foot, still, t), stand)
+                return self.hands(R, C, fr, {"l": self.grips["l"]}, b)       # the left one stays on the gun
             if clip.get("act"):
                 return rider.look(R, self.act_look(R, clip["act"], u, self.gaze(do, clip, R, C, fr, attach)))
             target = self.gaze(do, clip, R, C, fr, attach)

@@ -2127,6 +2127,7 @@ class ZUnit:
         out["deployed"] = v2.deployed()
         for name in ("deployed_bored_a", "deployed_bored_b", "deployed_bored_c"):
             out[name] = v2.deployed(clip=name)
+        out["deployed_cheer"] = v2.cheer()
         out["fire"] = v2.fire()
         out["reload"] = v2.reload()
         out["death"] = v2.death()
@@ -2296,7 +2297,7 @@ LYING_END = 0.32         # the kneeling camel's hocks behind its torso (the reas
 # animations take: turretArc keeps the gun at its rest while a clip whose name holds "deploy", "reload"
 # or "death" plays, so the unlimber and the limber are named as a deploy and an undeploy
 UNLIMBERED = ("unlimber", "limber", "deployed", "fire", "reload", "death", "deployed_bored_a", "deployed_bored_b",
-              "deployed_bored_c")
+              "deployed_bored_c", "deployed_cheer")
 FILE_TAGS = {"unlimber": "deploy", "limber": "undeploy"}
 
 
@@ -2967,7 +2968,8 @@ class V2:
         flicked up; in the reload three chews, an ear flicked at 0.80 and the other at 2.20, the head turned
         toward the gun as it comes round to him; the deployed idle and the three bored ones are LIFE's acts.
         Nothing at a clip's first and last frames; never the chest, which carries the gun."""
-        act = {"deployed": "idle", "deployed_bored_a": "look", "deployed_bored_b": "rest", "deployed_bored_c": "flies"}.get(clip)
+        act = {"deployed": "idle", "deployed_bored_a": "look", "deployed_bored_b": "rest", "deployed_bored_c": "flies",
+               "deployed_cheer": "cheer"}.get(clip)
         if act:
             return mgc.life(self.u.camel, P, t, act)
         L = {"fire": FIRE, "reload": RELOAD2}[clip]
@@ -3020,6 +3022,36 @@ class V2:
                 if w > 0.0:
                     d = mgc.turned_to(d, at - head, w)
             R = u.look(R, head + d, max_pitch=27.0)
+            b.camel.append(P)
+            b.gun.append(dict(fr, linstock=u.staff_design(P, self.W0)))
+            b.rider.append(R)
+        self.keep(b, 0.0, length, "r")
+        b.camel_src = (anim, scales)
+        return b
+
+    FIST_UP = 0.65        # the cannon's breech is in front of him: his fist comes down to his face, not to his chest
+
+    def cheer(self):
+        """He celebrates at the gun: the game's infantry cheer on his feet (make_gun_camel.Rider.foot_cheer) with his free
+        left fist; the right hand keeps the linstock, which stands beside him as in the idle."""
+        u = self.u
+        length = mgc.FOOT_CHEER["length"]
+        times = u.times(length)
+        b = Built("deployed_cheer", "Bombard_cheer", times)
+        poses, anim, scales = self.lying(times, borrow=False)
+        fr = u.gun_frames({"yaw": REST_YAW})
+        u._locks.update(self.first_grip())
+        feet = {s: self.S0[f"bip01 {s} foot"] for s in ("l", "r")}
+        stand = self.stand(0.0)
+        still = u.hands(stand, {"r": u.grip_on(stand, self.W0, self.G, "r"), "l": u.hang_hand(stand, "l")}, b, False)
+        still = u.look(still, self.downrange(poses[0], fr), max_pitch=27.0)
+        for t, P in zip(times, poses):
+            t = float(t)
+            P = self.alive(P, t, "deployed_cheer")
+            R = still
+            if 1e-9 < t < length - 1e-9:
+                R = u.plant(u.rider.foot_cheer(u.foot, still, t, "l", self.FIST_UP), feet)
+                R = u.hands(R, {"r": u.grip_on(R, self.W0, self.G, "r")}, b, False)
             b.camel.append(P)
             b.gun.append(dict(fr, linstock=u.staff_design(P, self.W0)))
             b.rider.append(R)
@@ -3753,7 +3785,8 @@ DECAL = ("\t\t<decal>\n\t\t\t<effecttype>default</effecttype>\n"
 ANIMS = (("Idle", ("idle",)), ("Walk", ("walk",)), ("Jog", ("jog",)), ("Run", ("run",)),
          ("Bored", ("bored_a", "bored_b", "bored_c")), ("Cheer", ("cheer_a", "cheer_b", "cheer_c", "cheer_d")),
          ("Bombard_unlimber", ("unlimber",)), ("Bombard_limber", ("limber",)),
-         ("Bombard_ranged_idle", ("deployed",)), ("Bombard_bored", ("deployed_bored_a", "deployed_bored_b", "deployed_bored_c")), ("Bombard_aim", ("deployed",)),
+         ("Bombard_ranged_idle", ("deployed",)), ("Bombard_bored", ("deployed_bored_a", "deployed_bored_b", "deployed_bored_c")),
+         ("Bombard_cheer", ("deployed_cheer",)), ("Bombard_aim", ("deployed",)),
          ("Bombard_ranged_attack", ("fire",)), ("Bombard_reload", ("reload",)), ("Bombard_death", ("death",)))
 
 

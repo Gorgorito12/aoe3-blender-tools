@@ -10,8 +10,14 @@ magazine back (an incomplete action); the gunner's head whipped round more than 
 tipped far back while he reached to a pocket; and an existing dismount was removed without anyone
 saying so. Each of those is now a rule below and a check of `tools/check_anim.py`.
 
-## Three rules added after the first reviews
+## Four rules added after the first reviews
 
+0. **The unit's card, before anything else.** A table with a row per state (death, change of mode, attack, reload, walk, jog,
+   run, cheer, bored, idle) and a column per mode of the unit. Each cell is a clip, "the same as ..." or "none, because ...". For
+   each row ask where the crew stands in that mode, and whether the action makes sense there. The game asks for some
+   names without looking at the mode (`Cheer`, `Knockout`): a deployed gun whose crew stands on the ground once celebrated with
+   the gunner back in the saddle, because the only cheer was the one made for the march. The card is approved first; it also says how
+   many clips there are to make. In the game, every cell is played and looked at before the unit is shown.
 1. **Stop 0, before the full script.** Send a quick sketch of the key poses first, made on the unit's own
    skeleton with its props at their real size: the props against the body, and where the figure stands
    and works. It is approved in minutes and catches wrong proportions and places early: a linstock and a
