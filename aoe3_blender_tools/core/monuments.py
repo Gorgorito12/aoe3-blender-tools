@@ -388,7 +388,7 @@ def gate(texture=512, segments=12, column=12):
         bx(7.8, 8.4, -0.88, -0.75, 5.8, 6.85, "stone", "stone", skip=("+y", "top"))
         p = [(s * X, -0.75), (s * 9.75, -0.75), (s * 9.75, -1.0), (s * 12.0, -1.0), (s * 12.0, 1.0), (s * 9.75, 1.0), (s * 9.75, 0.75), (s * X, 0.75)]
         b.sweep(p if s > 0 else p[::-1], [(0.0, 6.85), (0.3, 7.12), (0.3, 7.3), (0.0, 7.36)], "stone", closed=False)
-        bx(X, 10.0, -0.7, 0.7, 7.3, 7.75, "lintel", "stone", skip=(outer, inner))
+        bx(X, 10.0, -0.7, 0.7, 7.3, 7.75, "plinth", "stone", skip=(outer, inner))
         bx(10.0, 11.9, -0.9, 0.9, 7.3, 8.5, "plinth", "stone")
         # the concave shoulder that joins the passage to the body
         ro = 1.55

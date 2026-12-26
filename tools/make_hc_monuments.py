@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "aoe3_blender_tools"))
 from core import airepaint, comfy, monuments  # noqa: E402
 
-GRANITE, LIME, GREY = (168, 161, 145), (208, 197, 170), (150, 143, 129)
+GRANITE, LIME, GREY = (171, 167, 155), (212, 203, 180), (150, 143, 129)
 LEAD, TILE, MAROON, IRON = (124, 127, 128), (138, 82, 56), (104, 40, 30), (30, 32, 36)
 PLASTER = {"cream": (208, 192, 154), "ochre": (201, 146, 74), "rose": (196, 132, 104), "white": (208, 200, 180)}
 
@@ -329,102 +329,111 @@ def courses(b, u0, u1, v0, v1, n, joint, k, dark):
         b.block([(u0, v0 + j * c), (u1, v0 + j * c), (u1, v0 + (j + 1) * c), (u0, v0 + (j + 1) * c)], joint, k, dark)
 
 
+def seam(b, pts, k=0.55, w=0.02):
+    """A fine joint between two dressed stones. It lies on the dirt's layer: a repaint would take it for
+    the edge of a block, and thicken it."""
+    b.ink(b.line(pts, w), k)
+
+
+def beds(b, u0, u1, v0, v1, n, k=0.62, w=0.016, ends=()):
+    """Smooth ashlar: the hair lines of its beds, and an upright joint in every other course at `ends`."""
+    c = (v1 - v0) / n
+    for j in range(1, n):
+        seam(b, [(u0, v0 + j * c), (u1, v0 + j * c)], k, w)
+    for j in range(n):
+        for i, u in enumerate(ends):
+            if (i + j) % 2:
+                seam(b, [(u, v0 + j * c), (u, v0 + (j + 1) * c)], k, w)
+
+
 def paint_gate(name, b, opt):
     S = LIME
     if name == "front":
-        X, AH, SP, H, E = 5.4, 2.2, 6.95, 10.45, 4.95
-        r0, r1 = AH + 0.55, AH + 1.5
-        # long courses from the jamb to the pilaster; over the spring their joints bend towards the arch
+        # smooth stone; only the wall beside the arch is cut in long courses, their fine joints bending
+        # towards the arch over its spring
+        X, AH, SP, H, E = 5.4, 2.2, 6.95, 10.45, 4.75
+        r0, r1 = AH + 0.6, AH + 1.5
+        b.weather(0.06)
         for s in (-1, 1):
             u = lambda x: X + s * x  # noqa: E731,B023
             c = SP / 11
-            for j in range(11):
-                b.block([(u(AH), j * c), (u(E), j * c), (u(E), (j + 1) * c), (u(AH), (j + 1) * c)], 0.075, 0.045, 0.62)
-            for j in range(16):
-                b.block([(u(E), j * H / 16), (u(X), j * H / 16), (u(X), (j + 1) * H / 16), (u(E), (j + 1) * H / 16)], 0.035, 0.04, 0.4)
-
-            def joint(a):
+            for j in range(1, 12):
+                seam(b, [(u(r0), j * c), (u(E), j * c)], 0.38, 0.024)
+            seam(b, [(u(r0), 0), (u(r0), SP - 0.4)], 0.5, 0.024)       # the plain jamb under the impost
+            seam(b, [(u(E), 0), (u(E), H)], 0.5, 0.024)
+            for v in (2.45, 9.05, 9.3):         # the plain strip beyond the columns: its base, a string course
+                seam(b, [(u(E), v), (u(X), v)], 0.55, 0.024)
+            for a in (math.radians(q) for q in (12, 24, 36, 48, 60, 72, 83.5)):
                 p = (u(r0 * math.cos(a)), SP + r0 * math.sin(a))
                 if SP + r1 * math.sin(a) < H - 0.6:
                     q = (u(r1 * math.cos(a)), SP + r1 * math.sin(a))
-                    return [p, q, (u(E), q[1])], False
-                top = (H - SP) / math.sin(a)
-                return [p, (u(top * math.cos(a)), H)], True
-            ang = [math.radians(q) for q in (0, 12, 24, 36, 48, 60, 72, 83.5)]
-            for a0, a1 in zip(ang, ang[1:]):
-                (lo, t0), (hi, t1) = joint(a0), joint(a1)
-                corner = [(u(E), H)] if t1 and not t0 else []
-                b.block(lo + corner + hi[::-1], 0.075, 0.05, 0.62)
-        key = [(X - r0 * math.cos(math.radians(83.5)), SP + r0), (X + r0 * math.cos(math.radians(83.5)), SP + r0), (X + 0.42, H), (X - 0.42, H)]
-        b.block(key, 0.075, 0.04, 0.62)
-        b.weather(0.075)
-        b.shade(H, 1.6, 0.62)
-        b.streaks(H, 4.0, 0.20)
-        for x in (1.1, 2.5, 4.4, 6.5, 8.4, 9.8):
-            stain(b, x, H, 0.25, 2.6, 0.30)
-        b.grime(0.0, 1.5, 0.5)
+                    seam(b, [p, q, (u(E), q[1])], 0.38, 0.026)
+                else:
+                    seam(b, [p, (u((H - SP) / math.tan(a)), H)], 0.38, 0.026)
+        b.shade(H, 1.4, 0.45)
+        b.streaks(H, 3.5, 0.13)
+        for x in (1.1, 4.4, 6.5, 9.8):
+            stain(b, x, H, 0.25, 2.2, 0.18)
+        b.grime(0.0, 0.9, 0.28)
     elif name == "side":
-        courses(b, 0, b.W, 0, 10.45, 17, 0.045, 0.05, 0.5)
-        b.weather(0.08)
-        b.shade(10.45, 1.5, 0.55)
-        b.streaks(10.45, 5, 0.26)
-        stain(b, 0.8, 10.45, 0.3, 4.5, 0.35)
-        stain(b, 2.3, 10.45, 0.25, 3.0, 0.3)
-        b.grime(0.0, 1.6, 0.5)
+        b.weather(0.06)
+        beds(b, 0, b.W, 2.45, 9.05, 6, 0.72)
+        for v in (2.45, 9.05, 9.3):
+            seam(b, [(0, v), (b.W, v)], 0.5, 0.03)
+        b.shade(10.45, 1.3, 0.42)
+        b.streaks(10.45, 4, 0.15)
+        stain(b, 0.8, 10.45, 0.3, 3.5, 0.2)
+        b.grime(0.0, 1.0, 0.3)
     elif name == "pillar":
-        # a smooth middle between two rusticated edges
+        # a smooth pilaster over a plain base, between two narrow strips cut by fine joints
         w = 2.25
-        courses(b, 0.42, w - 0.42, 0, 6.85, 8, 0.03, 0.04, 0.35)
-        for a, z in ((0, 0.42), (w - 0.42, b.W)):
-            courses(b, a, z, 0, 6.85, 14, 0.07, 0.05, 0.62)
-        for x in (0.42, w - 0.42):
-            b.mul(b.line([(x, 0.0), (x, 6.85)], 0.04), 0.62)
-        b.weather(0.08)
-        b.shade(6.85, 1.0, 0.55)
-        b.streaks(6.85, 3, 0.24)
-        stain(b, 0.6, 6.85, 0.3, 3.2, 0.3)
-        stain(b, 1.7, 6.85, 0.25, 2.2, 0.32)
-        b.grime(0.0, 1.3, 0.5)
+        b.weather(0.06)
+        beds(b, 0.40, w - 0.40, 0.95, 6.85, 6, 0.70)
+        for x0, x1 in ((0, 0.40), (w - 0.40, b.W)):
+            for k in range(1, 11):
+                seam(b, [(x0, 0.95 + k * 0.536), (x1, 0.95 + k * 0.536)], 0.38, 0.024)
+        for x in (0.40, w - 0.40):
+            seam(b, [(x, 0.95), (x, 6.85)], 0.45, 0.026)
+        seam(b, [(0, 0.95), (b.W, 0.95)], 0.5, 0.024)
+        b.shade(6.85, 0.8, 0.42)
+        b.streaks(6.85, 2.6, 0.15)
+        stain(b, 0.7, 6.85, 0.3, 2.4, 0.2)
+        b.grime(0.0, 0.8, 0.3)
     elif name == "lintel":
         W = 3.3
-        cuts = [0.0, 0.5, 1.0, 1.45, 1.85, 2.3, 2.8, 3.3]
-        for i, (x0, x1) in enumerate(zip(cuts, cuts[1:])):
-            t0, t1 = (0.42 * (x - W / 2) / (W / 2) for x in (x0, x1))
-            b.block([(x0 - t0 * (0 < x0 < W), 0), (x1 - t1 * (0 < x1 < W), 0), (x1, 1.05), (x0, 1.05)], 0.055, 0.06, 0.6)
-        b.block([(W, 0), (b.W, 0), (b.W, 1.05), (W, 1.05)], 0.045)
-        b.weather(0.10)
-        b.shade(1.05, 0.5, 0.45)
-        for x in (0.5, 1.2, 2.2, 2.9):
-            stain(b, x, 1.05, 0.22, 0.95, 0.42, (0.60, 0.46, 0.32))
+        b.weather(0.07)
+        for x in (0.5, 1.05, 2.25, 2.8):        # a flat arch, its joints leaning towards the key
+            seam(b, [(x - 0.42 * (x - W / 2) / (W / 2), 0), (x, 1.05)], 0.45, 0.024)
+        b.shade(1.05, 0.4, 0.35)
+        for x in (0.5, 1.4, 2.6):
+            stain(b, x, 1.05, 0.22, 0.85, 0.26, (0.62, 0.50, 0.36))
     elif name == "soffit":
-        courses(b, 0, b.W, 0, b.H, 11, 0.05, 0.05, 0.5)
-        b.weather(0.09)
-        b.mul(np.ones((b.h, b.w), np.float32), 0.74)
-        b.grime(0.0, 1.3, 0.3)
+        b.weather(0.06)
+        beds(b, 0, b.W, 0, b.H, 9)
+        b.mul(np.ones((b.h, b.w), np.float32), 0.80)
+        b.grime(0.0, 0.9, 0.25)
     elif name == "plinth":
-        courses(b, 0, b.W, 0, b.H, 2, 0.04, 0.03, 0.4)
-        b.weather(0.09)
-        b.streaks(b.H, 1.6, 0.20)
-        b.grime(0.0, 0.8, 0.5)
+        b.weather(0.06)
+        seam(b, [(0, 0.55), (b.W, 0.55)], 0.55, 0.022)
+        b.streaks(b.H, 1.4, 0.14)
+        b.grime(0.0, 0.6, 0.32)
     elif name == "column":
         v = b.rows() * np.ones((1, b.w), np.float32)
-        for j in range(5):
-            a, z = 0.62 + j * 1.33, 0.62 + (j + 1) * 1.33
-            b.block([(0, a), (b.W, a), (b.W, z), (0, z)], 0.028, 0.03, 0.3)
+        beds(b, 0, b.W, 0.62, 7.24, 4, 0.74)
         for v0, v1, f in ((0, 0.22, 0.95), (0.22, 0.45, 1.08), (0.45, 0.62, 0.80), (7.24, 7.32, 0.62), (7.32, 7.5, 1.05), (7.5, 7.79, 1.15)):
             b.a *= (1 + ((v >= v0) & (v < v1)) * (f - 1))[:, :, None]
-        b.weather(0.075)
-        b.shade(7.3, 1.2, 0.42)
-        b.streaks(7.2, 3.5, 0.18)
+        b.weather(0.05)
+        b.shade(7.3, 0.9, 0.34)
+        b.streaks(7.2, 3.0, 0.11)
         for x in (0.5, 1.7, 2.9):
-            stain(b, x, 7.2, 0.22, 2.4, 0.22)
-        b.grime(0.0, 1.0, 0.3)
+            stain(b, x, 7.2, 0.22, 2.0, 0.12)
+        b.grime(0.0, 0.7, 0.2)
     elif name == "frieze":
         X = b.W / 2
-        courses(b, 0, b.W, 0, 0.55, 1, 0.03, 0.0, 0.3)
-        for u in (1.6, 3.7, 7.1, 9.2):
-            b.mul(b.line([(u, 0), (u, 0.5)], 0.03), 0.6)
+        for u in (1.6, 9.2):
+            seam(b, [(u, 0), (u, 0.5)])
         field = b.rect(0, 0.68, b.W, 1.96)
+        b.mix(b.rect(0, 0.60, b.W, 2.0), S)          # only the band of figures is limestone
         b.mix(field, tuple(c * 0.80 for c in S))
         for s in (-1, 1):
             castle(b, X + s * 3.68, 0.70, 1.15)
@@ -478,42 +487,43 @@ def paint_gate(name, b, opt):
         b.mul(b.oval(cu, cv - 0.15, 0.075, 0.03), 0.3)
         b.weather(0.08)
     elif name == "tympanum":
+        # a smooth field inside two raised frames
         X, H = b.W / 2, b.H
-        b.block([(0, 0), (b.W, 0), (X, H)], 0.03, 0.0, 0.2)
-        t = b.poly([(1.55, 0.26), (b.W - 1.55, 0.26), (X, H * 0.80)])
-        b.mul(t, 0.93)
-        b.sink(t, 0.06, 0.9)
-        for v, us in ((0.70, ()), (1.12, ()), (0.48, (X - 1.3, X + 1.3)), (0.91, (X,))):
-            for u in us:
-                b.mul(b.line([(u, v - 0.22), (u, v + 0.21)], 0.025) * t, 0.72)
-            if not us:
-                b.mul(b.line([(0, v), (b.W, v)], 0.025) * t, 0.72)
-        b.weather(0.09)
-        b.shade(H, 1.6, 0.40)
-        b.streaks(H, 1.8, 0.2)
-        b.grime(0.0, 0.5, 0.35)
+        b.weather(0.06)
+        for m, k in ((0.0, 0.0), (0.62, 0.035)):
+            q = b.poly([(1.30 + m * 1.9, 0.22 + m * 0.22), (b.W - 1.30 - m * 1.9, 0.22 + m * 0.22), (X, H * 0.84 - m * 0.42)])
+            b.mul(q, 0.96)
+            b.sink(q, 0.045, 0.8)
+        seam(b, [(X - 1.2, 0.72), (X + 1.2, 0.72)], 0.62, 0.016)
+        b.shade(H, 1.4, 0.34)
+        b.streaks(H, 1.5, 0.12)
+        b.grime(0.0, 0.4, 0.22)
     elif name == "entab":
         mouldings(b, [(0, 0.19, None, "round"), (0.19, 0.71, None, "cove"), (0.71, 0.91, None, "corona"), (0.91, 1.05, None, "round")])
         u = 0.25
         while u < b.W:                      # mutules under the corona
             m = b.rect(u, 0.34, u + 0.52, 0.64)
-            b.mul(m, 1.2)
-            b.lift(m, 0.04, 0.7, 0.5, 0.05)
+            b.mul(m, 1.12)
+            b.lift(m, 0.035, 0.5, 0.4, 0.04)
             u += 0.8
         for k in range(int(b.W / 1.9) + 1):
             b.mul(b.line([(k * 1.9 + 0.4, 0.71), (k * 1.9 + 0.4, 1.05)], 0.025), 0.55)
-        b.weather(0.12)
+        b.mul(np.ones((b.h, b.w), np.float32), 0.88)
+        b.weather(0.10)
         for k in range(int(b.W / 0.7)):     # black lichen on its upper edge
             stain(b, k * 0.7 + b.rng.uniform(0, 0.5), 1.05, b.rng.uniform(0.15, 0.4), b.rng.uniform(0.2, 0.6), 0.35)
     elif name == "stone":
-        mouldings(b, [(0, 0.12, None, "flat"), (0.12, 0.34, None, "flat"), (0.34, 0.5, None, "round"), (0.5, b.H, None, "flat")])
-        b.weather(0.10)
+        mouldings(b, [(0, 0.10, None, "flat"), (0.10, 0.24, None, "round"), (0.24, 0.40, None, "cove"), (0.40, 0.56, None, "round"), (0.56, b.H, None, "flat")])
+        b.mul(np.ones((b.h, b.w), np.float32), 0.93)
+        b.weather(0.08)
+        for v in (0.10, 0.40, 0.56):
+            seam(b, [(0, v), (b.W, v)], 0.5, 0.022)
         for k in range(8):
-            stain(b, k * 0.5 + b.rng.uniform(0, 0.4), b.H, b.rng.uniform(0.1, 0.3), b.rng.uniform(0.3, 0.9), 0.28)
+            stain(b, k * 0.5 + b.rng.uniform(0, 0.4), b.H, b.rng.uniform(0.1, 0.3), b.rng.uniform(0.3, 0.9), 0.24)
     elif name == "roof":
-        b.blocks(0, 0, b.W, b.H, 1.0, 1.3, 0.05, 0.08, 0.35)
-        b.weather(0.14)
-        b.streaks(b.H, 6, 0.25)
+        b.weather(0.10)
+        beds(b, 0, b.W, 0, b.H, 6, 0.5, 0.022, [b.W * k / 4 for k in range(1, 4)])
+        b.streaks(b.H, 6, 0.2)
     elif name == "cloth":
         v, u = b.rows(), b.cols()
         ph = (u * 1.0 + 0.10 * np.sin(v * 2.4)) * 15.0 + 1.1 * b.noise(0.9)
@@ -557,7 +567,7 @@ def paint_gate(name, b, opt):
         b.weather(0.1)
 
 
-GATE_COLOURS = {n: LIME for n in ("tablet", "mask", "frieze", "cloth", "arms", "carved", "barrel")}
+GATE_COLOURS = {n: LIME for n in ("tablet", "mask", "cloth", "arms", "carved", "barrel")}
 
 
 # --------------------------------------------------------------------------------------------------
@@ -804,10 +814,11 @@ def paint_station(name, b, opt):
     if name in ("bay", "middle", "pier", "tower"):
         # below, green grey stone in courses; a belt; cream stone above
         b.mix(b.rect(0, 0, U, 4.45), OLIVE)
-        courses(b, 0, U, 0.9, 4.45, 7, 0.05, 0.05, 0.5)
+        for v in np.linspace(0.9, 4.45, 8)[1:-1]:
+            seam(b, [(0, v), (U, v)], 0.42, 0.028)
         courses(b, 0, U, 0.0, 0.9, 1, 0.05, 0.03, 0.4)
         b.lift(b.rect(-0.1, 0.78, U + 0.1, 0.92), 0.03, 0.6, 0.3, 0.04)
-        courses(b, 0, U, 5.15, H, 9, 0.028, 0.03, 0.28)
+        beds(b, 0, U, 5.15, H, 9, 0.70)
         belt = b.rect(-0.1, 4.45, U + 0.1, 5.15)
         b.mul(belt, 1.05)
         b.lift(belt, 0.05, 0.5, 0.5, 0.10)
@@ -998,7 +1009,7 @@ def paint_station(name, b, opt):
             b.sink(q, 0.04, 0.6)
     elif name in ("drum_a", "drum_b"):
         X = U / 2
-        courses(b, 0, U, 0.35, H, 7, 0.026, 0.03, 0.28)
+        beds(b, 0, U, 0.35, H, 7, 0.70)
         b.lift(b.rect(-0.1, 0, U + 0.1, 0.35), 0.04, 0.6, 0.3, 0.05)
         if name == "drum_a":
             for i in (-1, 0, 1):
@@ -1075,18 +1086,22 @@ def draw(which, size, opt, seed=7, over=4):
 # the paint over the drawing: a LoRA of the original game's hand (docs/texture-maker.md)
 
 SHEETS = {
-    "gate": "a western european stone gate for a strategy game, weathered grey stone blocks, carved cream stone reliefs, grey and cream colours",
+    "gate": "a western european monument for a strategy game, smooth plain pale grey stone walls, carved cream stone reliefs, grey and cream colours",
     "chapel": "a mediterranean church for a strategy game, stained cream plaster facade with a dark red door and barred windows, terracotta roof "
               "tiles, grey lead roof, cream and brown and grey colours",
-    "station": "a western european building for a strategy game, cream stone facade with tall barred windows, grey slate roof, grey metal dome, "
+    "station": "a western european building for a strategy game, smooth plain cream stone facade with tall barred windows, grey slate roof, grey metal dome, "
                "cream and grey colours"}
 # parts whose shapes are lost at the sheet's scale: painted again by themselves, enlarged
 FINE = {"gate": {"frieze": "carved cream stone frieze, castle towers and round shields in relief between grooved blocks",
                  "mask": "carved stone face of an old bearded man with curly hair",
                  "arms": "carved cream stone oval shield with a round boss", "carved": "carved cream stone armour",
-                 "column": "smooth plain weathered grey stone column"},
+                 "column": "smooth plain pale grey stone column"},
         "chapel": {"turret": "cream plaster bell tower with a bronze bell in an arch", "hood": "cream plaster and carved stone moulding"},
         "station": {"shield": "carved cream stone shield"}}
+
+
+AVOID = {"gate": "stone blocks, bricks, masonry, tiles, thick black lines, cracks, ", "station": "bricks, irregular stone blocks, cracks, "}
+CONTRAST = {"gate": 1.25, "station": 1.4}                    # smooth ashlar: more would turn its hair lines into gaps
 
 
 def lora_paint(which, model, rgb, a, log=print):
@@ -1101,7 +1116,7 @@ def lora_paint(which, model, rgb, a, log=print):
     def one(src, prompt, strength, seed, name, h, w):
         up = np.clip(airepaint.resize(src, h, w) + 0.5, 0, 255).astype(np.uint8)
         stored = client.upload(airepaint.encode_png(up), f"aoe3bt_{name}.png")
-        wf = comfy.repaint_workflow(stored, prompt=prompt, negative=airepaint.NEGATIVE, denoise=strength, seed=seed, **args)
+        wf = comfy.repaint_workflow(stored, prompt=prompt, negative=AVOID.get(which, "") + airepaint.NEGATIVE, denoise=strength, seed=seed, **args)
         return airepaint.resize(airepaint.read_png(client.run(wf))[:, :, :3], *src.shape[:2])
 
     n = rgb.shape[0]
@@ -1126,7 +1141,7 @@ def lora_paint(which, model, rgb, a, log=print):
     return np.clip(out, 0, 255)
 
 
-def finish(rgb, size, seed=1):
+def finish(rgb, size, seed=1, contrast=1.7):
     """Down to the game's size. The game's own city textures are quiet in the open and strong at every
     joint and frame (deviation in 16 px squares, quartiles 12 / 20 / 26): local contrast, a sharp edge and
     very little grain come closest."""
@@ -1134,7 +1149,7 @@ def finish(rgb, size, seed=1):
     a = small.astype(np.float32)
     lum = a @ np.array([0.299, 0.587, 0.114], np.float32)
     low = np.asarray(Image.fromarray(lum.astype(np.uint8)).filter(ImageFilter.GaussianBlur(4 * size / 512)), np.float32)
-    k = np.clip((low + 1.7 * (lum - low)) / np.maximum(lum, 4), 0.2, 2.2)
+    k = np.clip((low + contrast * (lum - low)) / np.maximum(lum, 4), 0.2, 2.2)
     a = np.clip(a * k[:, :, None], 0, 255).astype(np.uint8)
     return airepaint.weathered(airepaint.crisp(a, 0.8), 0.04, 0.04, seed=seed)
 
@@ -1172,7 +1187,7 @@ def main(argv):
     if a.lora:
         painted = lora_paint(a.which, model, clean, a)
         Image.fromarray(painted.astype(np.uint8)).save(name + "_ai.png")
-    Image.fromarray(finish(painted * dirt, a.size)).save(name + ".png")
+    Image.fromarray(finish(painted * dirt, a.size, contrast=CONTRAST.get(a.which, 1.7))).save(name + ".png")
     print(f"{a.which}: {a.size} px, {model.atlas.density * a.size / model.atlas.size:.1f} px per metre")
     return 0
 
