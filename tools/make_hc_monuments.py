@@ -31,6 +31,8 @@ PLASTER = {"cream": (208, 192, 154), "ochre": (201, 146, 74), "rose": (196, 132,
 class Board:
     """One region of the atlas as a picture: metres, u right, v up, in float colour."""
 
+    relief = 1.0                    # how hard the edges of its shapes are lit
+
     def __init__(self, region, density, colour, rng):
         self.w, self.h, self.d, self.rng = region.w, region.h, density, rng
         self.W, self.H = region.world_w, region.world_h
@@ -90,6 +92,7 @@ class Board:
     def lift(self, m, width=0.05, k=0.35, shadow=0.35, drop=0.1):
         """A shape standing proud of the wall: light on its upper left edge, dark on the lower right, and
         its shadow on what lies below."""
+        k *= self.relief
         if shadow:
             s = np.roll(self.blur(m, drop * 0.5), (round(drop * self.d), round(drop * 0.5 * self.d)), (0, 1)) * (1 - m)
             self.mul(s, 1 - shadow)
@@ -100,6 +103,7 @@ class Board:
 
     def sink(self, m, width=0.06, k=0.4):
         """A shape cut into the wall: dark under its upper edge, light on its sill."""
+        k *= self.relief
         b = self.blur(m, width)
         gy, gx = np.gradient(b)
         e = np.clip((gy + 0.6 * gx) * width * self.d * 2.2, -1, 1)
@@ -1176,9 +1180,464 @@ CHAPEL_COLOURS = {"stone": GREY, "tympanum": GREY, "tiles": TILE, "lead": LEAD, 
 
 SIDE_COLOURS = {"bay": BRICK, "tiles": TILE, "zinc": (92, 92, 90), "canopy": RUST}
 
+# --------------------------------------------------------------------------------------------------
+# the palace: grey granite below, white limestone for its order and its frames
+
+# Warm, as the original game paints its stone: grey only beside it.
+LIMESTONE, PALE = (192, 184, 162), (218, 210, 189)
+STONE = (164, 157, 139)
+IRON = (46, 44, 42)
+GLASS, MOSS, SOOT, RUSTY = (74, 92, 116), (0.52, 0.56, 0.38), (0.50, 0.45, 0.38), (0.72, 0.56, 0.38)
+
+
+def aged(b, ledges=(), foot=None, stones=(0.55, 1.3), k=1.0):
+    """An old stone wall as the original game paints one: every stone its own tint, wide clouds from ochre
+    to grey, long dark runs of rain below each of `ledges` (height, length), damp and moss from `foot` up."""
+    if stones:
+        course, length = stones
+        for j in range(int(b.H / course) + 1):
+            u = -length * b.rng.random()
+            while u < b.W:
+                L = length * b.rng.uniform(0.7, 1.3)
+                t, w = float(np.clip(b.rng.normal(), -2, 2)), float(np.clip(b.rng.normal(), -2, 2))
+                b.mul(b.rect(u, j * course, u + L, (j + 1) * course), 1 + k * np.array([0.05 * t + 0.010 * w, 0.05 * t, 0.05 * t - 0.018 * w]))
+                u += L
+    n = 0.6 * b.noise(2.4, 3.2) + 0.5 * b.noise(0.9) + 0.3 * b.noise(0.3)
+    b.a *= 1 + k * n[:, :, None] * np.array([0.13, 0.12, 0.10], np.float32)
+    w = 0.7 * b.noise(1.9) + 0.5 * b.noise(0.6)                # where it is ochre, where cold
+    b.a *= 1 + k * w[:, :, None] * np.array([0.03, 0.0, -0.06], np.float32)
+    for top, run in ledges:
+        b.streaks(top, run, 0.26 * k, colour=SOOT)
+        for _ in range(max(1, round(b.W * 0.9))):
+            stain(b, b.rng.uniform(0, b.W), top, b.rng.uniform(0.10, 0.34), run * b.rng.uniform(0.4, 1.15), 0.24 * k,
+                  (MOSS, SOOT, RUSTY)[int(b.rng.integers(0, 3))])
+    if foot is not None:
+        b.grime(foot, 1.9, 0.42 * k, MOSS)
+        b.grime(foot, 0.8, 0.50 * k, SOOT)
+
+
+def _clear(b, m):
+    """Takes the wall's joints away from under a frame or a door."""
+    b.dirt += (1 - b.dirt) * m[:, :, None]
+
+
+def _framed(b, X, half, v0, v1, w=0.22, hood=None, bars=(2, 4), inside=None):
+    """A window in its stone frame, a flat hood or a pediment over it. `inside`: None, "curtains" drawn
+    to the sides, "shutters" closed, "half" one leaf of them open."""
+    f = b.rect(X - half - w, v0 - w * 0.8, X + half + w, v1 + w)
+    _clear(b, f)
+    b.mix(f, PALE, 0.8)
+    b.lift(f, 0.05, 0.6, 0.6, 0.12)
+    glazing(b, X - half, v0, X + half, v1, *bars, glass=GLASS, bar=(150, 134, 104), w=0.07)
+    sky = np.clip((b.rows() - v0) / (v1 - v0), 0, 1) * np.ones((1, b.w), np.float32)
+    g = b.rect(X - half, v0, X + half, v1)
+    b.a *= 1 + (g * (0.5 * (1 - sky) - 0.1))[:, :, None] * np.array([0.8, 0.95, 1.2], np.float32)
+    if inside == "curtains":
+        for s in (-1, 1):
+            q = b.poly([(X + s * half, v0), (X + s * half * 0.66, v0), (X + s * half * 0.45, v0 + (v1 - v0) * 0.55), (X + s * half * 0.2, v1), (X + s * half, v1)])
+            b.mix(q, (188, 176, 148), 0.72)
+    elif inside in ("shutters", "half"):
+        for s in (-1, 1):
+            if inside == "half" and s > 0:
+                continue
+            q = b.rect(X + min(0, s * half), v0, X + max(0, s * half), v1)
+            b.mix(q, (150, 138, 108), 0.92)
+            n = max(5, round((v1 - v0) / 0.16))
+            for i in range(n):
+                b.mul(b.rect(X + min(0, s * half) + 0.07, v0 + (v1 - v0) * i / n, X + max(0, s * half) - 0.07, v0 + (v1 - v0) * (i + 0.45) / n), 0.72)
+            b.mul(b.line([(X, v0), (X, v1)], 0.05), 0.5)
+        b.shade_box(g, v1, 0.5, 0.45)
+    if hood == "flat":
+        q = b.rect(X - half - w - 0.14, v1 + w + 0.05, X + half + w + 0.14, v1 + w + 0.3)
+        _clear(b, q)
+        b.mix(q, PALE, 0.85)
+        b.lift(q, 0.06, 0.9, 0.8, 0.16)
+    elif hood == "pediment":
+        y = v1 + w + 0.08
+        k = half + w + 0.22
+        q = b.poly([(X - k, y), (X + k, y), (X + k, y + 0.14), (X, y + 0.86), (X - k, y + 0.14)])
+        b.mix(q, PALE, 0.85)
+        b.lift(q, 0.07, 0.9, 0.8, 0.16)
+        b.sink(b.poly([(X - k + 0.42, y + 0.16), (X + k - 0.42, y + 0.16), (X, y + 0.6)]), 0.05, 0.6)
+    for s in (-1, 1):                                           # two short runs from the sill's ends
+        stain(b, X + s * (half + w * 0.6), v0 - w * 0.8, 0.13, b.rng.uniform(0.5, 1.3), 0.3, SOOT)
+
+
+def _balusters(b, u0, u1, v0, v1, step=0.3, dark=0.30):
+    """Turned balusters before the dark: a belly, a neck and the gap between two."""
+    n = max(1, round((u1 - u0) / step))
+    s, h = (u1 - u0) / n, v1 - v0
+    b.mul(b.rect(u0, v0, u1, v1), dark)
+    for i in range(n):
+        x = u0 + (i + 0.5) * s
+        q = b.poly([(x - s * 0.20, v0), (x + s * 0.20, v0), (x + s * 0.34, v0 + h * 0.36), (x + s * 0.13, v0 + h * 0.74), (x + s * 0.24, v1),
+                    (x - s * 0.24, v1), (x - s * 0.13, v0 + h * 0.74), (x - s * 0.34, v0 + h * 0.36)])
+        b.mix(q, PALE)
+        b.lift(q, 0.05, 0.7, 0.5, 0.04)
+
+
+def _rustic(b, v0, v1, n=10):
+    """The ground storey's bands: a deep level joint between two courses, hardly any upright one."""
+    c = (v1 - v0) / n
+    for j in range(n + 1):
+        seam(b, [(-0.1, v0 + j * c), (b.W + 0.1, v0 + j * c)], 0.46, 0.055)
+        b.mul(b.rect(-0.1, v0 + (j + 1) * c - 0.12, b.W + 0.1, v0 + (j + 1) * c - 0.03), 1.07)
+
+
+def _storeys(b):
+    """What every strip of the front shares up to the ledge: the granite foot, two belts, the bands."""
+    U = b.W
+    b.mix(b.rect(-0.1, 0.0, U + 0.1, 9.0), STONE)
+    beds(b, 0, U, 0.75, 3.1, 4, 0.74, 0.02)
+    b.mix(b.rect(-0.1, 0, U + 0.1, 0.75), LIMESTONE, 0.5)
+    seam(b, [(0, 0.75), (U, 0.75)], 0.55, 0.03)
+    _rustic(b, 3.5, 8.45)
+    for v0, v1 in ((3.1, 3.5), (8.45, 9.0)):
+        q = b.rect(-0.1, v0, U + 0.1, v1)
+        b.mix(q, PALE, 0.75)
+        b.lift(q, 0.06, 0.8, 0.8, 0.18)
+        seam(b, [(0, (v0 + v1) / 2), (U, (v0 + v1) / 2)], 0.66, 0.025)
+
+
+def _order(b, x, foot, top):
+    """A flat pilaster of the noble floor, its middle at `x`: base, shaft and leafy capital."""
+    q = b.rect(x - 0.5, foot, x + 0.5, top - 1.1)
+    b.mix(q, PALE, 0.8)
+    b.lift(q, 0.07, 0.8, 0.7, 0.18)
+    for y0, y1, k in ((foot, foot + 0.35, 0.62), (foot + 0.35, foot + 0.6, 0.56), (top - 1.15, top - 0.95, 0.56)):
+        q = b.rect(x - k, y0, x + k, y1)
+        b.mix(q, PALE, 0.8)
+        b.lift(q, 0.04, 0.8, 0.5, 0.06)
+    q = b.poly([(x - 0.48, top - 0.95), (x + 0.48, top - 0.95), (x + 0.68, top), (x - 0.68, top)])
+    b.mix(q, PALE, 0.8)
+    b.lift(q, 0.06, 0.9, 0.55, 0.06)
+    for i in range(-2, 3):
+        for y in (top - 0.78, top - 0.42):
+            b.lift(b.oval(x + i * 0.2 + (0.1 if y > top - 0.5 else 0), y, 0.09, 0.17), 0.03, 1.2, 0.8, 0.04)
+
+
+def paint_palace(name, b, opt):
+    U, H = b.W, b.H
+    X = U / 2
+    if name == "low":
+        _storeys(b)
+        aged(b, ((8.45, 2.6), (3.1, 1.6)), 0.0)
+        for X, inner, small in ((2.0, "curtains", None), (6.0, "half", "shutters")):
+            q = b.rect(X - 0.42, 1.35, X + 0.42, 2.25)            # the cellar's barred window
+            _clear(b, q)
+            b.mix(q, IRON)
+            b.sink(q, 0.05, 0.9)
+            for i in range(1, 4):
+                b.mix(b.line([(X - 0.42 + i * 0.21, 1.35), (X - 0.42 + i * 0.21, 2.25)], 0.05), (96, 84, 66), 0.8)
+            stain(b, X, 1.35, 0.4, 0.9, 0.3, SOOT)
+            _framed(b, X, 0.55, 4.1, 6.3, 0.24, "flat", inside=inner)
+            _framed(b, X, 0.36, 7.35, 7.95, 0.12, None, (2, 1), small)
+        b.shade(8.45, 0.7, 0.5)
+        b.shade(3.1, 0.4, 0.4)
+    elif name == "high":
+        aged(b, ((H, 3.6), (5.6, 1.4)), 0.0, (0.62, 1.5))
+        for X, noble, small, top in ((2.0, "shutters", None, "curtains"), (6.0, "curtains", "shutters", "half")):
+            _framed(b, X, 0.58, 0.35, 3.0, 0.24, "pediment", inside=noble)
+            _framed(b, X, 0.42, 4.75, 5.35, 0.13, None, (2, 1), small)
+            _framed(b, X, 0.50, 6.55, 7.95, 0.18, None, (2, 3), top)
+            m = b.rect(X - 0.95, 0.12, X + 0.95, 1.0)             # its iron balcony
+            for i in range(12):
+                b.mix(b.line([(X - 0.92 + i * 0.167, 0.12), (X - 0.92 + i * 0.167, 1.0)], 0.045) * m, IRON, 0.85)
+            for y in (0.16, 0.98):
+                b.mix(b.line([(X - 0.95, y), (X + 0.95, y)], 0.07), IRON, 0.85)
+        for x in (0.0, U / 2, U):
+            _order(b, x, 0.0, H)
+            for _ in range(3):
+                stain(b, x + b.rng.uniform(-0.45, 0.45), H - 1.1, 0.12, b.rng.uniform(1.0, 5.0), 0.24, (SOOT, MOSS)[int(b.rng.integers(0, 2))])
+        b.shade(H, 1.1, 0.6)
+    elif name == "portal":
+        _storeys(b)
+        aged(b, ((8.45, 2.6), (3.1, 1.6)), 0.0)
+        m = b.arch(X, 1.45, 0.0, 4.9)
+        _clear(b, m)
+        b.mix(m, PALE)
+        b.lift(m, 0.08, 0.8, 0.6, 0.1)
+        o = b.arch(X, 1.02, 0.0, 4.9)
+        b.mix(o, (66, 50, 38))
+        b.sink(o, 0.1, 0.9)
+        door(b, X - 1.0, 0.0, X + 1.0, 4.7, (84, 60, 42), 2, (0.4, 0.32, 0.28))
+        glazing(b, X - 0.98, 4.85, X + 0.98, 5.88, 6, 2, arch=False, w=0.05)
+        q = b.poly([(X - 0.24, 5.85), (X + 0.24, 5.85), (X + 0.36, 6.75), (X - 0.36, 6.75)])
+        _clear(b, q)
+        b.mix(q, PALE)
+        b.lift(q, 0.08, 0.9, 0.6, 0.08)
+        _framed(b, X, 0.4, 7.3, 7.95, 0.13, None, (2, 1), "shutters")
+        b.shade(8.45, 0.5, 0.4)
+        b.streaks(8.45, 1.8, 0.16)
+        b.grime(0.0, 0.8, 0.42)
+    elif name == "edge":
+        _storeys(b)
+        aged(b, ((8.45, 2.6), (3.1, 1.6)), 0.0)
+        b.shade(H, 0.8, 0.5)
+        b.shade(8.45, 0.5, 0.4)
+        b.streaks(H, 3.0, 0.16)
+        b.grime(0.0, 0.9, 0.4)
+    elif name == "column":
+        n = 12
+        for i in range(n):                                       # flutes
+            x = U * (i + 0.5) / n
+            b.mul(b.rect(x - U / n * 0.26, 0.9, x + U / n * 0.26, H - 1.35), 0.80)
+        for y0, y1 in ((0.0, 0.22), (0.3, 0.48), (H - 1.3, H - 1.15)):
+            q = b.rect(-0.1, y0, U + 0.1, y1)
+            b.lift(q, 0.05, 0.9, 0.5, 0.06)
+        for r, y in enumerate((H - 0.92, H - 0.52)):              # two rows of leaves, the scrolls and the abacus
+            for i in range(8):
+                x = U * (i + 0.5 * (r + 1)) / 8
+                q = b.poly([(x - 0.12, y - 0.22), (x + 0.12, y - 0.22), (x + 0.14, y + 0.1), (x, y + 0.24), (x - 0.14, y + 0.1)])
+                b.lift(q, 0.05, 0.9, 0.6, 0.05)
+        b.lift(b.rect(-0.1, H - 0.2, U + 0.1, H), 0.05, 0.9, 0.5, 0.06)
+        aged(b, ((H - 1.15, 4.0),), 0.0, None)
+        b.shade(H, 1.2, 0.45)
+    elif name == "entab":
+        mouldings(b, [(0, 0.28, None, "flat"), (0.28, 0.55, None, "flat"), (0.55, 0.9, None, "flat"), (0.9, 1.1, None, "round"),
+                      (1.1, 1.6, None, "cove"), (1.6, 2.1, None, "corona"), (2.1, H, None, "flat")])
+        for i in range(int(U / 0.36)):
+            b.lift(b.rect(i * 0.36 + 0.07, 1.2, i * 0.36 + 0.27, 1.5), 0.05, 0.8, 0.6, 0.06)
+        aged(b, ((2.1, 1.2), (0.9, 0.9)), None, (0.55, 1.6))
+        for k in range(int(U / 0.5)):
+            stain(b, k * 0.5 + b.rng.uniform(0, 0.4), 2.1, b.rng.uniform(0.1, 0.3), b.rng.uniform(0.4, 1.1), 0.26)
+    elif name == "rail":
+        for i in range(4):
+            x = 1.0 + 4.0 * i
+            if x < U:
+                _balusters(b, x + 0.42, min(U, x + 3.58), 0.34, 1.24)
+        _balusters(b, 0.0, 0.58, 0.34, 1.24)
+        for v0, v1 in ((0.0, 0.3), (1.26, H)):
+            b.lift(b.rect(-0.1, v0, U + 0.1, v1), 0.05, 0.8, 0.5, 0.06)
+        for i in range(4):                                       # a pier over every column
+            q = b.rect(1.0 + 4.0 * i - 0.42, 0.3, 1.0 + 4.0 * i + 0.42, 1.26)
+            b.lift(q, 0.05, 0.7, 0.45, 0.06)
+        aged(b, ((1.26, 1.1),), None, None, 0.7)
+    elif name == "arms":
+        b.mul(b.rect(0, 0, U, H), 0.78)
+        q = b.poly([(X - 3.3, 0), (X + 3.3, 0), (X + 3.3, 0.62), (X - 3.3, 0.62)])
+        b.lift(q, 0.06, 0.8, 0.5, 0.08)
+        for s in (-1, 1):                                        # scrolls, flags and a lion at each side
+            for u, v, r in ((2.75, 0.95, 0.34), (2.2, 1.15, 0.42), (1.75, 1.8, 0.36), (1.5, 2.5, 0.28)):
+                q = b.oval(X + s * u, v, r, r * 0.9)
+                b.mul(q, 1.35)
+                b.lift(q, 0.09, 0.9, 0.6, 0.08)
+                b.sink(b.oval(X + s * u, v, r * 0.4, r * 0.36), 0.05, 0.8)
+        q = b.poly([(X - 1.05, 2.75), (X + 1.05, 2.75), (X + 1.05, 1.5), (X + 0.6, 0.85), (X, 0.62), (X - 0.6, 0.85), (X - 1.05, 1.5)])
+        b.mul(q, 1.38)
+        b.lift(q, 0.1, 1.0, 0.65, 0.1)
+        b.mul(b.line([(X, 0.8), (X, 2.65)], 0.05) + b.line([(X - 0.95, 1.8), (X + 0.95, 1.8)], 0.05), 0.55)
+        for u, v in ((-0.48, 2.25), (0.48, 2.25), (-0.42, 1.35), (0.42, 1.35)):
+            b.lift(b.oval(X + u, v, 0.22, 0.27), 0.05, 0.9, 0.5, 0.05)
+        for k in range(-2, 3):                                   # the crown
+            q = b.oval(X + k * 0.26, 3.35 - abs(k) * 0.06, 0.15, 0.36)
+            b.mul(q, 1.4)
+            b.lift(q, 0.06, 0.9, 0.55, 0.06)
+        q = b.rect(X - 0.72, 2.85, X + 0.72, 3.05)
+        b.mul(q, 1.4)
+        b.lift(q, 0.05, 0.9, 0.55, 0.06)
+        b.lift(b.oval(X, 3.8, 0.14, 0.16), 0.04, 0.9, 0.5, 0.04)
+        aged(b, ((2.8, 1.8), (H, 1.4)), 0.0, None)
+    elif name == "clock":
+        beds(b, 0, U, 0.4, 2.2, 3, 0.7, 0.02)
+        for s in (-1, 1):
+            for c in (1.55, 3.55):                               # pilasters beside the clock, a relief between two
+                q = b.rect(X + s * c - 0.2, 0.3, X + s * c + 0.2, 2.1)
+                b.lift(q, 0.06, 0.8, 0.5, 0.08)
+            q = b.rect(X + s * 2.55 - 0.7, 0.6, X + s * 2.55 + 0.7, 1.85)
+            b.sink(q, 0.05, 0.6)
+            for k in (-1, 0, 1):
+                b.lift(b.oval(X + s * 2.55 + k * 0.4, 1.15, 0.2, 0.42), 0.05, 0.9, 0.55, 0.05)
+        for y0, y1 in ((0.0, 0.26), (2.1, 2.36)):
+            b.lift(b.rect(-0.1, y0, U + 0.1, y1), 0.05, 0.8, 0.5, 0.08)
+        b.lift(b.oval(X, 1.2, 1.02, 0.88), 0.08, 0.9, 0.5, 0.08)
+        f = b.oval(X, 1.2, 0.74, 0.74)
+        b.mix(f, (236, 230, 212))
+        b.sink(f, 0.05, 0.8)
+        for i in range(12):
+            a = math.pi * i / 6
+            b.ink(b.line([(X + 0.50 * math.cos(a), 1.2 + 0.50 * math.sin(a)), (X + 0.66 * math.cos(a), 1.2 + 0.66 * math.sin(a))], 0.07), 0.15)
+        for a, L, w in ((150, 0.36, 0.09), (90, 0.54, 0.06)):
+            b.ink(b.line([(X, 1.2), (X + L * math.cos(math.radians(a)), 1.2 + L * math.sin(math.radians(a)))], w), 0.12)
+        q = b.poly([(X - 0.75, 4.0), (X + 0.75, 4.0), (X + 0.75, 3.2), (X, 2.5), (X - 0.75, 3.2)])
+        b.lift(q, 0.09, 1.0, 0.6, 0.08)
+        b.mul(b.line([(X, 2.6), (X, 3.9)], 0.05) + b.line([(X - 0.7, 3.35), (X + 0.7, 3.35)], 0.05), 0.6)
+        for s in (-1, 1):
+            for u, v, r in ((1.3, 3.0, 0.4), (1.95, 2.75, 0.32)):
+                q = b.oval(X + s * u, v, r, r)
+                b.lift(q, 0.08, 0.9, 0.6, 0.07)
+                b.sink(b.oval(X + s * u, v, r * 0.4, r * 0.4), 0.05, 0.8)
+        for k in range(-2, 3):
+            b.lift(b.oval(X + k * 0.24, 4.3 - abs(k) * 0.05, 0.13, 0.26), 0.05, 0.9, 0.5, 0.05)
+        aged(b, ((2.1, 1.6), (H, 1.6)), 0.0, None)
+    elif name == "slate":
+        n = 16
+        for i in range(n + 1):                                   # sheets of lead with their raised seams
+            x = U * i / n
+            q = b.rect(x - 0.05, 0, x + 0.05, H)
+            b.mul(q, 1.18)
+            b.lift(q, 0.05, 0.8, 0.5, 0.05)
+        for i in range(n):
+            b.mul(b.rect(U * i / n, 0, U * (i + 1) / n, H), 1 + 0.05 * b.rng.normal())
+            y = b.rng.uniform(0.6, H - 0.6)
+            seam(b, [(U * i / n, y), (U * (i + 1) / n, y)], 0.5, 0.03)
+        aged(b, ((H, 4.5),), 0.0, None, 1.2)
+    elif name == "drum":
+        for i in range(2):
+            x = U * (i + 0.5) / 2
+            m = b.arch(x, 0.72, 0.55, 2.3)
+            b.mix(m, PALE)
+            b.lift(m, 0.06, 0.8, 0.5, 0.08)
+            glazing(b, x - 0.48, 0.7, x + 0.48, 2.85, 2, 4, arch=True, bar=(196, 192, 178), w=0.06)
+        for i in range(3):
+            q = b.rect(U * i / 2 - 0.22, 0.2, U * i / 2 + 0.22, H - 0.3)
+            b.mix(q, PALE)
+            b.lift(q, 0.06, 0.8, 0.5, 0.08)
+        aged(b, ((H, 2.4),), 0.0, (0.5, 1.0))
+        b.shade(H, 0.7, 0.5)
+    elif name == "ribs":
+        for i in range(3):
+            q = b.rect(U * i / 2 - 0.16, 0, U * i / 2 + 0.16, H)
+            b.mul(q, 1.3)
+            b.lift(q, 0.07, 0.9, 0.55, 0.08)
+        n = 15
+        for j in range(n):                                       # courses of slates
+            seam(b, [(0, H * j / n), (U, H * j / n)], 0.55, 0.035)
+            for i in range(9):
+                x = U * (i + 0.5 * (j % 2)) / 9
+                seam(b, [(x, H * j / n), (x, H * (j + 1) / n)], 0.7, 0.025)
+        aged(b, ((H, 5.0),), 0.0, None, 1.2)
+    elif name == "lantern":
+        for i in range(8):
+            x = U * (i + 0.5) / 8
+            m = b.arch(x, 0.2, 0.35, 0.95)
+            b.mix(m, IRON)
+            b.sink(m, 0.05, 0.7)
+        aged(b, ((H, 1.6),), None, None)
+    elif name == "stone":
+        mouldings(b, [(0, 0.18, None, "flat"), (0.18, 0.4, None, "flat"), (0.4, 0.6, None, "round"), (0.6, H, None, "flat")])
+        aged(b, ((H, 0.9),), None, (0.6, 1.4))
+
+
+def paint_palace_stairs(name, b, opt):
+    U, H = b.W, b.H
+    X = U / 2
+    if name in ("grille", "oval", "plain", "portal"):
+        b.mix(b.rect(-0.1, 0, U + 0.1, 1.0), LIMESTONE, 0.35)
+        n = 14
+        c = (H - 0.6) / n
+        for j in range(n + 1):                                   # big granite blocks, their joints hair-thin
+            seam(b, [(0, j * c), (U, j * c)], 0.6, 0.026)
+            k = max(2, round(U / 1.55))
+            for i in range(k):
+                u = U * (i + 0.5 * (j % 2)) / k
+                seam(b, [(u, j * c), (u, (j + 1) * c)], 0.66, 0.022)
+                q = b.rect(u, j * c, u + U / k, (j + 1) * c)
+                g, w = float(np.clip(b.rng.normal(), -2, 2)), float(np.clip(b.rng.normal(), -2, 2))
+                b.mul(q, 1 + np.array([0.075 * g + 0.012 * w, 0.075 * g, 0.075 * g - 0.022 * w]))
+        q = b.rect(-0.1, H - 0.6, U + 0.1, H)
+        b.mix(q, PALE)
+        b.lift(q, 0.07, 0.9, 0.6, 0.12)
+        seam(b, [(0, H - 0.3), (U, H - 0.3)], 0.6, 0.03)
+        if name == "grille":
+            f = b.rect(X - 0.78, 5.5, X + 0.78, 7.6)
+            _clear(b, f)
+            b.mix(f, LIMESTONE)
+            b.lift(f, 0.07, 0.8, 0.5, 0.08)
+            o = b.rect(X - 0.5, 5.8, X + 0.5, 7.3)
+        elif name == "oval":
+            f = b.oval(X, 6.5, 0.92, 1.12)
+            _clear(b, f)
+            b.mix(f, LIMESTONE)
+            b.lift(f, 0.07, 0.8, 0.5, 0.08)
+            o = b.oval(X, 6.5, 0.58, 0.78)
+        elif name == "portal":                                   # the arched door in its heavy frame
+            f = b.poly([(X - 2.2, 0), (X + 2.2, 0), (X + 2.2, 4.4), (X + 1.6, 5.5), (X + 1.0, 6.2), (X - 1.0, 6.2), (X - 1.6, 5.5), (X - 2.2, 4.4)])
+            _clear(b, f)
+            b.mix(f, PALE)
+            b.lift(f, 0.1, 0.9, 0.6, 0.14)
+            for j in range(1, 8):
+                for s in (-1, 1):
+                    seam(b, [(X + s * 1.45, j * 0.6), (X + s * 2.2, j * 0.6)], 0.6, 0.03)
+            o = b.arch(X, 1.35, 0.0, 3.75)
+            door(b, X - 1.35, 0.0, X + 1.35, 3.6, (92, 66, 44), 2, (0.5, 0.5))
+            for s in (-1, 1):                                    # a barred window at each side
+                g = b.rect(X + s * 3.4 - 0.62, 5.5, X + s * 3.4 + 0.62, 7.5)
+                _clear(b, g)
+                b.mix(g, LIMESTONE)
+                b.lift(g, 0.07, 0.8, 0.5, 0.08)
+                g = b.rect(X + s * 3.4 - 0.4, 5.75, X + s * 3.4 + 0.4, 7.25)
+                b.mix(g, IRON)
+                b.sink(g, 0.07, 0.8)
+                for k in range(1, 4):
+                    b.mix(b.line([(X + s * 3.4 - 0.4 + k * 0.2, 5.75), (X + s * 3.4 - 0.4 + k * 0.2, 7.25)], 0.05), (96, 94, 88), 0.8)
+        if name in ("grille", "oval"):
+            b.mix(o, IRON)
+            b.sink(o, 0.07, 0.9)
+            for k in range(-2, 3):
+                b.mix(b.line([(X + k * 0.2, 5.6), (X + k * 0.2, 7.4)], 0.05) * o, (104, 101, 94), 0.85)
+                b.mix(b.line([(X - 0.6, 6.55 + k * 0.32), (X + 0.6, 6.55 + k * 0.32)], 0.045) * o, (104, 101, 94), 0.7)
+        elif name == "portal":
+            f = b.arch(X, 1.35, 3.75, 3.75)
+            b.mix(f, IRON)
+            for k in range(-2, 3):
+                b.mix(b.line([(X, 3.75), (X + 1.4 * math.cos(math.radians(90 + k * 30)), 3.75 + 1.4 * math.sin(math.radians(90 + k * 30)))], 0.06) * f, (110, 106, 98), 0.85)
+            b.sink(o, 0.09, 0.8)
+        aged(b, ((H - 0.6, 5.5),), 0.0, None, 1.15)
+        b.shade(H - 0.6, 0.9, 0.5)
+    elif name == "door":
+        beds(b, 0, U, 0.0, H, 7, 0.6, 0.026, (0.6, U - 0.6))
+        m = b.arch(X, 1.35, 0.0, 2.6)
+        _clear(b, m)
+        b.mix(m, PALE)
+        b.lift(m, 0.08, 0.9, 0.6, 0.1)
+        o = b.arch(X, 0.98, 0.0, 2.6)
+        b.mix(o, (34, 30, 27))
+        door(b, X - 0.98, 0.0, X + 0.98, 2.5, (78, 56, 40), 2, (0.5, 0.5))
+        b.sink(o, 0.1, 0.9)
+        q = b.rect(-0.1, H - 0.32, U + 0.1, H)
+        b.mix(q, PALE)
+        b.lift(q, 0.07, 0.9, 0.6, 0.12)
+        aged(b, ((H - 0.3, 2.6),), 0.0, (0.66, 1.4))
+    elif name == "rail":
+        for i in range(2):
+            _balusters(b, i * U / 2 + 0.3, (i + 1) * U / 2 - 0.3, 0.2, 0.86, 0.27)
+        for v0, v1 in ((0.0, 0.17), (0.88, H)):
+            b.lift(b.rect(-0.1, v0, U + 0.1, v1), 0.05, 0.8, 0.5, 0.05)
+        for i in range(3):
+            q = b.rect(i * U / 2 - 0.3, 0.17, i * U / 2 + 0.3, 0.88)
+            b.lift(q, 0.05, 0.7, 0.45, 0.05)
+        aged(b, ((0.88, 0.8),), None, None, 0.7)
+    elif name == "step":
+        b.mul(b.rect(0, 0, U, 0.42), 0.74)                       # the riser in the shade of its tread
+        b.mul(b.rect(0, 0.34, U, 0.45), 0.62)
+        b.mul(b.rect(0, 0.45, U, 0.56), 1.14)
+        aged(b, (), None, None)
+        b.mul(b.rect(0, 1.0, U, H), 0.82)
+    elif name == "cope":
+        aged(b, (), None, None)
+        b.mul(b.rect(0, 0, U, 0.08), 0.78)
+        b.mul(b.rect(0, H - 0.08, U, H), 0.86)
+    elif name == "paving":
+        n, k = 5, 3
+        for i in range(n):
+            for j in range(k):
+                b.mul(b.rect(U * i / n, H * j / k, U * (i + 1) / n, H * (j + 1) / k), 1 + 0.05 * float(np.clip(b.rng.normal(), -2, 2)))
+            seam(b, [(U * i / n, 0), (U * i / n, H)], 0.62, 0.035)
+        for j in range(k):
+            seam(b, [(0, H * j / k), (U, H * j / k)], 0.62, 0.035)
+        aged(b, (), None, None)
+
+
+PALACE_COLOURS = {"slate": (106, 112, 110), "ribs": (84, 96, 106), "lantern": (150, 144, 128), "high": LIMESTONE, "rail": PALE, "column": PALE, "arms": PALE, "clock": PALE, "entab": PALE}
+
+STAIR_COLOURS = {"rail": PALE, "cope": PALE, "step": (172, 164, 144), "paving": (150, 143, 126)}
+
 BUILDINGS = {"gate": (monuments.gate, paint_gate), "chapel": (monuments.chapel, paint_chapel),
-             "station": (lambda size: monuments.station(size, bay=3.2), paint_station), "station_side": (monuments.station_side, paint_side)}
-COLOURS = {"gate": (GATE_COLOURS, GRANITE), "chapel": (CHAPEL_COLOURS, None), "station": (STATION_COLOURS, CREAM), "station_side": (SIDE_COLOURS, WHITE)}
+             "station": (lambda size: monuments.station(size, bay=3.2), paint_station), "station_side": (monuments.station_side, paint_side),
+             "palace": (monuments.palace, paint_palace), "palace_stairs": (monuments.palace_stairs, paint_palace_stairs)}
+COLOURS = {"gate": (GATE_COLOURS, GRANITE), "chapel": (CHAPEL_COLOURS, None), "station": (STATION_COLOURS, CREAM), "station_side": (SIDE_COLOURS, WHITE),
+           "palace": (PALACE_COLOURS, LIMESTONE), "palace_stairs": (STAIR_COLOURS, STONE)}
 
 
 def draw(which, size, opt, seed=7, over=4):
@@ -1194,6 +1653,7 @@ def draw(which, size, opt, seed=7, over=4):
     for i, (name, q) in enumerate(model.atlas.regions.items()):
         r = types.SimpleNamespace(x=q.x * k, y=q.y * k, w=q.w * k, h=q.h * k, world_w=q.world_w, world_h=q.world_h)
         b = Board(r, model.atlas.density * k, own.get(name, rest or PLASTER[opt.plaster]), np.random.default_rng(seed + i))
+        b.relief = RELIEF.get(which, 1.0)
         paint(name, b, opt)
         at = (slice(r.y, r.y + r.h), slice(r.x, r.x + r.w))
         out[at], dirt[at], full[at] = np.clip(b.a, 0, 255), np.clip(b.dirt, 0.05, 1), True
@@ -1210,7 +1670,11 @@ SHEETS = {
     "station": "a western european building for a strategy game, smooth plain cream stone facade with tall barred windows, grey slate roof, grey metal dome, "
                "cream and grey colours",
     "station_side": "a western european building for a strategy game, red plaster facade with white stone arches and barred windows, white stone trim, "
-                    "terracotta roof tiles, red and white and orange colours"}
+                    "terracotta roof tiles, red and white and orange colours",
+    "palace": "a mediterranean palace for a strategy game, old weathered cream stone facade with rain stains, tall pilasters and framed windows with blue glass, "
+              "grey lead roof, cream and brown and grey colours",
+    "palace_stairs": "a mediterranean stone wall for a strategy game, old weathered stone block wall with rain stains and moss, barred windows, cream stone balustrade, "
+                     "cream and brown and grey colours"}
 # parts whose shapes are lost at the sheet's scale: painted again by themselves, enlarged
 FINE = {"gate": {"frieze": "carved cream stone frieze, castle towers and round shields in relief between grooved blocks",
                  "mask": "carved stone face of an old bearded man with curly hair",
@@ -1218,11 +1682,16 @@ FINE = {"gate": {"frieze": "carved cream stone frieze, castle towers and round s
                  "column": "smooth plain pale grey stone column"},
         "chapel": {"turret": "cream plaster bell tower with a bronze bell in an arch", "hood": "cream plaster and carved stone moulding"},
         "station": {"shield": "carved cream stone shield"},
-        "station_side": {"crest": "carved white stone gable with a round clock"}}
+        "station_side": {"crest": "carved white stone gable with a round clock"},
+        "palace": {"arms": "carved white stone coat of arms with a crown, scrolls at its sides", "clock": "carved white stone gable with a round clock",
+                   "rail": "white stone balustrade with turned balusters"},
+        "palace_stairs": {"rail": "white stone balustrade with turned balusters"}}
 
 
-AVOID = {"gate": "stone blocks, bricks, masonry, tiles, thick black lines, cracks, ", "station": "bricks, irregular stone blocks, cracks, ", "station_side": "bricks, stone blocks, cracks, "}
-CONTRAST = {"gate": 1.25, "station": 1.4, "station_side": 1.45}                    # smooth ashlar: more would turn its hair lines into gaps
+AVOID = {"gate": "stone blocks, bricks, masonry, tiles, thick black lines, cracks, ", "station": "bricks, irregular stone blocks, cracks, ", "station_side": "bricks, stone blocks, cracks, ",
+         "palace": "bricks, irregular stone blocks, cracks, ", "palace_stairs": "bricks, cracks, "}
+CONTRAST = {"gate": 1.25, "station": 1.4, "station_side": 1.45, "palace": 1.05, "palace_stairs": 1.05}
+RELIEF = {"palace": 0.45, "palace_stairs": 0.5}                    # smooth ashlar: more would turn its hair lines into gaps
 
 
 def lora_paint(which, model, rgb, a, log=print):
