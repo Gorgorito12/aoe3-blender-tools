@@ -2,7 +2,7 @@
 """Paints the monuments of core/monuments.py: the drawing of every part first (joints, frames, doors,
 stains, the shade under a cornice), then, with --lora, the paint over it by the local ComfyUI.
 
-    venv\\Scripts\\python tools\\make_hc_monuments.py <gate|chapel|station> --out <folder> [--size 512]
+    venv\\Scripts\\python tools\\make_hc_monuments.py <gate|chapel|chapel_puerto|chapel_isidro|station> --out <folder> [--size 512]
         [--plaster cream|ochre|rose|white] [--lora <file> --url http://127.0.0.1:8189 [--strength 0.45]]
 
 Writes <name>_base.png (the drawing, at twice --size), <name>_ai.png (the paint, if asked) and
@@ -627,7 +627,7 @@ def pilaster(b, u0, u1, top):
 
 
 def paint_chapel(name, b, opt):
-    C = PLASTER[opt.plaster]
+    C, RED = getattr(opt, "wall", None) or PLASTER[opt.plaster], getattr(opt, "door", MAROON)
     if name == "front":
         A, H = 3.9, 10.0
         b.weather(0.10)
@@ -649,7 +649,7 @@ def paint_chapel(name, b, opt):
             q = b.rect(A + s * 1.29 - 0.11, 2.95, A + s * 1.29 + 0.11, 3.65)
             b.mul(q, 1.1)
             b.lift(q, 0.04, 0.7, 0.45, 0.06)
-        door(b, A - 1.0, 0.0, A + 1.0, 3.35)
+        door(b, A - 1.0, 0.0, A + 1.0, 3.35, RED)
         # the window: a pale marble frame with a cap
         q = b.rect(A - 1.15, 8.15, A + 1.15, 8.38)
         b.mix(q, LIME)
@@ -1903,10 +1903,60 @@ def paint_chapitel(name, b, opt):
 MADRID_BRICK, SLATE_BLUE = (158, 104, 74), (88, 95, 102)
 CHAPITEL_COLOURS = {"slate": SLATE_BLUE, "bell": MADRID_BRICK, "windows": MADRID_BRICK, "cornice": MADRID_BRICK, "lead": (112, 116, 116), "drum": SLATE_BLUE,
                     "lantern": (124, 120, 108), "dormer": (120, 116, 106), "gold": (196, 148, 52), "iron": (44, 42, 42)}
-BUILDINGS = {"chapitel": (monuments.chapitel, paint_chapitel), "barracks": (monuments.barracks, paint_barracks), "gate": (monuments.gate, paint_gate), "chapel": (monuments.chapel, paint_chapel),
+PUERTO_COLOURS = {**CHAPEL_COLOURS, **{k: (80, 83, 88) for k in ("tiles", "lead", "leadroof", "cap")},
+                  **{k: MADRID_BRICK for k in ("front", "wing_front", "wing_side", "body", "turret", "tympanum", "drum", "reveal")}}
+ISIDRO_COLOURS = {**CHAPEL_COLOURS, **{k: (206, 201, 186) for k in ("front", "wing_front", "wing_side", "body", "turret", "tympanum", "drum", "reveal", "hood", "lantern", "entab")},
+                  "leadroof": TILE, "lead": (98, 101, 105), "cap": (98, 101, 105)}
+
+
+def _bare(name, b, opt):
+    """Where a wall of the hermitage shows nothing but itself: painted on black, what stays black."""
+    k = Board(types.SimpleNamespace(w=b.w, h=b.h, world_w=b.W, world_h=b.H), b.d, (0, 0, 0), np.random.default_rng(1))
+    paint_chapel(name, k, opt)
+    return (k.a.max(2) < 3).astype(np.float32)
+
+
+def _domes(b, name):
+    """Slate laid between the ribs of a dome."""
+    step = {"lead": b.W / 4, "cap": b.W / 2}[name]
+    slates(b, 0.27, 0.26, 0.07)
+    for u in np.arange(0.0, b.W + 0.1, step):
+        b.lift(b.rect(u - 0.06, -0.1, u + 0.06, b.H + 0.1), 0.04, 0.6, 0.5, 0.05)
+    aged(b, ((b.H, 1.6),), None, None, 0.9)
+
+
+def paint_puerto(name, b, opt):
+    """The hermitage in the manner of the Virgen del Puerto: bare brick, pale stone frames, dark slate."""
+    look = types.SimpleNamespace(plaster="cream", wall=MADRID_BRICK, door=(112, 34, 26))
+    if name in ("tiles", "leadroof"):
+        slates(b, k=0.09)
+        aged(b, ((b.H, 2.2),), None, None, 1.0)
+        b.shade(b.H, 0.7, 0.35)
+    elif name in ("lead", "cap"):
+        _domes(b, name)
+    else:
+        wall = _bare(name, b, look) if PUERTO_COLOURS.get(name) == MADRID_BRICK else None
+        paint_chapel(name, b, look)
+        if wall is not None:
+            bricks(b, wall)
+
+
+def paint_isidro(name, b, opt):
+    """The hermitage in the manner of San Isidro: whitewash, Spanish tiles, slate on the dome."""
+    look = types.SimpleNamespace(plaster="white", wall=(206, 201, 186), door=(70, 46, 34))
+    if name == "leadroof":
+        paint_chapel("tiles", b, look)
+    elif name in ("lead", "cap"):
+        _domes(b, name)
+    else:
+        paint_chapel(name, b, look)
+
+
+BUILDINGS = {"chapel_puerto": (monuments.chapel, paint_puerto), "chapel_isidro": (monuments.chapel, paint_isidro),
+             "chapitel": (monuments.chapitel, paint_chapitel), "barracks": (monuments.barracks, paint_barracks), "gate": (monuments.gate, paint_gate), "chapel": (monuments.chapel, paint_chapel),
              "station": (lambda size: monuments.station(size, bay=3.2), paint_station), "station_side": (monuments.station_side, paint_side),
              "palace": (monuments.palace, paint_palace), "palace_stairs": (monuments.palace_stairs, paint_palace_stairs)}
-COLOURS = {"chapitel": (CHAPITEL_COLOURS, None), "gate": (GATE_COLOURS, (176, 167, 145)), "chapel": (CHAPEL_COLOURS, None), "station": (STATION_COLOURS, CREAM), "station_side": (SIDE_COLOURS, WHITE),
+COLOURS = {"chapel_puerto": (PUERTO_COLOURS, MADRID_BRICK), "chapel_isidro": (ISIDRO_COLOURS, (206, 201, 186)), "chapitel": (CHAPITEL_COLOURS, None), "gate": (GATE_COLOURS, (176, 167, 145)), "chapel": (CHAPEL_COLOURS, None), "station": (STATION_COLOURS, CREAM), "station_side": (SIDE_COLOURS, WHITE),
            "palace": (PALACE_COLOURS, LIMESTONE), "palace_stairs": (STAIR_COLOURS, STONE), "barracks": (BARRACK_COLOURS, None)}
 
 
@@ -1947,6 +1997,10 @@ SHEETS = {
                      "cream and brown and grey colours",
     "barracks": "a western european barracks for a strategy game, old dark brown brick wall with white stone window frames and grey stone corner blocks, rain stains, "
                 "terracotta roof tiles, brown and white and grey and orange colours"}
+SHEETS["chapel_puerto"] = ("a mediterranean church for a strategy game, old weathered brown brick walls with cream stone window frames, a dark red door and barred windows, "
+                           "dark blue grey slate roof tiles, rain stains, brown and cream and blue grey colours")
+SHEETS["chapel_isidro"] = ("a mediterranean church for a strategy game, stained white plaster facade with a dark brown door and barred windows, terracotta roof tiles, "
+                           "grey slate dome, white and orange and grey colours")
 # parts whose shapes are lost at the sheet's scale: painted again by themselves, enlarged
 SHEETS["chapitel"] = ("a western european tower for a strategy game, old dark blue grey slate roof tiles with rain stains and moss, weathered brown brick wall with white stone corner blocks, "
                       "grey lead trim, blue grey and brown and white colours")
@@ -1954,6 +2008,7 @@ FINE = {"chapitel": {"bell": "brown brick bell tower with a bronze bell in an ar
                  "mask": "carved stone face of an old bearded man with curly hair",
                  "arms": "carved cream stone oval shield with a round boss", "carved": "carved cream stone armour",
                  "column": "smooth plain pale grey stone column"},
+        "chapel_puerto": {"turret": "brown brick bell tower with a bronze bell in an arch"}, "chapel_isidro": {"turret": "white plaster bell tower with a bronze bell in an arch"},
         "chapel": {"turret": "cream plaster bell tower with a bronze bell in an arch", "hood": "cream plaster and carved stone moulding"},
         "station": {"shield": "carved cream stone shield"},
         "station_side": {"crest": "carved white stone gable with a round clock"},
@@ -1963,10 +2018,10 @@ FINE = {"chapitel": {"bell": "brown brick bell tower with a bronze bell in an ar
         "barracks": {"arms": "carved white stone coat of arms with a crown, scrolls at its sides"}}
 
 
-AVOID = {"chapitel": "cracks, ", "gate": "stone blocks, bricks, masonry, tiles, thick black lines, cracks, ", "station": "bricks, irregular stone blocks, cracks, ", "station_side": "bricks, stone blocks, cracks, ",
+AVOID = {"chapel_puerto": "cracks, ", "chapel_isidro": "bricks, cracks, ", "chapitel": "cracks, ", "gate": "stone blocks, bricks, masonry, tiles, thick black lines, cracks, ", "station": "bricks, irregular stone blocks, cracks, ", "station_side": "bricks, stone blocks, cracks, ",
          "palace": "bricks, irregular stone blocks, cracks, ", "palace_stairs": "bricks, cracks, ", "barracks": "cracks, "}
-CONTRAST = {"chapitel": 1.05, "gate": 1.1, "station": 1.05, "station_side": 1.05, "palace": 1.05, "palace_stairs": 1.05, "barracks": 1.05}
-RELIEF = {"chapitel": 0.55, "palace": 0.45, "palace_stairs": 0.5, "barracks": 0.5, "gate": 0.75, "station": 0.5, "station_side": 0.5}                    # smooth ashlar: more would turn its hair lines into gaps
+CONTRAST = {"chapel_puerto": 1.05, "chapel_isidro": 1.25, "chapitel": 1.05, "gate": 1.1, "station": 1.05, "station_side": 1.05, "palace": 1.05, "palace_stairs": 1.05, "barracks": 1.05}
+RELIEF = {"chapel_puerto": 0.7, "chapel_isidro": 0.8, "chapitel": 0.55, "palace": 0.45, "palace_stairs": 0.5, "barracks": 0.5, "gate": 0.75, "station": 0.5, "station_side": 0.5}                    # smooth ashlar: more would turn its hair lines into gaps
 AGE = {"gate": 1.0, "station": 0.9, "station_side": 0.9}         # the ones drawn before `aged`
 
 
