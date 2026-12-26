@@ -1,6 +1,6 @@
 # AoE3 Mod Studio
 
-Every tool of this repository behind one window, as forms instead of command lines, in English or
+The tools of this repository behind one window, as forms instead of command lines, in English or
 Spanish. It is meant for modders who use neither Blender nor a terminal.
 
 ![The studio's building screen](../examples/studio.jpg)
@@ -219,17 +219,17 @@ own process and answer as you move a control (a ComfyUI step runs in a thread, a
   1024 px texture, 0.35 s; a texture made from a photograph without ComfyUI, 1.6 s (it works at
   1024 px before bringing it to the swatch size); a flag set of ten textures, well under a second.
 
-## Every function reaches the studio
+## What is not in the studio
 
-A rule of this repository (CLAUDE.md): a new function is not done until it can be used from the
-studio, with its texts in English and Spanish and its test. Three lists hold it, each with a test
-that fails when something is left out:
+A new tool does not have to come to the studio (since 2026-12-26): some scripts of `tools/` were made for one piece of
+work and are only used from the command line (`tools/README.md`). What the studio has is held by tests, which fail when
+something points nowhere:
 
-- every operator of the Blender add-on has its place in `studio/coverage.py` (a screen, a form, or
-  pending with the reason): `every_operator_reaches_the_studio` in `tests/run_tests.py` and
-  `EveryFunctionReachesTheStudio` in `tests/test_studio.py`;
-- every script of `tools/` and `scripts/` has its form in `studio/catalog.py`;
-- every `BuildingParams` field is described in `core/schema.py`.
+- the place of each operator of the Blender add-on that is in `studio/coverage.py` (a screen, a form, or pending with
+  the reason): `the_studio_names_real_operators` in `tests/run_tests.py` and `WhereEachOperatorIs` in
+  `tests/test_studio.py`;
+- the script and the options of each form in `studio/catalog.py`;
+- every `BuildingParams` field, described in `core/schema.py`: the building screen draws its form from it.
 
 Two options of `tools/hc_move.py stage` stay on the command line: `--convert` (off: in game the converted models were drawn misplaced and out of scale) and `--recompress` (it starts `recompress_models.py` with the Python running it and the helper at its default place, which the built program has not; compress the stage's models with **Compress models again** instead).
 

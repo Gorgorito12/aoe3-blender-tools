@@ -199,6 +199,43 @@ texture, at the same length so nothing else in the file moves, with the CRC reco
 (`retexture.py --own-texture`). The game resolves the stored path below `art\` (the artist's
 drive and folders before it are ignored).
 
+### The pieces of a home city (`aoe3game/gr2_scene.py`)
+
+- **A city is a ground model whose bones carry everything else.** The `<visual>` of `data\homecity<civ>.xml` is an anim
+  file: its component is the ground, and each `<attach>` hangs a model, a particle system or a boat from a bone of
+  it. The buildings the player can open are apart: each `<building>` names its visual, its two cameras (4:3 and
+  widescreen) and stands on `bone_market`, `bone_academy`, `bone_cathedral`, `bone_plant` or `bone_dock`. A prop of
+  type `Object` on a building's `bone_prop` is switched on and off by itself, so a second look of a building can be
+  a shell laid over it.
+- **The vertex** is position, normal, tangent, a colour and one UV (48 bytes). The colour's alpha is the light that
+  reaches the vertex, baked, for the shaders whose names end in `_ambientocclusion`.
+- **The 16-bit indices are signed**: over 32,767 the runtime reads them as negative. `gr2_scene` starts another mesh.
+- **The game keeps the vertices of a model in one drawer, all its meshes together** (0x46CF8F; the table was read in
+  the memory of a running game, 2026-12-26). It takes the smallest that holds them, and there is a fixed number of each:
+
+  | Drawer | Vertices it holds | How many |
+  |---|---|---|
+  | 512 KB | 10,922 | 8 |
+  | 256 KB | 5,461 | 16 |
+  | 128 KB | 2,730 | 40 |
+  | 64 KB | 1,365 | 64 |
+  | 32 KB | 682 | 128 |
+  | 16 KB | 341 | 60 |
+
+  - **A model over 10,922 vertices is not drawn**, with no message in the log (seen with 17,998 and 48,579).
+  - **More models on screen than drawers of their size and they put each other out**, so each one is converted and
+    copied again on every frame. A city with ten models of about 8,000 vertices ran at 3 frames a second; the same
+    triangles spread as 4, 8 and 14 models of the three largest sizes ran at 680 to 750.
+  - `gr2_scene.spread(parts, large, middle)` cuts a scene into files that way, and `gr2_scene.drawers(counts)` says
+    which size is short. Test: `tests/test_gr2_scene.py`.
+- **A map's tree brings its own cut-out only on a map.** `tree_madrones` has an opaque effect (`bumpspec_mask`) in its
+  model, so in a city its leaves are solid squares: give its material `alphatest`, two-sided, as `tree_oak` has.
+- **Two flat pieces at one height flicker** when they cross (pavements' edges): 2 cm between them is enough.
+- **People walk on the mesh of `<pathdata>`**, which must be one connected piece with every waypoint's bone on it.
+  The units of a shipment appear at `bone_shipment_start` and walk to `bone_shipment_end`.
+- **The cards cover the bottom of the picture during a match**, and the Customize screen its bottom half: a
+  building's camera has to look below it.
+
 ### Moving a home city's models (`tools/hc_move.py`)
 
 **In game** (2026-11-17, a mod's home city of 32 models and the one that shares four of them,
