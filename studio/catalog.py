@@ -110,6 +110,7 @@ DDT = (("DDT texture", "*.ddt"),)
 PNG = (("PNG image", "*.png"),)
 IMAGES = (("Images", "*.png *.jpg *.jpeg *.ddt"),)
 JSON = (("JSON", "*.json"),)
+TXT = (("Text file", "*.txt"),)
 XML = (("XML", "*.xml *.xmb"),)
 GR2 = (("Granny model", "*.gr2"),)
 TTF = (("TrueType font", "*.ttf"),)
@@ -938,6 +939,33 @@ TOOLS = [
                 "La textura original y cada color, ampliados, sobre hierba, tierra y oscuro."),
               filters=PNG, work="aura_rings.png")],
          outputs=("out",)),
+    Tool("make_filled_decals", "tools/make_filled_decals.py", "art",
+         L("Filled selection circles", "Círculos de selección rellenos"),
+         L("The filled version of the pictures under a selected unit (circle, oval, star...): <name>_filled.ddt in the "
+           "original's size and format, the same line with its holes filled in white, which the game multiplies by the "
+           "player's colour. Derived from the game's art: keep the result out of public places.",
+           "La versión rellena de los dibujos que salen bajo una unidad seleccionada (círculo, óvalo, estrella...): "
+           "<nombre>_filled.ddt con el tamaño y el formato del original, la misma línea con sus huecos rellenos de "
+           "blanco, que el juego multiplica por el color del jugador. Sale del arte del juego: no publiques el "
+           "resultado."),
+         [Arg("art", None, "folder", L("Art folder", "Carpeta art"),
+              L("The art folder of the game or of a mod, loose files or .bar archives. Only read.",
+                "La carpeta art del juego o de un mod, con archivos sueltos o .bar. Solo se lee."), required=True),
+          Arg("list", None, "file", L("List of pictures", "Lista de dibujos"),
+              L("A text file, one picture per line as <SelectedTexture> names it; after a tab, centre when only its "
+                "middle is to be filled.",
+                "Un archivo de texto con un dibujo por línea, como lo nombra <SelectedTexture>; tras un tabulador, "
+                "centre si solo se rellena su centro."), required=True, filters=TXT),
+          out_dir(),
+          Arg("level", "--level", "text", L("Opacity of the fill", "Opacidad del relleno"),
+              L("From 0 (clear) to 1 (solid).", "De 0 (transparente) a 1 (opaco)."), default="0.7"),
+          Arg("sheet", "--sheet", "save", L("Picture of every design", "Imagen de todos los diseños"),
+              L("Each one empty and filled, on grass and on snow.",
+                "Cada uno vacío y relleno, sobre hierba y sobre nieve."), filters=PNG, work="filled_decals.png"),
+          Arg("check", "--check", "bool", L("Only compare", "Solo comparar"),
+              L("Writes nothing: says whether the files in the folder are what would be written.",
+                "No escribe nada: dice si los archivos de la carpeta son lo que se escribiría."))],
+         outputs=("out", "sheet")),
     Tool("make_bar", "tools/make_bar.py", "art",
          L("Health bar texture", "Textura de barra de vida"),
          L("A health-bar texture in another colour, shaded like the game's own bars.",
