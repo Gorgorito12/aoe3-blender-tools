@@ -708,9 +708,9 @@ def station(texture=512, arch=12, dome=12, bay=4.4):
     return fitted(b.finish(None, {}, {}, []))
 
 
-def station_side(texture=512, links=2):
+def station_side(texture=512, links=2, span=7):
     """The station's long side, drawn in: the red middle with its clock between two short lower wings of
-    `links` bays. It faces -Y, its middle at the origin; `dims["length"]` is what it takes along X."""
+    `links` bays; the middle has `span` of them. It faces -Y, its middle at the origin; `dims["length"]` is what it takes along X."""
     b = Mason(texture)
     BAY, PIL, H, HL = 2.85, 0.85, 8.2, 7.4             # a bay, a pilaster, the walls of the middle and the wings
     b.region("bay", BAY, H)
@@ -724,7 +724,7 @@ def station_side(texture=512, links=2):
     b.region("zinc", 3.0, 0.4)
     b.region("canopy", 2.85, 1.6)
     b.pack()
-    M = 3.5 * BAY + 2 * PIL               # half the middle
+    M = span / 2 * BAY + 2 * PIL          # half the middle
     D, DL = 8.6, 7.6                      # depths
     L = M + links * BAY
 
@@ -734,14 +734,22 @@ def station_side(texture=512, links=2):
                      [(0, 0), (BAY, 0), (BAY, height), (0, height)], "bay", (0.0, -way, 0.0))
 
     # the middle: a bay between two pilasters at each end, five between them
-    bays(-2.5 * BAY, 5, 0.0, H)
+    bays(-(span / 2 - 1) * BAY, span - 2, 0.0, H)
     for s in (-1, 1):
-        bays(s * (3.0 * BAY + PIL) - BAY / 2, 1, 0.0, H)
-        for c in (2.5 * BAY + PIL / 2, M - PIL / 2):
+        bays(s * ((span - 1) / 2 * BAY + PIL) - BAY / 2, 1, 0.0, H)
+        for c in ((span / 2 - 1) * BAY + PIL / 2, M - PIL / 2):
             b.box(s * c - PIL / 2, s * c + PIL / 2, -0.18, 0.05, 0.0, H, "pilaster", "stone", skip=("+y", "top"))
         # its flank over the lower wing, and the whole of it behind
-        b.face_out([(s * M, 0.0, HL), (s * M, D, HL), (s * M, D, H), (s * M, 0.0, H)], "stone", (float(s), 0.0, 0.0))
-    bays(3.5 * BAY, 7, D, H, -1.0)
+        if links:
+            b.face_out([(s * M, 0.0, HL), (s * M, D, HL), (s * M, D, H), (s * M, 0.0, H)], "stone", (float(s), 0.0, 0.0))
+            continue
+        for i in range(2):                  # with no wing, two bays between two pilasters
+            y = D / 2 + (i - 1) * BAY
+            b.facing([(s * M, y, 0.0), (s * M, y + BAY, 0.0), (s * M, y + BAY, H), (s * M, y, H)],
+                     [(0, 0), (BAY, 0), (BAY, H), (0, H)] if s > 0 else [(BAY, 0), (0, 0), (0, H), (BAY, H)], "bay", (float(s), 0.0, 0.0))
+        for y0, y1 in ((-0.18, D / 2 - BAY), (D / 2 + BAY, D)):
+            b.box(min(s * M, s * (M + 0.12)), max(s * M, s * (M + 0.12)), y0, y1, 0.0, H, "pilaster", "stone", skip=("top", "-x" if s > 0 else "+x"))
+    bays(span / 2 * BAY, span, D, H, -1.0)
     ring = [(-M, -0.18), (M, -0.18), (M, D), (-M, D)]
     b.sweep(ring, [(0.0, H), (0.1, H + 0.1), (0.1, H + 0.55), (0.42, H + 0.85), (0.42, H + 1.05), (0.5, H + 1.3)], "entab")
     Z = H + 1.3
@@ -768,9 +776,9 @@ def station_side(texture=512, links=2):
             b.face_out([(x0, y, brow + 0.1), (x1, y, brow + 0.1), (t1, mid, ridge), (t0, mid, ridge)], "tiles", (0.0, float(s), 1.5))
         x = s * (M - 1.15)
         b.face_out([(x, 1.05, brow + 0.1), (x, D - 1.15, brow + 0.1), (s * X0, mid, ridge)], "tiles", (float(s), 0.0, 1.5))
-    # dormers, two on each side of the clock
+    # dormers on each side of the clock, as many as there is room for
     front = [(-0.72, 0.0), (0.72, 0.0), (0.72, 1.25), (0.5, 1.75), (0.0, 1.98), (-0.5, 1.75), (-0.72, 1.25)]
-    for x in (-M + 2.2, -2.0 * BAY, 2.0 * BAY, M - 2.2):
+    for x in (-M + 2.2, M - 2.2) if span < 7 else (-M + 2.2, -2.0 * BAY, 2.0 * BAY, M - 2.2):
         z = Z + 0.6
         b.facing([(x + u, 0.15, z + v) for u, v in front], [(u + 0.8, v) for u, v in front], "dormer", (0.0, -1.0, 0.0))
         for (u0, v0), (u1, v1) in zip(front[1:], front[2:] + front[:1]):
@@ -782,7 +790,7 @@ def station_side(texture=512, links=2):
     for (u0, v0), (u1, v1) in zip(line, line[1:]):
         b.face_out([(u0, -0.36, Z + v0), (u1, -0.36, Z + v1), (u1, 0.75, Z + v1), (u0, 0.75, Z + v0)], "stone", (v1 - v0, 0.0, u0 - u1))
     # the lower wings: their walls, eaves, iron canopy and tiled roofs
-    for s in (-1, 1):
+    for s in (-1, 1) if links else ():
         x0, x1 = sorted((s * M, s * L))
         bays(x0, links, 0.35, HL)
         bays(x1, links, DL, HL, -1.0)
@@ -953,11 +961,13 @@ def palace(texture=512, dome=12, wings=(4, 2)):
     return fitted(b.finish({"style": "monument", "monument": "palace"}, {}, {"bays": wings}))
 
 
-def palace_stairs(texture=512, modules=8, height=9.16, back=17.0):
+def palace_stairs(texture=512, modules=8, height=9.16, back=17.0, ends=(True, True), walls=()):
     """The palace's terrace wall with its two double stairs, a prop: the wall runs along X, the river is at
     -Y. In each half a flight cut into the terrace comes down to a landing over an arched door, and two
     flights go down from it along the wall, one to each side. `modules` of 4.625 m are half the wall;
-    attach["wall"] is the middle of the wall's foot. The terrace's own floor is
+    attach["wall"] is the middle of the wall's foot. `ends`: which end turns back into the hill. `walls`: more
+    walls with their balustrades, each a line of (x, y, foot, top) and the side it faces (1 the right of the
+    line, -1 the left): what a street that climbs beside the terrace needs. The terrace's own floor is
     the street's: dims["cuts"] says where the flights open it, dims["run"] how far back."""
     b = Mason(texture)
     U, W, R = 4.625, 3.0, 1.1             # a module, how wide a flight is, the balustrade
@@ -1008,11 +1018,25 @@ def palace_stairs(texture=512, modules=8, height=9.16, back=17.0):
                 continue                  # the landing and the cut stand here
             upright(x0, x1, 0.0, 0.0, H, "oval" if abs(k - middle) == 1 else "grille")
         # the end's return into the hill
+        if not ends[(s + 1) // 2]:
+            continue
         x = s * HALF
         for y0, y1 in ((0.0, back / 2), (back / 2, back)):
             quad([(x, y0, 0.0), (x, y1, 0.0), (x, y1, H), (x, y0, H)], [(0, 0), (min(8.0, y1 - y0), 0), (min(8.0, y1 - y0), H), (0, H)], "plain", (float(s), 0.0, 0.0))
         rail((x, 0.0), (x, back), H, H, (float(s), 0.0))
         newel(x - s * 0.2, 0.2, H, H + R + 0.15)
+    for line, side in walls:
+        for p, q in zip(line, line[1:]):
+            w = math.hypot(q[0] - p[0], q[1] - p[1])
+            out = ((q[1] - p[1]) / w * side, (p[0] - q[0]) / w * side)
+            n = max(1, math.ceil(w / 8.0 - 0.02))
+            for i in range(n):
+                a, c = (tuple(p[k] + (q[k] - p[k]) * (i + t) / n for k in range(4)) for t in (0, 1))
+                quad([(a[0], a[1], a[2]), (c[0], c[1], c[2]), (c[0], c[1], c[3]), (a[0], a[1], a[3])],
+                     [(0, a[2]), (w / n, c[2]), (w / n, c[3]), (0, a[3])], "plain", (*out, 0.0))
+                rail(a[:2], c[:2], a[3], c[3], out)
+        for x, y, z0, z1 in line:
+            newel(x, y, z1 - 0.3, z1 + R + 0.15)
     # the balustrade between the stairs, in modules
     cuts = [CX[0] - U / 2, CX[0] + U / 2, CX[1] - U / 2, CX[1] + U / 2]
     for x0, x1 in ((-HALF, cuts[0]), (cuts[1], cuts[2]), (cuts[3], HALF)):
@@ -1050,6 +1074,98 @@ def palace_stairs(texture=512, modules=8, height=9.16, back=17.0):
             newel(end + s * 0.2, -W + 0.18, 0.0, R + 0.3)
     b.attach["wall"] = (0.0, 0.0, 0.0)
     return fitted(b.finish({"style": "monument", "monument": "palace_stairs"}, {}, {"height_wall": H, "half": HALF, "cuts": cuts, "run": RUN}))
+
+
+def chapitel(kind="needle", stage=True, texture=512):
+    """A chapitel madrileno: the slate top of a square tower, after the ones of Madrid's 17th century. "needle": a
+    roof that curves in to a small slate drum and a tall needle; "lantern": a lower roof, a lantern with shutters and a short cap.
+    Both end in a gilt ball and an iron cross. With `stage` it stands on a storey of brick of 5 m a side (a bell's
+    arch, or two windows with toothed stone frames); without it, on a tower that is there. attach["eave"] is
+    the middle of the eave, dims["half"] how far that comes out. The region "slate" also covers the roofs of
+    the houses round it: it is as wide and high as the tile of the original houses."""
+    b = Mason(texture)
+    HT = 5.6                              # the brick storey
+    b.region("slate", 9.0, 4.06)
+    b.region("bell", 5.0, HT)
+    b.region("windows", 5.0, HT)
+    b.region("cornice", 6.4, 1.2)
+    b.region("lead", 4.0, 0.5)
+    b.region("drum", 1.7, 2.0)
+    b.region("lantern", 1.9, 2.7)
+    b.region("dormer", 0.9, 1.35)
+    b.region("gold", 1.2, 0.8)
+    b.region("iron", 1.2, 0.3)
+    b.pack()
+
+    def turn(p, k):
+        for _ in range(k):
+            p = (-p[1], p[0], *p[2:])
+        return p
+
+    def ring(h0, z0, h1, z1, region, v0=0.0):
+        """Four sides from a square of half `h0` at z0 to one of `h1` at z1."""
+        g = b.atlas[region]
+        run = math.hypot(h0 - h1, z1 - z0)
+        v0 = v0 if v0 + run <= g.world_h + 1e-6 else 0.0
+        k = min(1.0, g.world_h / run)
+        c = g.world_w / 2
+        for q in range(4):
+            pts, uv = [(-h0, -h0, z0), (h0, -h0, z0), (h1, -h1, z1), (-h1, -h1, z1)], [(c - h0, v0), (c + h0, v0), (c + h1, v0 + run * k), (c - h1, v0 + run * k)]
+            if h1 < 1e-6:
+                pts, uv = pts[:3], uv[:3]
+            b.facing([turn(p, q) for p in pts], uv, region, turn((0.0, -(z1 - z0), h0 - h1), q))
+        return v0 + run
+
+    def roof(line, z):
+        v = 0.0
+        for (h0, z0), (h1, z1) in zip(line, line[1:]):
+            v = ring(h0, z + z0, h1, z + z1, "slate", v)
+
+    def square(h):
+        return [(-h, -h), (h, -h), (h, h), (-h, h)]
+
+    z = 0.0
+    if stage:
+        for q in range(4):
+            b.facing([turn(p, q) for p in ((-2.5, -2.5, 0.0), (2.5, -2.5, 0.0), (2.5, -2.5, HT), (-2.5, -2.5, HT))], [(0, 0), (5.0, 0), (5.0, HT), (0, HT)],
+                     "bell" if kind == "needle" else "windows", turn((0.0, -1.0, 0.0), q))
+        z = HT
+    b.sweep(square(2.5), [(0.0, z), (0.12, z + 0.12), (0.12, z + 0.34), (0.32, z + 0.5), (0.32, z + 0.68), (0.55, z + 0.86)], "cornice")
+    z += 0.86
+    eave = z
+    if kind == "needle":
+        low, neck, tall = [(3.1, 0.0), (2.3, 0.6), (1.65, 1.6), (1.02, 3.1)], 0.82, 1.9
+        top = [(1.25, 0.0), (0.70, 0.8), (0.40, 2.4), (0.0, 5.0)]
+    else:
+        low, neck, tall = [(3.1, 0.0), (2.25, 0.55), (0.98, 2.5)], 0.92, 2.6
+        top = [(1.28, 0.0), (0.85, 0.5), (0.0, 2.9)]
+    roof(low, z)
+    # a dormer on each slope of the lower roof
+    y0, y1, w, zd, h = 2.12, 1.45, 0.36, z + 0.75, 0.8
+    for q in range(4):
+        P = lambda x, y, zz: turn((x, -y, zz), q)  # noqa: E731,B023
+        b.facing([P(-w, y0, zd), P(w, y0, zd), P(w, y0, zd + h), P(0.0, y0, zd + h + 0.4), P(-w, y0, zd + h)], [(0.09, 0), (0.81, 0), (0.81, h), (0.45, h + 0.4), (0.09, h)], "dormer", turn((0.0, -1.0, 0.0), q))
+        for s in (-1, 1):
+            b.face_out([P(s * w * 1.2, y0 + 0.08, zd + h - 0.08), P(0.0, y0 + 0.08, zd + h + 0.44), P(0.0, y1 - 0.45, zd + h + 0.44), P(s * w * 1.2, y1 - 0.3, zd + h - 0.08)], "lead", turn((s * 0.8, 0.0, 1.0), q))
+            b.face_out([P(s * w, y0, zd), P(s * w, y0, zd + h), P(s * w, y1, zd + h)], "lead", turn((float(s), 0.0, 0.0), q))
+    z += low[-1][1]
+    b.sweep(square(neck), [(low[-1][0] - neck, z - 0.02), (0.30, z + 0.08), (0.30, z + 0.22), (0.0, z + 0.3)], "lead")
+    z += 0.3
+    ring(neck, z, neck, z + tall, "drum" if kind == "needle" else "lantern")
+    z += tall
+    b.sweep(square(neck), [(0.0, z), (0.12, z + 0.12), (0.18, z + 0.3), (top[0][0] - neck, z + 0.42)], "lead")
+    z += 0.42
+    roof(top, z)
+    z += top[-1][1]
+    r = 0.36 if kind == "needle" else 0.26
+    b.turned(0.0, 0.0, [(0.0, z - 0.1), (r * 0.87, z - 0.1 + r * 0.5), (r * 0.87, z - 0.1 + r * 1.5), (0.0, z - 0.1 + r * 2)], 6, "gold")
+    z += 2 * r - 0.14
+    t, tip = 0.05, 2.6 if kind == "needle" else 1.7
+    b.box(-t, t, -t, t, z, z + tip, "iron", "iron", ("top",))
+    for half, up in ((0.62, 0.72), (0.34, 0.45)):
+        b.box(-half * tip / 2.6, half * tip / 2.6, -t, t, z + tip * up - t, z + tip * up + t, "iron", "iron", ("+x", "-x"))
+    b.attach["eave"] = (0.0, 0.0, eave)
+    return b.finish(None, {}, {"half": 3.1}, [])
 
 
 def barracks(texture=512):

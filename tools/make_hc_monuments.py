@@ -1799,10 +1799,114 @@ def paint_barracks(name, b, opt):
 BARRACK_COLOURS = {"wall": DARK_BRICK, "corner": DARK_BRICK, "brick": DARK_BRICK, "attic": DARK_BRICK, "tiles": TILE, "quoin": GRAY, "gate": GRAY, "arms": MARBLE_WHITE,
                    "stone": MARBLE_WHITE, "flag": (214, 160, 44)}
 
-BUILDINGS = {"barracks": (monuments.barracks, paint_barracks), "gate": (monuments.gate, paint_gate), "chapel": (monuments.chapel, paint_chapel),
+def slates(b, course=0.27, wide=0.24, k=0.16):
+    """Slates: courses with a dark lower edge, each slate its own blue, grey or brown. On the dirt's layer
+    as well, since a repaint of the whole sheet melts them together."""
+    v, u = b.rows() * np.ones((1, b.w), np.float32), b.cols() * np.ones((b.h, 1), np.float32)
+    j = np.floor(v / course).astype(int)
+    x = u / wide + 0.5 * (j % 2)
+    i = np.floor(x).astype(int)
+    rows, cols = int(b.H / course) + 3, int(b.W / wide) + 4
+    at = lambda g: g[np.clip(j, 0, rows - 1), np.clip(i, 0, cols - 1)].astype(np.float32)  # noqa: E731
+    tone, warm = at(np.clip(b.rng.normal(0, 1, (rows, cols)), -2, 2)), at(np.clip(b.rng.normal(0, 1, (rows, cols)), -2, 2))
+    b.a *= np.stack([1 + k * tone + 0.05 * warm, 1 + k * tone + 0.01 * warm, 1 + k * tone - 0.06 * warm], 2)
+    y, w = (v / course) % 1.0, 0.028
+    f = np.where(y < 0.2, 0.60, np.where(y > 0.84, 1.16, 1.0)) * np.where((x % 1.0) < w / wide, 0.72, 1.0)
+    b.dirt *= f[:, :, None]
+
+
+def paint_chapitel(name, b, opt):
+    U, H = b.W, b.H
+    X = U / 2
+    if name == "slate":
+        slates(b)
+        aged(b, ((H, 2.6),), None, None, 1.1)
+        for _ in range(9):
+            stain(b, b.rng.uniform(0, U), H, 0.4, b.rng.uniform(1.0, 3.6), 0.28, (SOOT, MOSS)[int(b.rng.integers(0, 2))])
+    elif name in ("bell", "windows"):
+        full = np.ones((b.h, b.w), np.float32)
+        aged(b, ((H, 2.4), (0.8, 0.8)), None, None, 1.2)
+        bricks(b, full)
+        for k, v in enumerate(np.arange(0.0, H, 0.48)):              # toothed corner stones
+            w = 0.62 if k % 2 else 0.40
+            for u0, u1 in ((-0.1, w), (U - w, U + 0.1)):
+                _marble(b, b.rect(u0, v + 0.02, u1, v + 0.46), 0.85, 0.04, 0.07)
+        _marble(b, b.rect(-0.1, 0.0, U + 0.1, 0.36), 0.85, 0.05, 0.1)
+        if name == "bell":
+            for half, c, k in ((1.02, MARBLE_WHITE, 0.55), (0.78, (30, 28, 30), 1.0)):
+                m = b.arch(X, half, 1.15, 3.2)
+                _clear(b, m)
+                b.mix(m, c, k)
+                b.lift(m, 0.05, 0.7, 0.6, 0.1) if half > 1 else b.sink(m, 0.12, 0.9)
+            m = b.arch(X, 0.78, 1.15, 3.2)
+            bell = b.poly([(X - 0.46, 1.95), (X + 0.46, 1.95), (X + 0.32, 2.35), (X + 0.27, 2.85), (X + 0.12, 3.1), (X - 0.12, 3.1), (X - 0.27, 2.85), (X - 0.32, 2.35)])
+            b.mix(bell, (128, 98, 52))
+            b.lift(bell, 0.12, 1.2, 0.0)
+            b.mix(b.rect(X - 0.78, 3.12, X + 0.78, 3.3) * m, (84, 60, 40))
+            for x in np.arange(-0.6, 0.7, 0.24):                     # the grille
+                b.ink(b.line([(X + x, 1.15), (X + x, 4.0)], 0.035) * m, 0.45)
+            _marble(b, b.rect(X - 1.15, 0.95, X + 1.15, 1.17), 0.85, 0.05, 0.1)
+        else:
+            for x in (X - 1.05, X + 1.05):
+                for k, v in enumerate(np.arange(1.1, 4.2, 0.44)):
+                    w = 0.80 if k % 2 else 0.62
+                    _marble(b, b.rect(x - w, v + 0.02, x + w, v + 0.42), 0.85, 0.04, 0.07)
+                _marble(b, b.poly([(x - 0.62, 4.15), (x + 0.62, 4.15), (x + 0.86, 4.85), (x - 0.86, 4.85)]), 0.85, 0.04, 0.08)
+                m = b.rect(x - 0.42, 1.1, x + 0.42, 4.15)
+                _clear(b, m)
+                b.mix(m, (92, 88, 78))
+                b.sink(m, 0.1, 0.9)
+                for v in np.arange(1.2, 4.1, 0.2):                    # shutters
+                    b.ink(b.rect(x - 0.38, v, x + 0.38, v + 0.05) * m, 0.5)
+                b.ink(b.rect(x - 0.02, 1.1, x + 0.02, 4.15), 0.4)
+        b.shade(H, 0.7, 0.5)
+        b.grime(0.0, 0.9, 0.3, SOOT)
+    elif name == "cornice":
+        aged(b, ((H, 0.8),), None, None)
+        bricks(b)
+        for v0, v1 in ((0.0, 0.2), (0.42, 0.62), (0.80, 1.2)):
+            b.lift(b.rect(-0.1, v0, U + 0.1, v1), 0.06, 0.9, 0.9, 0.12)
+        for x in np.arange(0.1, U, 0.34):
+            b.ink(b.rect(x, 0.22, x + 0.14, 0.42), 0.55)
+    elif name in ("drum", "lantern"):
+        slates(b, 0.24, 0.22) if name == "drum" else aged(b, ((H, 1.0),), None, None)
+        if name == "drum":
+            aged(b, ((H, 1.0),), None, None)
+        inner = b.rect(0.30, 0.22, U - 0.30, H - 0.22)
+        if name == "lantern":
+            _clear(b, inner)
+            b.mix(inner, (92, 96, 94))
+            for v in np.arange(0.3, H - 0.3, 0.17):
+                b.ink(b.rect(0.34, v, U - 0.34, v + 0.05), 0.5)
+            b.ink(b.rect(X - 0.03, 0.22, X + 0.03, H - 0.22), 0.4)
+        b.sink(inner, 0.08, 0.9)
+        for u0, u1 in ((-0.1, 0.16), (U - 0.16, U + 0.1)):
+            b.lift(b.rect(u0, -0.1, u1, H + 0.1), 0.05, 0.9, 0.5, 0.08)
+        b.shade(H, 0.4, 0.45)
+    elif name == "lead":
+        aged(b, ((H, 0.4),), None, None)
+        b.lift(b.rect(-0.1, 0.12, U + 0.1, 0.36), 0.07, 1.0, 0.5, 0.08)
+    elif name == "dormer":
+        aged(b, ((H, 0.5),), None, None)
+        m = b.rect(0.25, 0.14, 0.65, 0.76)
+        b.mix(m, (26, 28, 34))
+        b.sink(m, 0.06, 0.9)
+        b.ink(b.rect(0.43, 0.14, 0.47, 0.76), 1.7)
+    elif name == "gold":
+        v = b.rows() / H
+        b.a *= (0.62 + 0.75 * np.exp(-((v - 0.68) / 0.2) ** 2))[:, :, None] * np.ones((1, b.w, 1), np.float32)
+        b.weather(0.08)
+    elif name == "iron":
+        b.weather(0.1)
+
+
+MADRID_BRICK, SLATE_BLUE = (158, 104, 74), (88, 95, 102)
+CHAPITEL_COLOURS = {"slate": SLATE_BLUE, "bell": MADRID_BRICK, "windows": MADRID_BRICK, "cornice": MADRID_BRICK, "lead": (112, 116, 116), "drum": SLATE_BLUE,
+                    "lantern": (124, 120, 108), "dormer": (120, 116, 106), "gold": (196, 148, 52), "iron": (44, 42, 42)}
+BUILDINGS = {"chapitel": (monuments.chapitel, paint_chapitel), "barracks": (monuments.barracks, paint_barracks), "gate": (monuments.gate, paint_gate), "chapel": (monuments.chapel, paint_chapel),
              "station": (lambda size: monuments.station(size, bay=3.2), paint_station), "station_side": (monuments.station_side, paint_side),
              "palace": (monuments.palace, paint_palace), "palace_stairs": (monuments.palace_stairs, paint_palace_stairs)}
-COLOURS = {"gate": (GATE_COLOURS, (176, 167, 145)), "chapel": (CHAPEL_COLOURS, None), "station": (STATION_COLOURS, CREAM), "station_side": (SIDE_COLOURS, WHITE),
+COLOURS = {"chapitel": (CHAPITEL_COLOURS, None), "gate": (GATE_COLOURS, (176, 167, 145)), "chapel": (CHAPEL_COLOURS, None), "station": (STATION_COLOURS, CREAM), "station_side": (SIDE_COLOURS, WHITE),
            "palace": (PALACE_COLOURS, LIMESTONE), "palace_stairs": (STAIR_COLOURS, STONE), "barracks": (BARRACK_COLOURS, None)}
 
 
@@ -1844,7 +1948,9 @@ SHEETS = {
     "barracks": "a western european barracks for a strategy game, old dark brown brick wall with white stone window frames and grey stone corner blocks, rain stains, "
                 "terracotta roof tiles, brown and white and grey and orange colours"}
 # parts whose shapes are lost at the sheet's scale: painted again by themselves, enlarged
-FINE = {"gate": {"frieze": "carved cream stone frieze, castle towers and round shields in relief between grooved blocks",
+SHEETS["chapitel"] = ("a western european tower for a strategy game, old dark blue grey slate roof tiles with rain stains and moss, weathered brown brick wall with white stone corner blocks, "
+                      "grey lead trim, blue grey and brown and white colours")
+FINE = {"chapitel": {"bell": "brown brick bell tower with a bronze bell in an arch, white stone corner blocks"}, "gate": {"frieze": "carved cream stone frieze, castle towers and round shields in relief between grooved blocks",
                  "mask": "carved stone face of an old bearded man with curly hair",
                  "arms": "carved cream stone oval shield with a round boss", "carved": "carved cream stone armour",
                  "column": "smooth plain pale grey stone column"},
@@ -1857,10 +1963,10 @@ FINE = {"gate": {"frieze": "carved cream stone frieze, castle towers and round s
         "barracks": {"arms": "carved white stone coat of arms with a crown, scrolls at its sides"}}
 
 
-AVOID = {"gate": "stone blocks, bricks, masonry, tiles, thick black lines, cracks, ", "station": "bricks, irregular stone blocks, cracks, ", "station_side": "bricks, stone blocks, cracks, ",
+AVOID = {"chapitel": "cracks, ", "gate": "stone blocks, bricks, masonry, tiles, thick black lines, cracks, ", "station": "bricks, irregular stone blocks, cracks, ", "station_side": "bricks, stone blocks, cracks, ",
          "palace": "bricks, irregular stone blocks, cracks, ", "palace_stairs": "bricks, cracks, ", "barracks": "cracks, "}
-CONTRAST = {"gate": 1.1, "station": 1.05, "station_side": 1.05, "palace": 1.05, "palace_stairs": 1.05, "barracks": 1.05}
-RELIEF = {"palace": 0.45, "palace_stairs": 0.5, "barracks": 0.5, "gate": 0.75, "station": 0.5, "station_side": 0.5}                    # smooth ashlar: more would turn its hair lines into gaps
+CONTRAST = {"chapitel": 1.05, "gate": 1.1, "station": 1.05, "station_side": 1.05, "palace": 1.05, "palace_stairs": 1.05, "barracks": 1.05}
+RELIEF = {"chapitel": 0.55, "palace": 0.45, "palace_stairs": 0.5, "barracks": 0.5, "gate": 0.75, "station": 0.5, "station_side": 0.5}                    # smooth ashlar: more would turn its hair lines into gaps
 AGE = {"gate": 1.0, "station": 0.9, "station_side": 0.9}         # the ones drawn before `aged`
 
 
