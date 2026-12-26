@@ -228,6 +228,9 @@ drive and folders before it are ignored).
     triangles spread as 4, 8 and 14 models of the three largest sizes ran at 680 to 750.
   - `gr2_scene.spread(parts, large, middle)` cuts a scene into files that way, and `gr2_scene.drawers(counts)` says
     which size is short. Test: `tests/test_gr2_scene.py`.
+- **A map's tree brings its own cut-out only on a map.** `tree_madrones` has an opaque effect (`bumpspec_mask`) in its
+  model, so in a city its leaves are solid squares: give its material `alphatest`, two-sided, as `tree_oak` has.
+- **Two flat pieces at one height flicker** when they cross (pavements' edges): 2 cm between them is enough.
 - **People walk on the mesh of `<pathdata>`**, which must be one connected piece with every waypoint's bone on it.
   The units of a shipment appear at `bone_shipment_start` and walk to `bone_shipment_end`.
 - **The cards cover the bottom of the picture during a match**, and the Customize screen its bottom half: a

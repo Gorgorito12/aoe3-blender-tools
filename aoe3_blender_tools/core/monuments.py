@@ -700,11 +700,13 @@ def station(texture=512, arch=12, dome=12, bay=4.4):
                 mx, my = (e[0][0] + e[1][0]) / 2, (e[0][1] + e[1][1]) / 2
                 b.face_out([(*e[0], 17.65), (*e[1], 17.65), (mx, my, 18.4)], "stone", nrm)
                 for q in e:
-                    b.face_out([(*q, 17.65), (mx, my, 18.4), (mx - n[0] * 0.9, my - n[1] * 0.9, 18.4)], "stone", ((q[0] - mx) * 0.4, (q[1] - my) * 0.4, 1.0))
+                    back = [(x - n[0] * 0.9, y - n[1] * 0.9) for x, y in ((mx, my), q)]
+                    b.face_out([(*q, 17.65), (mx, my, 18.4), (*back[0], 18.4), (*back[1], 17.65)], "stone", ((q[0] - mx) * 0.4, (q[1] - my) * 0.4, 1.0))
             else:
                 px, py = (ax + bx) / 2, (ay + by) / 2
                 b.turned(cx + (px - cx) * 1.02, cy + (py - cy) * 1.02, [(0.26, 17.6), (0.3, 18.1), (0.0, 18.75)], 4, "stone")
         b.sweep(top, [(0.0, 17.1), (0.4, 17.4), (0.4, 17.6), (-0.1, 17.75)], "stone")
+        b.disc(cx, cy, RU - 0.05, 17.74, 8, "stone", phase=math.pi / 8)      # the floor round the dome, seen from the higher cameras
         b.turned(cx, cy, [(2.42, 17.7), (2.4, 18.4), (2.05, 19.6), (1.36, 20.5), (0.6, 20.9)], dome, "zinc", phase=math.pi / dome, repeat=2)
         b.turned(cx, cy, [(0.58, 20.85), (0.58, 21.7), (0.76, 21.8), (0.0, 22.35)], 6, "cap", repeat=2)
         b.box(cx - 0.05, cx + 0.05, cy - 0.05, cy + 0.05, 22.1, 23.4, "rust", "rust")
@@ -824,6 +826,10 @@ def station_side(texture=512, links=2, span=7):
 # --------------------------------------------------------------------------------------------------
 # Palacio Real, compact, and the stairs of its terrace
 
+# half the outline of the royal arms, metres from the middle and up: the scrolls, a waist, the flags, the crown
+ARMS = [(3.3, 0.0), (3.3, 0.5), (2.8, 0.9), (2.3, 1.45), (2.6, 2.5), (1.95, 3.0), (1.5, 3.4), (0.85, 3.4), (0.7, 3.85)]
+
+
 def palace(texture=512, dome=12, wings=(4, 2)):
     """The Royal Palace drawn in: a block round its court without the parade ground. The river front faces
     -Y, the main front with the clock +X, the chapel's dome stands over the -X side. Corner blocks of two
@@ -910,7 +916,7 @@ def palace(texture=512, dome=12, wings=(4, 2)):
                 b.face_out([pt(t, 0.05, Z3), pt(t, P + 0.05, Z3), pt(t, P + 0.05, TOP), pt(t, 0.05, TOP)], "stone", (ua[0] * way, ua[1] * way, 0.0))
         for t0, t1, d in ((-h, -h + PAV, 0.0), (-h + PAV, -MID / 2, P), (-MID / 2, MID / 2, 0.0), (MID / 2, h - PAV, P), (h - PAV, h, 0.0)):
             ring.extend([pt(t0, d, 0)[:2], pt((t0 + t1) / 2, d, 0)[:2]] + ([pt(t1, d, 0)[:2]] if t1 < h else []))
-        w, top, rows = {"arms": (3.5, 4.1, [(3.3, 0.0), (3.3, 0.7), (2.5, 1.0), (2.1, 1.9), (1.75, 2.9), (1.1, 3.35), (0.7, 3.95)]),
+        w, top, rows = {"arms": (3.5, 4.1, ARMS),
                         "clock": (4.1, 4.7, [(3.95, 0.0), (3.95, 2.3), (2.75, 2.6), (2.5, 3.6), (1.35, 3.95), (1.0, 4.5)])}[crest]
         line = [*rows, (0.0, top), *[(-u, v) for u, v in reversed(rows)]]
         z = TOP - 0.05
@@ -1287,7 +1293,7 @@ def barracks(texture=512):
 
     # the arms over the gate, and the flag's pole
     y, w = -hy - P - E, 3.5
-    rows = [(3.3, 0.0), (3.3, 0.7), (2.5, 1.0), (2.1, 1.9), (1.75, 2.9), (1.1, 3.35), (0.7, 3.95)]
+    rows = ARMS
     line = [*rows, (0.0, 4.1), *[(-u, v) for u, v in reversed(rows)]]
     K = 0.85
     for d, way in ((0.0, -1.0), (0.8, 1.0)):

@@ -32,6 +32,7 @@ class Board:
     """One region of the atlas as a picture: metres, u right, v up, in float colour."""
 
     relief = 1.0                    # how hard the edges of its shapes are lit
+    tiles = 1.0                     # how hard the light is on the tiles
     age = 0.0                       # how far rain, soot and moss go beyond what each part asks for
 
     def __init__(self, region, density, colour, rng):
@@ -726,25 +727,7 @@ def paint_chapel(name, b, opt):
         b.shade(b.H, 0.8, 0.3)
         b.streaks(b.H, 1.0, 0.15)
     elif name == "tiles":
-        v, u = b.rows(), b.cols()
-        P, R = 0.27, 0.42
-        row = np.floor((b.H - v) / R)
-        jit = 0.02 * b.noise(0.5)
-        x = (u / P + jit) % 1.0
-        ridge = np.sin(np.pi * x)
-        y = ((b.H - v) / R) % 1.0
-        n = np.floor(u / P).astype(int)
-        tone = b.rng.normal(0, 1, (int(b.H / R) + 2, int(b.W / P) + 2)).astype(np.float32)
-        tt = tone[np.clip(row.astype(int), 0, tone.shape[0] - 1), np.clip(n, 0, tone.shape[1] - 1)]
-        f = (0.50 + 0.72 * ridge ** 0.8) * (0.86 + 0.24 * y) * (1 + 0.11 * tt)
-        f = np.where(y > 0.88, f * 0.62, f)
-        b.a *= np.stack([f, f * (1 - 0.05 * np.clip(-tt, 0, 2)), f * (1 - 0.03 * tt)], 2)
-        pale = np.clip(b.noise(1.2) * 0.8 + b.noise(0.35) * 0.6 - 0.25, 0, 1)
-        b.mix(pale * (ridge > 0.35), (176, 128, 88), 0.38)
-        moss = np.clip(b.noise(0.9) * 0.9 + b.noise(0.25) * 0.7 - 0.45, 0, 1)
-        b.mix(moss, (92, 84, 52), 0.45)
-        b.weather(0.10)
-        b.shade(b.H, 0.7, 0.35)
+        pantiles(b)
     elif name in ("lead", "leadroof", "cap"):
         v, u = b.rows(), b.cols()
         step = {"lead": b.W / 4, "leadroof": 0.7, "cap": b.W / 2}[name]
@@ -807,7 +790,7 @@ def paint_chapel(name, b, opt):
 CREAM, OLIVE, SLATE, ZINC, RUST, MARBLE, FRAME = (204, 192, 164), (146, 146, 126), (88, 84, 80), (152, 154, 152), (112, 70, 48), (142, 88, 70), (196, 190, 172)
 
 
-def glazing(b, u0, v0, u1, v1, nx, ny, glass=(44, 50, 54), bar=(150, 144, 130), w=0.045, arch=False):
+def glazing(b, u0, v0, u1, v1, nx, ny, glass=(46, 58, 68), bar=(150, 144, 130), w=0.045, arch=False):
     """Glass in a grid of thin iron bars, darker under its head, with the sky low in it."""
     half = (u1 - u0) / 2
     m = b.arch((u0 + u1) / 2, half, v0, v1 - half) if arch else b.rect(u0, v0, u1, v1)
@@ -817,6 +800,9 @@ def glazing(b, u0, v0, u1, v1, nx, ny, glass=(44, 50, 54), bar=(150, 144, 130), 
         for j in range(ny):
             c = b.rect(u0 + (u1 - u0) * i / nx, v0 + (v1 - v0) * j / ny, u0 + (u1 - u0) * (i + 1) / nx, v0 + (v1 - v0) * (j + 1) / ny)
             b.mul(c * m, 1 + 0.16 * pn[j, i] + 0.35 * (1 - (j + 0.5) / ny))
+    v, u = b.rows(), b.cols()
+    q = (u - u0) / (u1 - u0) + 0.45 * (v - v0) / (v1 - v0)
+    b.mix(m * (np.clip(1 - np.abs(q - 0.62) / 0.16, 0, 1) + 0.6 * np.clip(1 - np.abs(q - 1.05) / 0.08, 0, 1)), (122, 142, 156), 0.42)
     g = np.zeros_like(m)
     for i in range(1, nx):
         x = u0 + (u1 - u0) * i / nx
@@ -1137,14 +1123,17 @@ def paint_side(name, b, opt):
         b.sink(q, 0.03, 0.5)
         b.ink(b.text(["ESTACION DEL NORTE"], X, 0.60, 0.52, 0.5), (0.30, 0.27, 0.24))
         b.lift(b.rect(-0.1, 1.05, U + 0.1, 1.2), 0.04, 0.6, 0.4, 0.06)
-        for s in (-1, 1):
-            for c in (1.35, 1.85):          # two slim pilasters beside the clock, a scroll at their foot
-                q = b.rect(X + s * c - 0.14, 1.35, X + s * c + 0.14, 3.0)
-                b.lift(q, 0.05, 0.8, 0.45, 0.06)
-            q = b.oval(X + s * 2.55, 1.55, 0.36, 0.30)
-            b.lift(q, 0.06, 0.9, 0.5, 0.06)
-            b.sink(b.oval(X + s * 2.55, 1.55, 0.16, 0.13), 0.04, 0.8)
-        b.lift(b.rect(X - 2.3, 3.02, X + 2.3, 3.2), 0.05, 0.8, 0.5, 0.07)
+        c = Carving(b)
+        for s in (-1, 1):                    # leaves and scrolls that carry the clock
+            c.scroll(X + s * 1.95, 1.62, 0.40, s, 1.6, 90)
+            c.leaf(X + s * 1.15, 1.34, 1.75, 66 if s > 0 else 114, 0.36, -s * 0.6, 5)
+            c.leaf(X + s * 2.20, 1.40, 1.20, 2 if s > 0 else 178, 0.26, s * 0.5, 4)
+            c.leaf(X + s * 0.50, 3.45, 1.45, 24 if s > 0 else 156, 0.32, -s * 0.7, 5)
+            c.scroll(X + s * 1.86, 3.50, 0.26, -s, 1.4, 90)
+        c.shield(X, 3.38, 0.42, 0.84)
+        c.crown(X, 4.22, 0.33)
+        c.light()
+        b.lift(b.rect(X - 2.15, 3.04, X + 2.15, 3.2), 0.05, 0.8, 0.5, 0.07)
         b.lift(b.oval(X, 2.15, 0.92, 0.92), 0.06, 0.8, 0.4, 0.05)
         f = b.oval(X, 2.15, 0.70, 0.70)
         b.mix(f, (232, 226, 206))
@@ -1154,12 +1143,7 @@ def paint_side(name, b, opt):
             b.ink(b.line([(X + 0.48 * math.cos(a), 2.15 + 0.48 * math.sin(a)), (X + 0.62 * math.cos(a), 2.15 + 0.62 * math.sin(a))], 0.07), 0.15)
         for a, L, w in ((math.radians(150), 0.34, 0.09), (math.radians(90), 0.50, 0.06)):
             b.ink(b.line([(X, 2.15), (X + L * math.cos(a), 2.15 + L * math.sin(a))], w), 0.12)
-        q = b.oval(X, 3.95, 0.52, 0.62)     # the coat of arms under its crown
-        b.lift(q, 0.08, 1.0, 0.5, 0.07)
-        b.mul(b.line([(X, 3.4), (X, 4.4)], 0.04) + b.line([(X - 0.45, 3.95), (X + 0.45, 3.95)], 0.04), 0.7)
-        for k in range(-2, 3):
-            b.lift(b.oval(X + k * 0.2, 4.68, 0.09, 0.12), 0.03, 0.9, 0.4, 0.04)
-        b.streaks(3.0, 1.6, 0.15)
+        b.streaks(H, 2.4, 0.15)
         b.shade(1.05, 0.3, 0.35)
     elif name == "entab":
         mouldings(b, [(0, 0.12, None, "round"), (0.12, 0.55, None, "flat"), (0.55, 0.9, None, "cove"), (0.9, 1.1, None, "corona"), (1.1, H, None, "round")])
@@ -1472,39 +1456,16 @@ def paint_palace(name, b, opt):
         aged(b, ((1.26, 1.1),), None, None, 0.7)
     elif name == "arms":
         b.mul(b.rect(0, 0, U, H), 0.78)
-        q = b.poly([(X - 3.3, 0), (X + 3.3, 0), (X + 3.3, 0.62), (X - 3.3, 0.62)])
-        b.lift(q, 0.06, 0.8, 0.5, 0.08)
-        for s in (-1, 1):                                        # scrolls, flags and a lion at each side
-            for u, v, r in ((2.75, 0.95, 0.34), (2.2, 1.15, 0.42), (1.75, 1.8, 0.36), (1.5, 2.5, 0.28)):
-                q = b.oval(X + s * u, v, r, r * 0.9)
-                b.mul(q, 1.35)
-                b.lift(q, 0.09, 0.9, 0.6, 0.08)
-                b.sink(b.oval(X + s * u, v, r * 0.4, r * 0.36), 0.05, 0.8)
-        q = b.poly([(X - 1.05, 2.75), (X + 1.05, 2.75), (X + 1.05, 1.5), (X + 0.6, 0.85), (X, 0.62), (X - 0.6, 0.85), (X - 1.05, 1.5)])
-        b.mul(q, 1.38)
-        b.lift(q, 0.1, 1.0, 0.65, 0.1)
-        b.mul(b.line([(X, 0.8), (X, 2.65)], 0.05) + b.line([(X - 0.95, 1.8), (X + 0.95, 1.8)], 0.05), 0.55)
-        for u, v in ((-0.48, 2.25), (0.48, 2.25), (-0.42, 1.35), (0.42, 1.35)):
-            b.lift(b.oval(X + u, v, 0.22, 0.27), 0.05, 0.9, 0.5, 0.05)
-        for k in range(-2, 3):                                   # the crown
-            q = b.oval(X + k * 0.26, 3.35 - abs(k) * 0.06, 0.15, 0.36)
-            b.mul(q, 1.4)
-            b.lift(q, 0.06, 0.9, 0.55, 0.06)
-        q = b.rect(X - 0.72, 2.85, X + 0.72, 3.05)
-        b.mul(q, 1.4)
-        b.lift(q, 0.05, 0.9, 0.55, 0.06)
-        b.lift(b.oval(X, 3.8, 0.14, 0.16), 0.04, 0.9, 0.5, 0.04)
-        aged(b, ((2.8, 1.8), (H, 1.4)), 0.0, None)
+        b.lift(b.rect(-0.1, 0.0, U + 0.1, 0.42), 0.06, 0.8, 0.5, 0.08)
+        royal_arms(b, X, 0.55 * H / 4.2, 0.86 * H / 4.2)
+        aged(b, ((H, 2.2),), 0.0, None)
     elif name == "clock":
         beds(b, 0, U, 0.4, 2.2, 3, 0.7, 0.02)
         for s in (-1, 1):
             for c in (1.55, 3.55):                               # pilasters beside the clock, a relief between two
                 q = b.rect(X + s * c - 0.2, 0.3, X + s * c + 0.2, 2.1)
                 b.lift(q, 0.06, 0.8, 0.5, 0.08)
-            q = b.rect(X + s * 2.55 - 0.7, 0.6, X + s * 2.55 + 0.7, 1.85)
-            b.sink(q, 0.05, 0.6)
-            for k in (-1, 0, 1):
-                b.lift(b.oval(X + s * 2.55 + k * 0.4, 1.15, 0.2, 0.42), 0.05, 0.9, 0.55, 0.05)
+            b.sink(b.rect(X + s * 2.55 - 0.75, 0.45, X + s * 2.55 + 0.75, 1.95), 0.05, 0.6)
         for y0, y1 in ((0.0, 0.26), (2.1, 2.36)):
             b.lift(b.rect(-0.1, y0, U + 0.1, y1), 0.05, 0.8, 0.5, 0.08)
         b.lift(b.oval(X, 1.2, 1.02, 0.88), 0.08, 0.9, 0.5, 0.08)
@@ -1516,16 +1477,13 @@ def paint_palace(name, b, opt):
             b.ink(b.line([(X + 0.50 * math.cos(a), 1.2 + 0.50 * math.sin(a)), (X + 0.66 * math.cos(a), 1.2 + 0.66 * math.sin(a))], 0.07), 0.15)
         for a, L, w in ((150, 0.36, 0.09), (90, 0.54, 0.06)):
             b.ink(b.line([(X, 1.2), (X + L * math.cos(math.radians(a)), 1.2 + L * math.sin(math.radians(a)))], w), 0.12)
-        q = b.poly([(X - 0.75, 4.0), (X + 0.75, 4.0), (X + 0.75, 3.2), (X, 2.5), (X - 0.75, 3.2)])
-        b.lift(q, 0.09, 1.0, 0.6, 0.08)
-        b.mul(b.line([(X, 2.6), (X, 3.9)], 0.05) + b.line([(X - 0.7, 3.35), (X + 0.7, 3.35)], 0.05), 0.6)
+        c = Carving(b)
         for s in (-1, 1):
-            for u, v, r in ((1.3, 3.0, 0.4), (1.95, 2.75, 0.32)):
-                q = b.oval(X + s * u, v, r, r)
-                b.lift(q, 0.08, 0.9, 0.6, 0.07)
-                b.sink(b.oval(X + s * u, v, r * 0.4, r * 0.4), 0.05, 0.8)
-        for k in range(-2, 3):
-            b.lift(b.oval(X + k * 0.24, 4.3 - abs(k) * 0.05, 0.13, 0.26), 0.05, 0.9, 0.5, 0.05)
+            c.scroll(X + s * 2.32, 1.35, 0.38, -s, 1.6, 90)
+            c.leaf(X + s * 2.05, 0.75, 1.15, 25 if s > 0 else 155, 0.24, s * 1.0, 4)
+            c.scroll(X + s * 2.05, 2.86, 0.36, s, 1.5, 90)
+        c.light()
+        royal_arms(b, X, 2.32, 0.6)
         aged(b, ((2.1, 1.6), (H, 1.6)), 0.0, None)
     elif name == "slate":
         n = 16
@@ -1845,8 +1803,6 @@ def paint_barracks(name, b, opt):
             stain(b, b.rng.uniform(0, U), 2.66, 0.2, b.rng.uniform(0.4, 1.0), 0.34, SOOT)
     elif name == "tiles":
         paint_chapel("tiles", b, opt)
-        x = (b.cols() / 0.27) % 1.0                                # the round of the tiles stays under the brush
-        b.dirt *= (0.72 + 0.36 * np.sin(np.pi * x) ** 0.8)[:, :, None]
         for _ in range(7):
             stain(b, b.rng.uniform(0, U), H, 0.5, b.rng.uniform(1.5, 5.0), 0.26, (SOOT, MOSS)[int(b.rng.integers(0, 2))])
     elif name == "arms":
@@ -1868,6 +1824,202 @@ def paint_barracks(name, b, opt):
 
 BARRACK_COLOURS = {"wall": DARK_BRICK, "corner": DARK_BRICK, "brick": DARK_BRICK, "attic": DARK_BRICK, "tiles": TILE, "quoin": GRAY, "gate": GRAY, "arms": MARBLE_WHITE,
                    "stone": MARBLE_WHITE, "flag": (214, 160, 44)}
+
+class Carving:
+    """A relief kept as heights and lit only at the end, so that every shape catches the same light: scrolls,
+    leaves, flags, a shield and its crown."""
+
+    def __init__(self, b):
+        self.b, self.z = b, np.zeros((b.h, b.w), np.float32)
+
+    def add(self, m, height, soft):
+        """A rounded body over what is already there."""
+        q = sum(self.b.blur(m, soft * k) for k in (0.3, 0.7, 1.3)) / 3
+        dome = np.clip((q - 0.42) / 0.58, 0, 1) ** 0.65
+        self.z = self.z * (1 - 0.75 * m) + m * (0.75 * np.minimum(self.z, 0.1) + height * (0.30 + 0.70 * dome))
+
+    def cut(self, m, depth, soft=0.02):
+        self.z -= depth * self.b.blur(m, soft)
+
+    def stroke(self, pts, widths):
+        """The mask of a band of changing width along a path."""
+        def draw(d, P):
+            k = self.b.d
+            q = [P(*p) for p in pts]
+            for (x, y), w in zip(q, widths):
+                d.ellipse((x - w * k, y - w * k, x + w * k, y + w * k), fill=255)
+            for (x0, y0), (x1, y1), w in zip(q, q[1:], widths):
+                d.line((x0, y0, x1, y1), fill=255, width=max(1, round(2 * w * k)))
+        return self.b._mask(draw)
+
+    def scroll(self, u, v, r, side=1, turns=1.6, start=90.0, height=0.12):
+        """A volute that winds inward, with a groove along its middle and an eye."""
+        t = np.linspace(0, 1, 60)
+        a = np.radians(start) - side * t * turns * 2 * math.pi
+        rad = r * (1 - 0.86 * t ** 0.85)
+        pts = np.c_[u + rad * np.cos(a), v + rad * np.sin(a)]
+        w = r * (0.21 - 0.12 * t)
+        self.add(self.stroke(pts, w), height, r * 0.16)
+        self.cut(self.stroke(pts, w * 0.20), height * 0.30, 0.008)
+        self.add(self.b.oval(u, v, r * 0.2, r * 0.2), height * 1.15, r * 0.14)
+
+    def leaf(self, u, v, length, angle, wide, bend=0.0, lobes=4, height=0.10):
+        """An acanthus leaf: lobes at both sides, a rib, veins, its tip turned over."""
+        t = np.linspace(0, 1, 44)
+        a = math.radians(angle) + bend * t
+        du = np.cumsum(np.cos(a)) / len(t) * length
+        dv = np.cumsum(np.sin(a)) / len(t) * length
+        sp = np.c_[u + du, v + dv]
+        n = np.c_[-np.sin(a), np.cos(a)]
+        half = wide * np.sin(np.pi * np.clip(0.10 + 0.88 * t, 0, 1)) ** 0.8 * (0.62 + 0.38 * np.abs(np.sin(np.pi * lobes * t)) ** 0.6)
+        self.add(self.b.poly([tuple(p) for p in sp + n * half[:, None]] + [tuple(p) for p in (sp - n * half[:, None])[::-1]]), height, wide * 0.55)
+        self.cut(self.stroke(sp, np.full(len(t), wide * 0.07)), height * 0.45, 0.006)
+        for k in range(1, lobes + 1):
+            i = min(len(t) - 1, int((k - 0.55) / lobes * len(t)))
+            for q in (-1, 1):
+                d = sp[i] + (n[i] * q + 0.8 * np.array([math.cos(a[i]), math.sin(a[i])])) * half[i] * 0.72
+                self.cut(self.stroke([tuple(sp[i]), tuple(d)], [wide * 0.05] * 2), height * 0.35, 0.006)
+        self.add(self.b.oval(*sp[-1], wide * 0.20, wide * 0.17), height * 1.1, wide * 0.12)
+
+    def swag(self, u0, v0, u1, v1, sag, thick, height=0.10):
+        """A garland of fruit and leaves hung from two points."""
+        n = max(5, int(math.hypot(u1 - u0, sag) * 2.0 / thick))
+        for i in range(n):
+            t = (i + 0.5) / n
+            r = thick * (0.38 + 0.34 * math.sin(math.pi * t)) * self.b.rng.uniform(0.85, 1.2)
+            u, v = u0 + (u1 - u0) * t, v0 + (v1 - v0) * t - sag * 4 * t * (1 - t)
+            self.add(self.b.oval(u, v + self.b.rng.uniform(-0.25, 0.25) * thick, r, r * 0.92), height * self.b.rng.uniform(0.8, 1.1), r * 0.7)
+
+    def flag(self, u, v, length, angle, cloth, side, height=0.07):
+        """A staff with its tip and a cloth that falls in folds."""
+        c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+        end = (u + length * c, v + length * s)
+        top, low = (u + 0.93 * length * c, v + 0.93 * length * s), (u + 0.45 * length * c, v + 0.45 * length * s)
+        out = [(low[0] + side * cloth * 0.75, low[1] - cloth * 0.42), (low[0] + side * cloth * 1.02, low[1] + cloth * 0.05), (top[0] + side * cloth * 0.80, top[1] - cloth * 0.32)]
+        self.add(self.b.poly([top, low] + out), height, cloth * 0.22)
+        for t in (0.25, 0.5, 0.75):
+            a = (top[0] * (1 - t) + low[0] * t, top[1] * (1 - t) + low[1] * t)
+            e = (out[2][0] * (1 - t) + out[0][0] * t, out[2][1] * (1 - t) + out[0][1] * t)
+            self.cut(self.stroke([a, e], [0.02, 0.045]), height * 0.7, 0.02)
+        self.add(self.stroke([(u, v), end], [0.035, 0.035]), height * 1.5, 0.03)
+        self.add(self.b.oval(end[0], end[1], 0.075, 0.075), height * 1.6, 0.05)
+
+    def beads(self, pts, r, height=0.08):
+        for u, v in pts:
+            self.add(self.b.oval(u, v, r, r), height, r * 0.7)
+
+    def crown(self, u, v, w, height=0.13):
+        """The royal crown: a jewelled band, leaves, five hoops with their pearls, the orb and its cross."""
+        self.add(self.b.oval(u, v + w * 0.42, w * 0.86, w * 0.46), height * 0.6, w * 0.3)
+        for x in (-0.80, -0.42, 0.0, 0.42, 0.80):
+            t = np.linspace(0, 1, 14)
+            pts = np.c_[u + w * (x + (0.0 - x) * t ** 2.2 + 0.24 * x * np.sin(np.pi * t)), v + w * (0.16 + 0.78 * np.sin(np.pi / 2 * t))]
+            self.add(self.stroke(pts, np.full(14, w * 0.062)), height, w * 0.05)
+            self.beads([tuple(p) for p in pts[2::3]], w * 0.05, height * 1.2)
+        self.add(self.b.rect(u - w * 0.92, v - w * 0.10, u + w * 0.92, v + w * 0.18), height * 1.15, w * 0.09)
+        self.beads([(u + w * k * 0.23, v + w * 0.04) for k in range(-3, 4)], w * 0.075, height * 1.45)
+        for x in (-0.86, -0.43, 0.0, 0.43, 0.86):
+            self.add(self.b.poly([(u + w * (x - 0.13), v + w * 0.16), (u + w * (x + 0.13), v + w * 0.16), (u + w * (x + 0.17), v + w * 0.36), (u + w * x, v + w * 0.46), (u + w * (x - 0.17), v + w * 0.36)]), height * 1.2, w * 0.08)
+        self.add(self.b.oval(u, v + w * 1.05, w * 0.15, w * 0.15), height * 1.2, w * 0.1)
+        self.add(np.maximum(self.b.rect(u - w * 0.035, v + w * 1.15, u + w * 0.035, v + w * 1.44), self.b.rect(u - w * 0.11, v + w * 1.28, u + w * 0.11, v + w * 1.35)), height, 0.02)
+
+    def shield(self, u, v, w, h, height=0.13):
+        """The quartered arms on a shield with a rolled frame, inside the collar of an order."""
+        def form(k):
+            return [(u + w * x * k, v + h * (0.5 + (y - 0.5) * k)) for x, y in ((-0.88, 1.0), (0, 0.94), (0.88, 1.0), (1.0, 0.80), (0.92, 0.50), (0.94, 0.30), (0.70, 0.10), (0.28, 0.03), (0, -0.06), (-0.28, 0.03), (-0.70, 0.10), (-0.94, 0.30), (-0.92, 0.50), (-1.0, 0.80))]
+        a = np.linspace(math.radians(200), math.radians(340), 19)
+        self.beads(np.c_[u + w * 1.22 * np.cos(a), v + h * 0.52 + h * 0.70 * np.sin(a)], w * 0.085, height * 0.7)
+        self.add(self.b.oval(u, v - h * 0.27, w * 0.13, h * 0.09), height * 0.8, w * 0.07)
+        self.add(self.b.poly(form(1.0)), height, w * 0.12)
+        inner = self.b.poly(form(0.80))
+        self.cut(inner, height * 0.55, 0.025)
+        self.cut(np.maximum(self.b.line([(u, v + h * 0.10), (u, v + h * 0.90)], 0.03), self.b.line([(u - w * 0.74, v + h * 0.52), (u + w * 0.74, v + h * 0.52)], 0.03)) * inner, height * 0.35, 0.008)
+        for sx, sy in ((-1, 1), (1, -1)):                          # castles
+            x, y = u + sx * w * 0.37, v + h * (0.52 + sy * 0.20)
+            for dx, w2, h2 in ((-0.17, 0.08, 0.20), (0.17, 0.08, 0.20), (0, 0.11, 0.27)):
+                self.add(self.b.rect(x + w * (dx - w2), y - h * 0.13, x + w * (dx + w2), y - h * 0.13 + h * h2), height * 0.95, w * 0.05)
+        for sx, sy in ((1, 1), (-1, -1)):                          # lions
+            x, y = u + sx * w * 0.37, v + h * (0.52 + sy * 0.20)
+            for pts, r in (((( -0.10, -0.12), (0.02, 0.0), (0.03, 0.10)), 0.085), (((0.0, 0.04), (0.16, 0.09)), 0.035), (((0.0, -0.02), (0.17, -0.02)), 0.035), (((-0.09, -0.12), (0.10, -0.14)), 0.04), (((-0.12, -0.1), (-0.2, 0.02), (-0.14, 0.13)), 0.025)):
+                self.add(self.stroke([(x + w * a_, y + h * b_) for a_, b_ in pts], [w * r] * len(pts)), height * 0.95, w * 0.05)
+            self.add(self.b.oval(x + w * 0.05, y + h * 0.13, w * 0.10, h * 0.055), height, w * 0.06)
+        self.add(self.b.oval(u, v + h * 0.52, w * 0.17, h * 0.11), height * 1.05, w * 0.08)
+
+    def light(self, k=1.0, gain=1.10):
+        """The daylight on it: from above and a little from the left, dark in every hollow, a shadow below."""
+        b, z = self.b, self.z
+        gy, gx = np.gradient(z * b.d)
+        n = np.sqrt(1 + gx ** 2 + gy ** 2)
+        lit = (0.63 + 0.66 * gy + 0.34 * gx) / n
+        soft = lambda a, r: b.blur(np.clip(a / 0.4, 0, 1), r) * 0.4  # noqa: E731
+        hollow = np.clip(soft(z, 0.10) - z, 0, 1) * 5.0 + np.clip(soft(z, 0.26) - z, 0, 1) * 3.4
+        cast = np.clip(np.roll(z, (round(0.10 * b.d), round(0.05 * b.d)), (0, 1)) - z - 0.03, 0, 1) * 4.5
+        f = (0.36 + 1.02 * np.clip(lit, 0, 1.15)) * np.exp(-np.clip(hollow, 0, 1.1)) * (1 - np.clip(cast, 0, 0.48))
+        f = 1 + k * (f * (1 + 0.5 * np.clip(z, 0, 0.3)) - 1)
+        b.a *= (f * (1 + (gain - 1) * np.clip(z / 0.04, 0, 1)))[:, :, None]
+        b.dirt *= (1 - 0.30 * np.clip(hollow, 0, 0.8))[:, :, None]
+
+
+def royal_arms(b, X, base, k=1.0):
+    """The royal arms over a cornice: flags, palms and rolling leaves at both sides of the crowned shield."""
+    c = Carving(b)
+    for s in (-1, 1):
+        for a, n, w in ((66, 2.75, 0.80), (45, 2.70, 0.78)):
+            c.flag(X + s * 0.45 * k, base + 0.75 * k, n * k, a if s > 0 else 180 - a, w * k, s)
+        c.leaf(X + s * 0.85 * k, base + 0.95 * k, 1.75 * k, 12 if s > 0 else 168, 0.26 * k, -s * 0.55, 5)
+        c.scroll(X + s * 2.72 * k, base + 0.48 * k, 0.42 * k, -s, 1.6, 90)
+        c.leaf(X + s * 2.35 * k, base + 0.72 * k, 0.75 * k, 152 if s < 0 else 28, 0.17 * k, s * 0.9, 3)
+        c.scroll(X + s * 1.62 * k, base + 0.55 * k, 0.50 * k, s, 1.6, 90)
+        c.leaf(X + s * 1.15 * k, base + 0.35 * k, 0.95 * k, 160 if s < 0 else 20, 0.20 * k, s * 0.7, 4)
+    c.shield(X, base + 0.52 * k, 1.02 * k, 2.05 * k)
+    for s in (-1, 1):
+        c.scroll(X + s * 1.02 * k, base + 2.42 * k, 0.26 * k, s, 1.4, 90)
+    c.crown(X, base + 2.72 * k, 0.78 * k)
+    c.light()
+
+
+def pantiles(b, wide=0.27, course=0.42, moss=0.55):
+    """Old curved tiles, each one shaped by hand: columns that lean, every tile of its own clay, some slipped,
+    chipped or changed for a new one, soot in the channels, moss and lichen where the water stands."""
+    v = b.H - b.rows() * np.ones((1, b.w), np.float32) + 0.05 * b.noise(1.7) + 0.02 * b.noise(0.4)
+    u = b.cols() * np.ones((b.h, 1), np.float32) + 0.045 * b.noise(1.6, 2.6) + 0.018 * b.noise(0.35)
+    x = u / wide
+    i = np.floor(x).astype(int) + 2
+    x = x - np.floor(x)
+    cols, rows = int(b.W / wide) + 8, int(b.H / course) + 6
+    i = np.clip(i, 0, cols - 1)
+    y = v / course + (0.34 * b.rng.random(cols))[i] + 0.16 * (2 * x - 1) ** 2
+    j = np.clip(np.floor(y).astype(int) + 1, 0, rows - 1)
+    y = y - np.floor(y)
+    at = lambda g: g[j, i].astype(np.float32)  # noqa: E731
+    r = b.rng.random((rows, cols))
+    tone = at(np.clip(b.rng.normal(0, 1, (rows, cols)), -2, 2))
+    slip = at(b.rng.random((rows, cols)) < 0.09)
+    clay = np.array((134, 68, 45), np.float32) * np.ones((rows, cols, 3), np.float32)
+    for lo, hi, colour in ((0.0, 0.22, (152, 74, 46)), (0.22, 0.42, (112, 52, 36)), (0.42, 0.48, (166, 116, 84)), (0.48, 0.58, (84, 46, 38)), (0.58, 0.74, (140, 62, 40))):
+        clay[(r >= lo) & (r < hi)] = colour
+    mine = clay[j, i] / np.array(TILE, np.float32)
+    half = 0.335 + 0.085 * y                                        # every tile is wider at its lower end
+    q = np.clip(1 - np.abs(x - 0.5) / half, 0, 1)
+    over = np.clip(q * 6, 0, 1)
+    f = 0.60 + 0.62 * np.sin(np.pi / 2 * np.clip(q * 1.25, 0, 1)) - 0.20 * (x - 0.5) / half
+    f = f * (0.74 + 0.40 * y) * (1 + 0.10 * tone)
+    f = np.where(y < 0.15, f * (0.42 + 3.0 * y), f)                 # the shadow of the one above
+    f = np.where(y > 0.91, f * 1.16, f) * (1 - 0.30 * slip * (y < 0.42))
+    channel = 0.30 + 0.10 * y
+    f, channel = 0.80 + b.tiles * (f - 0.80), 0.80 + b.tiles * (channel - 0.80)
+    b.a *= (over[:, :, None] * f[:, :, None] * (1 + 0.85 * (mine - 1)) + (1 - over[:, :, None]) * channel[:, :, None])
+    chip = np.clip(b.noise(0.10) * 1.4 + b.noise(0.22) - 1.0, 0, 1) * (y > 0.7)
+    b.mul(chip * over, 0.62)
+    pale = np.clip(b.noise(0.9) * 0.8 + b.noise(0.16) * 0.8 - 0.55, 0, 1) * over
+    b.mix(pale, (184, 160, 124), 0.55)
+    green = np.clip(b.noise(1.5) * 1.1 + b.noise(0.3) * 0.7 - 0.55, 0, 1)
+    b.mix(green * (0.45 + 0.55 * (1 - over)), (74, 78, 46), moss)
+    n = 0.7 * b.noise(2.6) + 0.5 * b.noise(1.0)
+    b.a *= (1 + 0.24 * n)[:, :, None]
+    b.dirt *= ((1 - 0.24 * (1 - over)) * np.where(y < 0.12, 0.80, 1.0))[:, :, None]
+    b.shade(b.H, 0.7, 0.35)
+
 
 def slates(b, course=0.27, wide=0.24, k=0.16, moss=0.55):
     """Old slate: courses that wander, slates of uneven width, some slipped or missing a corner, blue, grey,
@@ -2052,7 +2204,7 @@ def draw(which, size, opt, seed=7, over=4):
     for i, (name, q) in enumerate(model.atlas.regions.items()):
         r = types.SimpleNamespace(x=q.x * k, y=q.y * k, w=q.w * k, h=q.h * k, world_w=q.world_w, world_h=q.world_h)
         b = Board(r, model.atlas.density * k, own.get(name, rest or PLASTER[opt.plaster]), np.random.default_rng(seed + i))
-        b.relief, b.age = RELIEF.get(which, 1.0), AGE.get(which, 0.0)
+        b.relief, b.age, b.tiles = RELIEF.get(which, 1.0), AGE.get(which, 0.0), TILES.get(which, 0.95)
         paint(name, b, opt)
         if which in BRUSHED and name not in SMOOTH:
             brushed(b, BRUSHED[which])
@@ -2085,6 +2237,7 @@ SHEETS["chapel_isidro"] = ("a mediterranean church for a strategy game, stained 
 # parts whose shapes are lost at the sheet's scale: painted again by themselves, enlarged
 SHEETS["chapitel"] = ("a western european tower for a strategy game, old dark blue grey slate roof tiles with rain stains and moss, weathered brown brick wall with white stone corner blocks, "
                       "grey lead trim, blue grey and brown and white colours")
+ROYAL = "carved cream stone royal coat of arms in deep relief, a crown over a quartered shield, flags and acanthus scrolls at its sides"
 FINE = {"chapitel": {"bell": "brown brick bell tower with a bronze bell in an arch, white stone corner blocks"}, "gate": {"frieze": "carved cream stone frieze, castle towers and round shields in relief between grooved blocks",
                  "mask": "carved stone face of an old bearded man with curly hair",
                  "arms": "carved cream stone oval shield with a round boss", "carved": "carved cream stone armour",
@@ -2092,17 +2245,18 @@ FINE = {"chapitel": {"bell": "brown brick bell tower with a bronze bell in an ar
         "chapel_puerto": {"turret": "brown brick bell tower with a bronze bell in an arch"}, "chapel_isidro": {"turret": "white plaster bell tower with a bronze bell in an arch"},
         "chapel": {"turret": "cream plaster bell tower with a bronze bell in an arch", "hood": "cream plaster and carved stone moulding"},
         "station": {"shield": "carved cream stone shield"},
-        "station_side": {"crest": "carved white stone gable with a round clock"},
-        "palace": {"arms": "carved white stone coat of arms with a crown, scrolls at its sides", "clock": "carved white stone gable with a round clock",
+        "station_side": {"crest": "carved white stone gable with a round clock, a crowned shield and acanthus leaves in deep relief"},
+        "palace": {"arms": ROYAL, "clock": "carved cream stone gable with a round clock, a crowned shield and acanthus scrolls in deep relief",
                    "rail": "white stone balustrade with turned balusters"},
         "palace_stairs": {"rail": "white stone balustrade with turned balusters"},
-        "barracks": {"arms": "carved white stone coat of arms with a crown, scrolls at its sides"}}
+        "barracks": {"arms": ROYAL}}
 
 
 AVOID = {"chapel_puerto": "cracks, ", "chapel_isidro": "bricks, cracks, ", "chapitel": "cracks, ", "gate": "stone blocks, bricks, masonry, tiles, thick black lines, cracks, ", "station": "bricks, irregular stone blocks, cracks, ", "station_side": "bricks, stone blocks, cracks, ",
          "palace": "bricks, irregular stone blocks, cracks, ", "palace_stairs": "bricks, cracks, ", "barracks": "cracks, "}
-CONTRAST = {"chapel_puerto": 1.05, "chapel_isidro": 1.25, "chapitel": 1.05, "gate": 1.1, "station": 1.05, "station_side": 1.05, "palace": 1.05, "palace_stairs": 1.05, "barracks": 1.05}
+CONTRAST = {"chapel": 1.4, "chapel_puerto": 1.05, "chapel_isidro": 1.25, "chapitel": 1.05, "gate": 1.1, "station": 1.05, "station_side": 1.05, "palace": 1.05, "palace_stairs": 1.05, "barracks": 1.05}
 RELIEF = {"chapel_puerto": 0.7, "chapel_isidro": 0.8, "chapitel": 0.55, "palace": 0.45, "palace_stairs": 0.5, "barracks": 0.5, "gate": 0.75, "station": 0.5, "station_side": 0.5}                    # smooth ashlar: more would turn its hair lines into gaps
+TILES = {"chapel": 0.72, "chapel_isidro": 0.74}                    # their sheets get more contrast at the end
 AGE = {"gate": 1.0, "station": 0.9, "station_side": 0.9}         # the ones drawn before `aged`
 
 
