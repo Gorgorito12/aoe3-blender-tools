@@ -219,6 +219,21 @@ class Mason(Builder):
         if back:
             self.face_out([(x0, y1, z), (x1, y1, z), (cx, y1, z + rise)], region, (0.0, 1.0, 0.0))
 
+    def roof_ring(self, hx, hy, insets, z, rise, region, counts):
+        """The roofs of a block round its court: `insets` from the outer walls +-hx, +-hy are the outer
+        eaves, the ridge and the court's eaves. `counts`: pieces along the X sides and along the Y sides."""
+        rect = lambda d: [(-hx + d, -hy + d), (hx - d, -hy + d), (hx - d, hy - d), (-hx + d, hy - d)]  # noqa: E731
+        eave, ridge, court = (rect(d) for d in insets)
+        at = lambda p, q, f, h: (p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, h)  # noqa: E731
+        for i in range(4):
+            j, n = (i + 1) % 4, counts[i % 2]
+            for a0, a1, b0, b1 in ((eave[i], eave[j], ridge[i], ridge[j]), (court[j], court[i], ridge[j], ridge[i])):
+                nrm = (a1[1] - a0[1], a0[0] - a1[0])
+                for k in range(n):
+                    f, g = k / n, (k + 1) / n
+                    self.face_out([at(a0, a1, f, z), at(a0, a1, g, z), at(b0, b1, g, z + rise), at(b0, b1, f, z + rise)], region,
+                                  (nrm[0], nrm[1], math.hypot(*nrm)))
+
     # -- the carved groups: flags, shields, barrels, a helmet; few faces, their relief painted ------------
 
     def flag(self, foot, tip, wide, hang, region, thick=0.06):
@@ -906,22 +921,12 @@ def palace(texture=512, dome=12, wings=(4, 2)):
     b.sweep(ring, [(0.0, Z2), (0.0, Z2 + 0.85), (0.16, Z2 + 1.0), (0.6, Z2 + 1.4), (0.68, Z3), (-0.1, Z3)], "entab")
 
     # the roofs round the court, and the court's walls
-    def slope(a0, a1, b0, b1, z0, z1, n):
-        """Pieces of a roof from the eaves a0-a1 up to b0-b1."""
-        at = lambda p, q, f, z: (p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, z)  # noqa: E731
-        nrm = (a1[1] - a0[1], a0[0] - a1[0])
-        for i in range(n):
-            b.face_out([at(a0, a1, i / n, z0), at(a0, a1, (i + 1) / n, z0), at(b0, b1, (i + 1) / n, z1), at(b0, b1, i / n, z1)], "slate",
-                       (nrm[0], nrm[1], math.hypot(*nrm)))
-
     rect = lambda d: [(-hx + d, -hy + d), (hx - d, -hy + d), (hx - d, hy - d), (-hx + d, hy - d)]  # noqa: E731
-    wall, eave, crown_, court = rect(0.6), rect(2.0), rect(6.2), rect(10.4)
+    wall, eave, court = rect(0.6), rect(2.0), rect(10.4)
+    b.roof_ring(hx, hy, (2.0, 6.2, 10.4), ROOF, 2.6, "slate", (8, 6))
     for i in range(4):
         j = (i + 1) % 4
-        n = 8 if i % 2 == 0 else 6
         b.face_out([(*wall[i], ROOF), (*wall[j], ROOF), (*eave[j], ROOF), (*eave[i], ROOF)], "stone", (0.0, 0.0, 1.0))
-        slope(eave[i], eave[j], crown_[i], crown_[j], ROOF, ROOF + 2.6, n)
-        slope(court[j], court[i], crown_[j], crown_[i], ROOF, ROOF + 2.6, n)
         L = math.dist(court[i], court[j])
         m = round(L / BAY)
         for k in range(m):
@@ -930,7 +935,6 @@ def palace(texture=512, dome=12, wings=(4, 2)):
                 u = BAY * (k % 2)
                 b.facing([(*p, z0), (*q, z0), (*q, z1), (*p, z1)], [(u, 0), (u + BAY, 0), (u + BAY, v), (u, v)], r,
                          (court[i][1] - court[j][1], court[j][0] - court[i][0], 0.0))
-    b.face_out([(*p, 0.35) for p in court], "stone", (0.0, 0.0, 1.0))
     for x, y in [(sx * q, sy * (hy - 6.2)) for q in (8.0, 20.0) for sx in (-1, 1) for sy in (-1, 1)] + [(hx - 6.2, s * 9.0) for s in (-1, 1)]:
         b.box(x - 0.5, x + 0.5, y - 0.5, y + 0.5, ROOF + 2.2, ROOF + 4.3, "stone", "stone")
 
@@ -949,7 +953,7 @@ def palace(texture=512, dome=12, wings=(4, 2)):
     return fitted(b.finish({"style": "monument", "monument": "palace"}, {}, {"bays": wings}))
 
 
-def palace_stairs(texture=512, modules=8, height=9.48, back=17.0):
+def palace_stairs(texture=512, modules=8, height=9.16, back=17.0):
     """The palace's terrace wall with its two double stairs, a prop: the wall runs along X, the river is at
     -Y. In each half a flight cut into the terrace comes down to a landing over an arched door, and two
     flights go down from it along the wall, one to each side. `modules` of 4.625 m are half the wall;
@@ -991,7 +995,7 @@ def palace_stairs(texture=512, modules=8, height=9.48, back=17.0):
         b.face_out([(*p, zp + R), (*q, zq + R), (q[0] + inn[0], q[1] + inn[1], zq + R), (p[0] + inn[0], p[1] + inn[1], zp + R)], "cope", (0.0, 0.0, 1.0))
 
     def newel(x, y, z0, z1):
-        b.box(x - 0.36, x + 0.36, y - 0.36, y + 0.36, z0, z1, "cope", "cope")
+        b.box(x - 0.36, x + 0.36, y - 0.36, y + 0.36, z0, z1, "cope", "cope", ("top",))
         b.face_out([(x - 0.44, y - 0.44, z1), (x + 0.44, y - 0.44, z1), (x + 0.44, y + 0.44, z1), (x - 0.44, y + 0.44, z1)], "cope", (0.0, 0.0, 1.0))
 
     # the wall, one module after another, mirrored
@@ -1046,6 +1050,140 @@ def palace_stairs(texture=512, modules=8, height=9.48, back=17.0):
             newel(end + s * 0.2, -W + 0.18, 0.0, R + 0.3)
     b.attach["wall"] = (0.0, 0.0, 0.0)
     return fitted(b.finish({"style": "monument", "monument": "palace_stairs"}, {}, {"height_wall": H, "half": HALF, "cuts": cuts, "run": RUN}))
+
+
+def barracks(texture=512):
+    """The Cuartel de la Montana drawn in: three storeys of dark brick round one court. The main front with
+    the gate faces -Y. At every corner three bays stand between bands of granite over a granite ground
+    storey; the bays between are brick. `quoin` paints the corners and the bands."""
+    b = Mason(texture)
+    BAY, Q, S = 3.4, 1.3, 1.0             # a bay, the corner's granite, a band of it
+    Z1, Z3 = 5.2, 14.8                    # the first belt, the cornice's foot
+    PAR, ROOF = 17.0, 15.9                # the parapet's top, the eaves behind it
+    P, E = 0.7, 0.16                      # how far the gate's middle comes forward, how far a band does
+    b.region("wall", 2 * BAY, Z3)         # two bays, each weathered in its way
+    b.region("corner", BAY, Z3)
+    b.region("quoin", Q, Z3)
+    b.region("gate", BAY, Z1)
+    b.region("attic", 8.6, 3.3)
+    b.region("tiles", 8.0, 5.4)
+    b.region("arms", 7.0, 4.2)
+    b.region("flag", 3.2, 2.0)
+    b.region("brick", 3.0, 3.0)
+    b.region("stone", 3.0, 0.8)
+    b.pack()
+    CORNER = [("quoin", Q), ("corner", BAY), ("quoin", S), ("corner", BAY), ("quoin", S), ("corner", BAY), ("quoin", S)]
+    GATE = [("quoin", S), ("corner", BAY), ("gate", BAY), ("corner", BAY), ("quoin", S)]
+    length = lambda row: sum(w for _r, w in row)  # noqa: E731
+    ring = []
+
+    def front(mid, ua, row, forward=()):
+        """One front, `row` from its left end; the pieces whose place is in `forward` come out by P."""
+        out = (ua[1], -ua[0])
+        h = length(row) / 2
+        t, bays, last = -h, 0, 0.0
+        n = sum(r == "wall" for r, _w in row)
+
+        def pt(t, d, z):
+            return mid[0] + ua[0] * t + out[0] * d, mid[1] + ua[1] * t + out[1] * d, z
+
+        def strip(t0, t1, d, z0, z1, region, u0=0.0):
+            b.facing([pt(t0, d, z0), pt(t1, d, z0), pt(t1, d, z1), pt(t0, d, z1)],
+                     [(u0, z0), (u0 + t1 - t0, z0), (u0 + t1 - t0, z1), (u0, z1)], region, (*out, 0.0))
+
+        def side(t, d0, d1, way):
+            b.facing([pt(t, d0, 0.0), pt(t, d1, 0.0), pt(t, d1, Z3), pt(t, d0, Z3)], [(0, 0), (d1 - d0, 0), (d1 - d0, Z3), (0, Z3)], "quoin",
+                     (ua[0] * way, ua[1] * way, 0.0))
+
+        for i, (r, w) in enumerate(row):
+            d = P if i in forward else 0.0
+            if d != last:
+                side(t, 0.0, P + E, -1.0 if d else 1.0)
+            if r == "quoin":
+                strip(t - E * (i == 0), t + w + E * (i == len(row) - 1), d + E, 0.0, Z3, r)
+                for e, way in ((t, -1.0), (t + w, 1.0)):
+                    if abs(e) < h - 0.01:
+                        side(e, d, d + E, way)
+            elif r == "gate":
+                strip(t, t + w, d, 0.0, Z1, r)
+                strip(t, t + w, d, Z1, Z3, "corner")
+            elif r == "wall":
+                strip(t, t + w, d, 0.0, Z3, r, BAY * (min(bays, n - 1 - bays) % 2))
+                bays += 1
+            else:
+                strip(t, t + w, d, 0.0, Z3, r)
+            t, last = t + w, d
+        c, m = length(CORNER), length(row) - 2 * length(CORNER)
+        stops = [(-h, 0.0), (-h + c / 2, 0.0)]
+        if forward:
+            g = length(GATE) / 2
+            stops += [(-h + c, 0.0), (-g, 0.0), (-g, P), (0.0, P), (g, P), (g, 0.0), (h - c, 0.0)]
+        else:
+            stops += [(-h + c, 0.0), (0.0, 0.0), (h - c, 0.0)] if m > 9 else [(-h + c, 0.0), (h - c, 0.0)]
+        ring.extend(pt(t, d + E, 0.0)[:2] for t, d in [*stops, (h - c / 2, 0.0)])
+
+    face = CORNER + [("wall", BAY)] + GATE + [("wall", BAY)] + CORNER[::-1]
+    flank = CORNER + [("wall", BAY)] * 3 + CORNER[::-1]
+    hx, hy = length(face) / 2, length(flank) / 2
+    k = len(CORNER) + 1
+    front((0.0, -hy), (1.0, 0.0), face, range(k, k + len(GATE)))
+    front((hx, 0.0), (0.0, 1.0), flank)
+    front((0.0, hy), (-1.0, 0.0), CORNER + [("wall", BAY)] * 5 + [("quoin", S)] * 2 + CORNER[::-1])
+    front((-hx, 0.0), (0.0, -1.0), flank)
+    b.sweep(ring, [(-E, Z3), (0.0, Z3 + 0.2), (0.42, Z3 + 0.7), (0.42, Z3 + 0.95), (-E, Z3 + 1.0), (-E, PAR), (-E - 0.4, PAR)], "attic")
+
+    # the roofs, the stepped fire walls across them, the court
+    OUT, TOP, IN = 0.9, 5.2, 9.6
+    b.roof_ring(hx, hy, (OUT, TOP, IN), ROOF, 3.0, "tiles", (6, 5))
+
+    def fire_wall(mid, ua, t):
+        """Across a wing at `t` along its front, in three steps up to the ridge and three down."""
+        out = (ua[1], -ua[0])
+        n, w = 6, (IN - 0.5) / 6
+        tops = [ROOF + v for v in (1.55, 2.6, 3.6, 3.6, 2.6, 1.5)]
+        at = lambda d, z, e: (mid[0] + ua[0] * (t + e) - out[0] * d, mid[1] + ua[1] * (t + e) - out[1] * d, z)  # noqa: E731
+        for i in range(n):
+            d0, d1, z = 0.5 + i * w, 0.5 + (i + 1) * w, tops[i]
+            for e in (-0.3, 0.3):
+                b.face_out([at(d0, ROOF - 0.1, e), at(d1, ROOF - 0.1, e), at(d1, z, e), at(d0, z, e)], "brick", (ua[0] * e, ua[1] * e, 0.0))
+            b.face_out([at(d0, z, -0.3), at(d1, z, -0.3), at(d1, z, 0.3), at(d0, z, 0.3)], "stone", (0.0, 0.0, 1.0))
+            for d, near, way in ((d0, tops[i - 1] if i else ROOF, 1.0), (d1, tops[i + 1] if i < n - 1 else ROOF, -1.0)):
+                if near < z:
+                    b.face_out([at(d, near, -0.3), at(d, near, 0.3), at(d, z, 0.3), at(d, z, -0.3)], "brick", (out[0] * way, out[1] * way, 0.0))
+
+    c = length(CORNER)
+    for s in (-1, 1):
+        fire_wall((0.0, -hy), (1.0, 0.0), s * (hx - c))
+        fire_wall((-hx, 0.0), (0.0, -1.0), s * (hy - c))
+        fire_wall((hx, 0.0), (0.0, 1.0), s * (hy - c))
+        for x, y in ((s * (hx - TOP), 0.0), (s * 4.2, -hy + TOP), (s * (hx - 9.0), hy - TOP)):
+            b.box(x - 0.55, x + 0.55, y - 0.4, y + 0.4, ROOF + 2.4, ROOF + 4.5, "brick", "stone")
+    court = [(-hx + IN, -hy + IN), (hx - IN, -hy + IN), (hx - IN, hy - IN), (-hx + IN, hy - IN)]
+    for i in range(4):
+        p, q = court[i], court[(i + 1) % 4]
+        m = round(math.dist(p, q) / (2 * BAY))
+        for g in range(m):
+            e, f = ((p[0] + (q[0] - p[0]) * v / m, p[1] + (q[1] - p[1]) * v / m) for v in (g, g + 1))
+            b.facing([(*e, 0.0), (*f, 0.0), (*f, ROOF), (*e, ROOF)], [(0, 0), (2 * BAY, 0), (2 * BAY, Z3), (0, Z3)], "wall", (p[1] - q[1], q[0] - p[0], 0.0))
+
+    # the arms over the gate, and the flag
+    y, w = -hy - P - E, 3.5
+    rows = [(3.3, 0.0), (3.3, 0.7), (2.5, 1.0), (2.1, 1.9), (1.75, 2.9), (1.1, 3.35), (0.7, 3.95)]
+    line = [*rows, (0.0, 4.1), *[(-u, v) for u, v in reversed(rows)]]
+    K = 0.85
+    for d, way in ((0.0, -1.0), (0.8, 1.0)):
+        b.facing([(u * K, y + d, PAR - 0.05 + v * K) for u, v in line], [(u + w, v) for u, v in line], "arms", (0.0, way, 0.0))
+    for (u0, v0), (u1, v1) in zip(line, line[1:]):
+        b.face_out([(u0 * K, y, PAR - 0.05 + v0 * K), (u1 * K, y, PAR - 0.05 + v1 * K), (u1 * K, y + 0.8, PAR - 0.05 + v1 * K), (u0 * K, y + 0.8, PAR - 0.05 + v0 * K)],
+                   "stone", (v1 - v0, 0.0, u0 - u1))
+    b.turned(0.0, y + 1.5, [(0.13, ROOF), (0.08, PAR + 9.0), (0.2, PAR + 9.1), (0.0, PAR + 9.45)], 4, "stone")
+    wave = [(0.08, 0.0, 0.0), (1.3, 0.32, -0.06), (2.6, -0.12, -0.16), (4.0, 0.25, -0.3)]
+    for (x0, y0, z0), (x1, y1, z1) in zip(wave, wave[1:]):
+        for way in (-1.0, 1.0):
+            b.facing([(x0, y + 1.5 + y0, PAR + 6.3 + z0), (x1, y + 1.5 + y1, PAR + 6.3 + z1), (x1, y + 1.5 + y1, PAR + 8.8 + z1), (x0, y + 1.5 + y0, PAR + 8.8 + z0)],
+                     [(x0 * 0.8, 0), (x1 * 0.8, 0), (x1 * 0.8, 2.0), (x0 * 0.8, 2.0)], "flag", (0.0, way, 0.0))
+    b.attach["front"] = (0.0, -hy, 0.0)
+    return fitted(b.finish({"style": "monument", "monument": "barracks"}, {}, {"size": (2 * hx, 2 * hy)}))
 
 
 def triangles(model):
