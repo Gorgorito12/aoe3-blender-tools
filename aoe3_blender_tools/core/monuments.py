@@ -621,7 +621,9 @@ def station(texture=512, arch=12, dome=12, bay=4.4):
         b.sweep([(x0 + 0.05, -0.45), (x1 - 0.05, -0.45), (x1 - 0.05, 0.75), (x0 + 0.05, 0.75)], [(0.0, 13.75), (0.14, 13.85), (0.14, 14.05), (0.0, 14.15)], "stone")
         # parapet over the bay
         x0, x1 = sorted((s * CW, s * (CW + BAY)))
-        b.box(x0, x1, 0.05, 0.4, Z1, ZP, "parapet", "stone", skip=("-x", "+x"))
+        b.box(x0, x1, 0.05, 0.4, Z1, ZP - 0.02, "parapet", "stone", skip=("-x", "+x"))   # a hair under the towers' tops, which it runs into
+        # the cornice's top before it, open from a high camera; a hair under its neighbours', which it meets
+        b.face_out([(x0, -0.6, Z1 - 0.02), (x1, -0.6, Z1 - 0.02), (x1, 0.1, Z1 - 0.02), (x0, 0.1, Z1 - 0.02)], "stone", (0.0, 0.0, 1.0))
     # the middle
     M = CW - 1.35
     b.wall((-M, -0.1, 0.0), (1.0, 0.0, 0.0), 2 * M, Z0, "middle",
@@ -683,6 +685,7 @@ def station(texture=512, arch=12, dome=12, bay=4.4):
         cx, cy = s * TX, TY
         b.ring(cx, cy, R, 0.0, Z0, 8, "tower", per_face=True, phase=math.pi / 8)
         b.sweep(oct_(cx, cy, R), [prof[0], prof[1], prof[2], prof[3], prof[5]], "entab")
+        b.disc(cx, cy, R + 0.6 / math.cos(math.pi / 8), Z1, 8, "stone", phase=math.pi / 8)      # the cornice's top, seen from above
         b.ring(cx, cy, R - 0.1, Z1, ZP, 8, "parapet", per_face=True, phase=math.pi / 8)
         b.disc(cx, cy, R - 0.1, ZP, 8, "stone", phase=math.pi / 8)
         top = oct_(cx, cy, RU)
