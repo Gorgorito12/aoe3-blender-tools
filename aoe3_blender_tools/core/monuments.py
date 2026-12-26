@@ -564,11 +564,11 @@ def chapel(texture=512, dome=16):
 # --------------------------------------------------------------------------------------------------
 # Estacion del Norte (Principe Pio), its front of 1926-28
 
-def station(texture=512, arch=12, dome=12):
+def station(texture=512, arch=12, dome=12, bay=4.4):
     """The station's front, drawn in along its length: one group of windows between each tower and the
     middle entrance instead of two."""
     b = Mason(texture)
-    CW, BAY, TX, TA, TY = 5.3, 4.4, 12.6, 3.9, 2.4     # half the middle, a bay, a tower's axis, apothem, depth
+    CW, BAY, TX, TA, TY = 5.3, bay, 8.2 + bay, 3.9, 2.4     # half the middle, a bay, a tower's axis, apothem, depth
     side = 2 * TA * math.tan(math.pi / 8)
     ua, us = 2.65, 2 * 2.65 * math.tan(math.pi / 8)
     b.region("bay", BAY, 10.6)            # the ground floor's gate, the three tall windows
@@ -598,7 +598,7 @@ def station(texture=512, arch=12, dome=12):
     for s in (-1, 1):
         # a bay: the gate below, the windows above
         o = (CW, 0.0, 0.0) if s > 0 else (-CW - BAY, 0.0, 0.0)
-        b.wall(o, (1.0, 0.0, 0.0), BAY, Z0, "bay", [(0.5, 0.0, 3.9, 3.9), (0.65, 5.35, 3.75, 9.75)], depth=0.35)
+        b.wall(o, (1.0, 0.0, 0.0), BAY, Z0, "bay", [(0.5, 0.0, BAY - 0.5, 3.9), (0.65, 5.35, BAY - 0.65, 9.75)], depth=0.35)
         # the piers of the middle, a hand proud, and their heads
         x0, x1 = sorted((s * (CW - 1.35), s * CW))
         b.box(x0, x1, -0.5, 0.1, 0.0, Z0, "pier", "stone", skip=("+y", "top"))
@@ -642,7 +642,7 @@ def station(texture=512, arch=12, dome=12):
     b.box(-0.5, 0.5, YF - 0.25, 0.3, 15.8, 17.0, "shield", "stone", skip=("+y",))
     b.box(-0.05, 0.05, 0.0, 0.1, 16.9, 20.4, "rust", "rust")
     # canopies of iron and glass, seen from both sides
-    for x0, x1, d in ((-CW - 4.1, -CW - 0.3, 1.9), (-3.85, 0.0, 2.1), (0.0, 3.85, 2.1), (CW + 0.3, CW + 4.1, 1.9)):
+    for x0, x1, d in ((-CW - BAY + 0.3, -CW - 0.3, 1.9), (-3.85, 0.0, 2.1), (0.0, 3.85, 2.1), (CW + 0.3, CW + BAY - 0.3, 1.9)):
         y0 = -0.1 if abs(x0 + x1) < 9 else 0.0
         q = [(x0, y0 - d, 4.75), (x1, y0 - d, 4.75), (x1, y0, 4.45), (x0, y0, 4.45)]
         b.face_out(q, "canopy", (0.0, 0.0, 1.0))
@@ -691,6 +691,108 @@ def station(texture=512, arch=12, dome=12):
         b.turned(cx, cy, [(0.58, 20.85), (0.58, 21.7), (0.76, 21.8), (0.0, 22.35)], 6, "cap", repeat=2)
         b.box(cx - 0.05, cx + 0.05, cy - 0.05, cy + 0.05, 22.1, 23.4, "rust", "rust")
     return fitted(b.finish(None, {}, {}, []))
+
+
+def station_side(texture=512, links=2):
+    """The station's long side, drawn in: the red middle with its clock between two short lower wings of
+    `links` bays. It faces -Y, its middle at the origin; `dims["length"]` is what it takes along X."""
+    b = Mason(texture)
+    BAY, PIL, H, HL = 2.85, 0.85, 8.2, 7.4             # a bay, a pilaster, the walls of the middle and the wings
+    b.region("bay", BAY, H)
+    b.region("pilaster", PIL, H)
+    b.region("crest", 7.8, 5.0)           # the clock, its scrolls and the name
+    b.region("entab", 6.0, 1.4)
+    b.region("attic", 4.0, 0.8)
+    b.region("dormer", 1.6, 2.1)
+    b.region("tiles", 6.0, 4.4)
+    b.region("stone", 4.0, 1.0)
+    b.region("zinc", 3.0, 0.4)
+    b.region("canopy", 2.85, 1.6)
+    b.pack()
+    M = 3.5 * BAY + 2 * PIL               # half the middle
+    D, DL = 8.6, 7.6                      # depths
+    L = M + links * BAY
+
+    def bays(x, n, y, height, way=1.0):
+        for i in range(n):
+            b.facing([(x + way * i * BAY, y, 0.0), (x + way * (i + 1) * BAY, y, 0.0), (x + way * (i + 1) * BAY, y, height), (x + way * i * BAY, y, height)],
+                     [(0, 0), (BAY, 0), (BAY, height), (0, height)], "bay", (0.0, -way, 0.0))
+
+    # the middle: a bay between two pilasters at each end, five between them
+    bays(-2.5 * BAY, 5, 0.0, H)
+    for s in (-1, 1):
+        bays(s * (3.0 * BAY + PIL) - BAY / 2, 1, 0.0, H)
+        for c in (2.5 * BAY + PIL / 2, M - PIL / 2):
+            b.box(s * c - PIL / 2, s * c + PIL / 2, -0.18, 0.05, 0.0, H, "pilaster", "stone", skip=("+y", "top"))
+        # its flank over the lower wing, and the whole of it behind
+        b.face_out([(s * M, 0.0, HL), (s * M, D, HL), (s * M, D, H), (s * M, 0.0, H)], "stone", (float(s), 0.0, 0.0))
+    bays(3.5 * BAY, 7, D, H, -1.0)
+    ring = [(-M, -0.18), (M, -0.18), (M, D), (-M, D)]
+    b.sweep(ring, [(0.0, H), (0.1, H + 0.1), (0.1, H + 0.55), (0.42, H + 0.85), (0.42, H + 1.05), (0.5, H + 1.3)], "entab")
+    Z = H + 1.3
+    b.sweep(ring, [(0.5, Z), (0.0, Z), (0.0, Z + 0.7), (-0.35, Z + 0.7)], "attic")
+    # the steep roof and its low top
+    foot, brow, ridge = Z + 0.35, Z + 2.75, Z + 3.7
+    a = [(-M + 0.3, 0.2), (M - 0.3, 0.2), (M - 0.3, D - 0.3), (-M + 0.3, D - 0.3)]
+    c = [(-M + 1.15, 1.05), (M - 1.15, 1.05), (M - 1.15, D - 1.15), (-M + 1.15, D - 1.15)]
+    for i in range(4):
+        j = (i + 1) % 4
+        n = ((a[j][1] - a[i][1]), (a[i][0] - a[j][0]), 1.0)
+        steps = 4 if i % 2 == 0 else 1
+        for q in range(steps):
+            f, g = q / steps, (q + 1) / steps
+            at = lambda p, k, z: (p[i][0] + (p[j][0] - p[i][0]) * k, p[i][1] + (p[j][1] - p[i][1]) * k, z)  # noqa: E731,B023
+            b.face_out([at(a, f, foot), at(a, g, foot), at(c, g, brow), at(c, f, brow)], "tiles", n)
+    b.sweep(c, [(-0.05, brow - 0.12), (0.16, brow - 0.05), (0.12, brow + 0.14), (-0.1, brow + 0.16)], "zinc")
+    mid, X0 = D / 2, M - 1.15 - (D / 2 - 1.05)
+    for s in (-1, 1):
+        for q in range(3):
+            x0, x1 = -M + 1.15 + (2 * M - 2.3) * q / 3, -M + 1.15 + (2 * M - 2.3) * (q + 1) / 3
+            t0, t1 = max(-X0, min(X0, x0)), max(-X0, min(X0, x1))
+            y = 1.05 if s < 0 else D - 1.15
+            b.face_out([(x0, y, brow + 0.1), (x1, y, brow + 0.1), (t1, mid, ridge), (t0, mid, ridge)], "tiles", (0.0, float(s), 1.5))
+        x = s * (M - 1.15)
+        b.face_out([(x, 1.05, brow + 0.1), (x, D - 1.15, brow + 0.1), (s * X0, mid, ridge)], "tiles", (float(s), 0.0, 1.5))
+    # dormers, two on each side of the clock
+    front = [(-0.72, 0.0), (0.72, 0.0), (0.72, 1.25), (0.5, 1.75), (0.0, 1.98), (-0.5, 1.75), (-0.72, 1.25)]
+    for x in (-M + 2.2, -2.0 * BAY, 2.0 * BAY, M - 2.2):
+        z = Z + 0.6
+        b.facing([(x + u, 0.15, z + v) for u, v in front], [(u + 0.8, v) for u, v in front], "dormer", (0.0, -1.0, 0.0))
+        for (u0, v0), (u1, v1) in zip(front[1:], front[2:] + front[:1]):
+            b.face_out([(x + u0, 0.15, z + v0), (x + u1, 0.15, z + v1), (x + u1, 1.3, z + v1), (x + u0, 1.3, z + v0)], "stone", (v1 - v0, 0.0, u0 - u1))
+    # the clock's crest
+    half = [(3.8, 0.0), (3.8, 1.15), (3.1, 1.15), (2.95, 1.55), (2.35, 1.75), (2.2, 3.05), (2.45, 3.15), (1.7, 3.75), (0.75, 4.0), (0.6, 4.65)]
+    line = [*half, (0.0, 4.9), *[(-u, v) for u, v in reversed(half)]]
+    b.facing([(u, -0.36, Z + v) for u, v in line], [(u + 3.9, v) for u, v in line], "crest", (0.0, -1.0, 0.0))
+    for (u0, v0), (u1, v1) in zip(line, line[1:]):
+        b.face_out([(u0, -0.36, Z + v0), (u1, -0.36, Z + v1), (u1, 0.75, Z + v1), (u0, 0.75, Z + v0)], "stone", (v1 - v0, 0.0, u0 - u1))
+    # the lower wings: their walls, eaves, iron canopy and tiled roofs
+    for s in (-1, 1):
+        x0, x1 = sorted((s * M, s * L))
+        bays(x0, links, 0.35, HL)
+        bays(x1, links, DL, HL, -1.0)
+        for i in range(2):                  # the end
+            y = (DL + 0.35) / 2 + (i - 1) * BAY
+            b.facing([(s * L, y, 0.0), (s * L, y + BAY, 0.0), (s * L, y + BAY, HL), (s * L, y, HL)],
+                     [(0, 0), (BAY, 0), (BAY, HL), (0, HL)] if s > 0 else [(BAY, 0), (0, 0), (0, HL), (BAY, HL)], "bay", (float(s), 0.0, 0.0))
+        for y0, y1 in ((0.35, (DL + 0.35) / 2 - BAY), ((DL + 0.35) / 2 + BAY, DL)):
+            b.box(min(s * L, s * (L + 0.12)), max(s * L, s * (L + 0.12)), y0 - 0.12, y1, 0.0, HL, "pilaster", "stone", skip=("top", "-x" if s > 0 else "+x"))
+        plan = [(s * M, 0.35), (s * L, 0.35), (s * L, DL), (s * M, DL)]
+        if s < 0:
+            plan.reverse()
+        b.sweep(plan, [(0.0, HL), (0.1, HL + 0.08), (0.1, HL + 0.5), (0.42, HL + 0.85), (0.5, HL + 1.2), (0.0, HL + 1.25)], "entab", closed=False)
+        e, top, my = HL + 1.2, HL + 2.75, (DL + 0.35) / 2
+        xi, xo = s * (M - 0.1), s * (L + 0.45)
+        xr = s * (L - 2.9)
+        for y, n in ((-0.1, -1.0), (DL + 0.45, 1.0)):
+            b.face_out([(xi, y, e), (xo, y, e), (xr, my, top), (xi, my, top)], "tiles", (0.0, n, 2.0))
+        b.face_out([(xo, -0.1, e), (xo, DL + 0.45, e), (xr, my, top)], "tiles", (float(s), 0.0, 1.0))
+        for i in range(links):
+            q = [(x0 + i * BAY + 0.05, -1.35, 4.35), (x0 + (i + 1) * BAY - 0.05, -1.35, 4.35), (x0 + (i + 1) * BAY - 0.05, 0.35, 4.05), (x0 + i * BAY + 0.05, 0.35, 4.05)]
+            b.face_out(q, "canopy", (0.0, 0.0, 1.0))
+            b.face_out(q, "canopy", (0.0, 0.0, -1.0))
+            b.face_out([(q[0][0], -1.35, 4.2), (q[1][0], -1.35, 4.2), (q[1][0], -1.35, 4.5), (q[0][0], -1.35, 4.5)], "zinc", (0.0, -1.0, 0.0))
+    return fitted(b.finish(None, {}, {"length": 2 * L}, []))
 
 
 def triangles(model):

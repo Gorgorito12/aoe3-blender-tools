@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "aoe3_blender_tools"))
 from core import airepaint, comfy, monuments  # noqa: E402
 
 GRANITE, LIME, GREY = (171, 167, 155), (212, 203, 180), (150, 143, 129)
+BRICK, WHITE = (146, 66, 46), (212, 205, 188)
 LEAD, TILE, MAROON, IRON = (124, 127, 128), (138, 82, 56), (104, 40, 30), (30, 32, 36)
 PLASTER = {"cream": (208, 192, 154), "ochre": (201, 146, 74), "rose": (196, 132, 104), "white": (208, 200, 180)}
 
@@ -1054,13 +1055,130 @@ def paint_station(name, b, opt):
         b.mul(np.ones((b.h, b.w), np.float32), 0.7)
 
 
+def paint_side(name, b, opt):
+    U, H = b.W, b.H
+    W = WHITE
+    if name == "bay":
+        X = U / 2
+        b.mix(b.rect(0, 0, U, 0.6), GREY)
+        seam(b, [(0, 0.6), (U, 0.6)], 0.5, 0.03)
+        for half, spring, v0 in ((1.10, 2.95, 0.6), (0.84, 2.95, 0.0)):      # the arch and its white frame
+            m = b.arch(X, half, v0, spring)
+            if half > 1:
+                b.mix(m, W)
+                b.lift(m, 0.06, 0.6, 0.5, 0.08)
+            else:
+                b.mix(m, FRAME)
+                b.sink(m, 0.08, 0.8)
+        glazing(b, X - 0.72, 2.35, X + 0.72, 3.66, 4, 3, arch=True, bar=FRAME, w=0.05)
+        for s in (0, 1):
+            glazing(b, X - 0.72 + s * 0.75, 0.75, X - 0.03 + s * 0.75, 2.2, 2, 3, bar=FRAME, w=0.05)
+        belt = b.rect(-0.1, 4.22, U + 0.1, 4.66)
+        b.mix(belt, W)
+        b.lift(belt, 0.05, 0.6, 0.5, 0.09)
+        seam(b, [(0, 4.44), (U, 4.44)], 0.6, 0.025)
+        band = b.rect(-0.1, 6.98, U + 0.1, 7.16)
+        b.mix(band, W)
+        b.lift(band, 0.03, 0.5, 0.35, 0.05)
+        f = b.rect(X - 0.92, 4.66, X + 0.92, 7.62)            # the window's white panel, its lintel on two brackets
+        b.mix(f, W)
+        b.lift(f, 0.05, 0.6, 0.45, 0.08)
+        q = b.rect(X - 1.08, 7.42, X + 1.08, 7.66)
+        b.mix(q, W)
+        b.lift(q, 0.05, 0.8, 0.55, 0.08)
+        for s in (-1, 1):
+            q = b.rect(X + s * 0.86 - 0.11, 7.02, X + s * 0.86 + 0.11, 7.42)
+            b.lift(q, 0.04, 0.8, 0.5, 0.05)
+        o = b.rect(X - 0.60, 5.08, X + 0.60, 6.92)
+        b.sink(o, 0.05, 0.7)
+        glazing(b, X - 0.50, 5.18, X + 0.50, 6.82, 2, 4, bar=FRAME, w=0.05)
+        b.weather(0.07)
+        b.shade(H, 0.7, 0.5)
+        b.shade(4.22, 0.45, 0.4)
+        b.streaks(H, 2.4, 0.16)
+        b.streaks(4.22, 1.4, 0.16)
+        for x in (0.25, 1.5, 2.6):
+            stain(b, x, b.rng.choice((4.22, H)), 0.18, b.rng.uniform(0.8, 1.8), 0.22)
+        b.grime(0.0, 0.8, 0.42)
+    elif name == "pilaster":
+        for k in range(12):                 # white courses with sunk joints
+            seam(b, [(0, 0.6 + k * 0.56), (U, 0.6 + k * 0.56)], 0.42, 0.04)
+        b.mix(b.rect(0, 0, U, 0.6), GREY)
+        for v0, v1 in ((4.22, 4.66), (7.05, 7.5)):
+            q = b.rect(-0.1, v0, U + 0.1, v1)
+            b.lift(q, 0.05, 0.7, 0.5, 0.08)
+        b.weather(0.08)
+        b.shade(H, 0.7, 0.4)
+        b.streaks(H, 2.5, 0.2)
+        b.grime(0.0, 0.8, 0.45)
+    elif name == "crest":
+        X = U / 2
+        b.weather(0.06)
+        q = b.rect(X - 3.6, 0.22, X + 3.6, 0.98)
+        b.sink(q, 0.03, 0.5)
+        b.ink(b.text(["ESTACION DEL NORTE"], X, 0.60, 0.52, 0.5), (0.30, 0.27, 0.24))
+        b.lift(b.rect(-0.1, 1.05, U + 0.1, 1.2), 0.04, 0.6, 0.4, 0.06)
+        for s in (-1, 1):
+            for c in (1.35, 1.85):          # two slim pilasters beside the clock, a scroll at their foot
+                q = b.rect(X + s * c - 0.14, 1.35, X + s * c + 0.14, 3.0)
+                b.lift(q, 0.05, 0.8, 0.45, 0.06)
+            q = b.oval(X + s * 2.55, 1.55, 0.36, 0.30)
+            b.lift(q, 0.06, 0.9, 0.5, 0.06)
+            b.sink(b.oval(X + s * 2.55, 1.55, 0.16, 0.13), 0.04, 0.8)
+        b.lift(b.rect(X - 2.3, 3.02, X + 2.3, 3.2), 0.05, 0.8, 0.5, 0.07)
+        b.lift(b.oval(X, 2.15, 0.92, 0.92), 0.06, 0.8, 0.4, 0.05)
+        f = b.oval(X, 2.15, 0.70, 0.70)
+        b.mix(f, (232, 226, 206))
+        b.sink(f, 0.05, 0.8)
+        for i in range(12):
+            a = math.pi * i / 6
+            b.ink(b.line([(X + 0.48 * math.cos(a), 2.15 + 0.48 * math.sin(a)), (X + 0.62 * math.cos(a), 2.15 + 0.62 * math.sin(a))], 0.07), 0.15)
+        for a, L, w in ((math.radians(150), 0.34, 0.09), (math.radians(90), 0.50, 0.06)):
+            b.ink(b.line([(X, 2.15), (X + L * math.cos(a), 2.15 + L * math.sin(a))], w), 0.12)
+        q = b.oval(X, 3.95, 0.52, 0.62)     # the coat of arms under its crown
+        b.lift(q, 0.08, 1.0, 0.5, 0.07)
+        b.mul(b.line([(X, 3.4), (X, 4.4)], 0.04) + b.line([(X - 0.45, 3.95), (X + 0.45, 3.95)], 0.04), 0.7)
+        for k in range(-2, 3):
+            b.lift(b.oval(X + k * 0.2, 4.68, 0.09, 0.12), 0.03, 0.9, 0.4, 0.04)
+        b.streaks(3.0, 1.6, 0.15)
+        b.shade(1.05, 0.3, 0.35)
+    elif name == "entab":
+        mouldings(b, [(0, 0.12, None, "round"), (0.12, 0.55, None, "flat"), (0.55, 0.9, None, "cove"), (0.9, 1.1, None, "corona"), (1.1, H, None, "round")])
+        b.weather(0.09)
+        for k in range(int(U / 0.6)):
+            stain(b, k * 0.6 + b.rng.uniform(0, 0.5), H, b.rng.uniform(0.12, 0.3), b.rng.uniform(0.3, 0.6), 0.28)
+    elif name == "attic":
+        b.lift(b.rect(-0.1, H - 0.2, U + 0.1, H), 0.04, 0.6, 0.4, 0.05)
+        b.weather(0.09)
+        b.streaks(H - 0.2, 0.6, 0.22)
+    elif name == "dormer":
+        X = U / 2
+        b.weather(0.06)
+        b.lift(b.arch(X, 0.62, 0.0, 1.25), 0.05, 0.7, 0.4, 0.06)
+        o = b.arch(X, 0.40, 0.25, 1.15)
+        b.sink(o, 0.05, 0.8)
+        glazing(b, X - 0.34, 0.30, X + 0.34, 1.47, 2, 3, arch=True, bar=FRAME, w=0.05)
+    elif name == "tiles":
+        paint_chapel("tiles", b, opt)
+    elif name == "canopy":
+        paint_station("canopy", b, opt)
+    elif name == "stone":
+        mouldings(b, [(0, 0.12, None, "flat"), (0.12, 0.34, None, "flat"), (0.34, 0.5, None, "round"), (0.5, H, None, "flat")])
+        b.weather(0.09)
+        b.streaks(H, 0.8, 0.16)
+    elif name == "zinc":
+        b.weather(0.12)
+
+
 STATION_COLOURS = {"slate": SLATE, "zinc": ZINC, "cap": ZINC, "rust": RUST, "marble": MARBLE, "canopy": RUST}
 
 CHAPEL_COLOURS = {"stone": GREY, "tympanum": GREY, "tiles": TILE, "lead": LEAD, "leadroof": LEAD, "cap": LEAD, "reveal": GREY}
 
+SIDE_COLOURS = {"bay": BRICK, "tiles": TILE, "zinc": (92, 92, 90), "canopy": RUST}
+
 BUILDINGS = {"gate": (monuments.gate, paint_gate), "chapel": (monuments.chapel, paint_chapel),
-             "station": (monuments.station, paint_station)}
-COLOURS = {"gate": (GATE_COLOURS, GRANITE), "chapel": (CHAPEL_COLOURS, None), "station": (STATION_COLOURS, CREAM)}
+             "station": (lambda size: monuments.station(size, bay=3.2), paint_station), "station_side": (monuments.station_side, paint_side)}
+COLOURS = {"gate": (GATE_COLOURS, GRANITE), "chapel": (CHAPEL_COLOURS, None), "station": (STATION_COLOURS, CREAM), "station_side": (SIDE_COLOURS, WHITE)}
 
 
 def draw(which, size, opt, seed=7, over=4):
@@ -1090,18 +1208,21 @@ SHEETS = {
     "chapel": "a mediterranean church for a strategy game, stained cream plaster facade with a dark red door and barred windows, terracotta roof "
               "tiles, grey lead roof, cream and brown and grey colours",
     "station": "a western european building for a strategy game, smooth plain cream stone facade with tall barred windows, grey slate roof, grey metal dome, "
-               "cream and grey colours"}
+               "cream and grey colours",
+    "station_side": "a western european building for a strategy game, red plaster facade with white stone arches and barred windows, white stone trim, "
+                    "terracotta roof tiles, red and white and orange colours"}
 # parts whose shapes are lost at the sheet's scale: painted again by themselves, enlarged
 FINE = {"gate": {"frieze": "carved cream stone frieze, castle towers and round shields in relief between grooved blocks",
                  "mask": "carved stone face of an old bearded man with curly hair",
                  "arms": "carved cream stone oval shield with a round boss", "carved": "carved cream stone armour",
                  "column": "smooth plain pale grey stone column"},
         "chapel": {"turret": "cream plaster bell tower with a bronze bell in an arch", "hood": "cream plaster and carved stone moulding"},
-        "station": {"shield": "carved cream stone shield"}}
+        "station": {"shield": "carved cream stone shield"},
+        "station_side": {"crest": "carved white stone gable with a round clock"}}
 
 
-AVOID = {"gate": "stone blocks, bricks, masonry, tiles, thick black lines, cracks, ", "station": "bricks, irregular stone blocks, cracks, "}
-CONTRAST = {"gate": 1.25, "station": 1.4}                    # smooth ashlar: more would turn its hair lines into gaps
+AVOID = {"gate": "stone blocks, bricks, masonry, tiles, thick black lines, cracks, ", "station": "bricks, irregular stone blocks, cracks, ", "station_side": "bricks, stone blocks, cracks, "}
+CONTRAST = {"gate": 1.25, "station": 1.4, "station_side": 1.45}                    # smooth ashlar: more would turn its hair lines into gaps
 
 
 def lora_paint(which, model, rgb, a, log=print):

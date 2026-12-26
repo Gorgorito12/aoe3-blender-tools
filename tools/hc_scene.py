@@ -233,6 +233,46 @@ def new_piece(name, model, at, scale=1.0, turn=0.0, tones=None, texture=None):
     return {"name": name, "role": "new", "model": "core/monuments.py", "textures": textures, "meshes": [mesh]}
 
 
+def loose(mesh):
+    """The mesh's separate parts (triangles that touch), as arrays of triangle numbers, left to right:
+    the rocks of one stock model, to place some of them elsewhere."""
+    tri = np.asarray(mesh["triangles"]).reshape(-1, 3)
+    _u, at = np.unique(np.asarray(mesh["positions"]).round(2), axis=0, return_inverse=True)
+    at = at.ravel()
+    up = list(range(int(at.max()) + 1))
+
+    def root(i):
+        while up[i] != i:
+            up[i] = up[up[i]]
+            i = up[i]
+        return i
+
+    for a, b, c in at[tri]:
+        for u, v in ((a, b), (b, c)):
+            up[root(u)] = root(v)
+    owner = np.array([root(a) for a in at[tri[:, 0]]])
+    parts = [np.flatnonzero(owner == o) for o in np.unique(owner)]
+    P = np.asarray(mesh["positions"])
+    return sorted(parts, key=lambda q: float(P[tri[q]][..., 0].mean()))
+
+
+def moved(mesh, at, scale=1.0, turn=0.0, only=None, about=(0.0, 0.0, 0.0)):
+    """A copy of a stock mesh with its point `about` put at `at`, turned (degrees, counter-clockwise from
+    above) and scaled; `only`: the triangles to keep."""
+    a = math.radians(turn)
+    m = np.array([[math.cos(a), math.sin(a), 0], [-math.sin(a), math.cos(a), 0], [0, 0, 1]])
+    out = dict(mesh)
+    tri, face = np.asarray(mesh["triangles"]).reshape(-1, 3), np.asarray(mesh["face_textures"])
+    if only is not None:
+        tri, face = tri[only], face[only]
+    keep, new = np.unique(tri, return_inverse=True)
+    out["positions"] = (np.asarray(mesh["positions"])[keep] - np.asarray(about, float)) * scale @ m + np.asarray(at, float)
+    out["uvs"] = None if mesh["uvs"] is None else np.asarray(mesh["uvs"])[keep]
+    out["normals"] = None if mesh.get("normals") is None else np.asarray(mesh["normals"])[keep] @ m
+    out["triangles"], out["face_textures"] = new.reshape(-1, 3), face
+    return out
+
+
 def triangles(piece):
     return sum(len(m["triangles"]) for m in piece["meshes"])
 
