@@ -184,7 +184,10 @@ def _indices(tt):
         else:
             field = src.layout().split(":")[0]
             flat = [x[0] if isinstance(x, (tuple, list)) else x for x in src.column(field)]
-        return np.array(flat, np.int64).reshape(-1, 3)
+        flat = np.array(flat, np.int64)
+        if key == "Indices16":
+            flat &= 0xFFFF                      # stored signed: past 32,767 they read as negative
+        return flat.reshape(-1, 3)
     return np.zeros((0, 3), np.int64)
 
 

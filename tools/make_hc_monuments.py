@@ -349,9 +349,10 @@ def courses(b, u0, u1, v0, v1, n, joint, k, dark):
 
 
 def seam(b, pts, k=0.55, w=0.02):
-    """A fine joint between two dressed stones. It lies on the dirt's layer: a repaint would take it for
-    the edge of a block, and thicken it."""
-    b.ink(b.line(pts, w), k)
+    """A fine joint between two dressed stones, that fades and comes back: never a ruled line. It lies on
+    the dirt's layer: a repaint would take it for the edge of a block, and thicken it."""
+    keep = np.clip(0.70 + 0.65 * b.noise(0.8) + 0.25 * b.noise(0.2), 0.2, 1.0)
+    b.ink(b.line(pts, w) * keep, k)
 
 
 def beds(b, u0, u1, v0, v1, n, k=0.62, w=0.016, ends=()):
@@ -1227,6 +1228,51 @@ def aged(b, ledges=(), foot=None, stones=(0.55, 1.3), k=1.0):
         b.grime(foot, 0.8, 0.50 * k, SOOT)
 
 
+def brushed(b, k=1.0, cracks=True):
+    """Plain stone and plaster as the original game's cities paint them (its western and eastern academies):
+    no joint, yet never empty. Short upright strokes of the brush, light and dark, strips of wall each of its
+    own grey or ochre, chips with a lit edge, a hair crack here and there. Only on what is pale and grey."""
+    if min(b.W, b.H) < 0.5:
+        return
+    hi, lo = b.a.max(2), b.a.min(2)
+    m = np.clip((lo - 78) / 30, 0, 1) * np.clip((0.46 - (hi - lo) / np.maximum(hi, 1)) / 0.12, 0, 1)
+    red = np.clip((b.a[:, :, 0] - 95) / 25, 0, 1) * (b.a[:, :, 0] > 2.0 * b.a[:, :, 1])            # and red plaster
+    m = np.maximum(m, red)
+    if m.mean() < 0.05:
+        return
+    m = b.blur(m, 0.03) * m
+    fine, broad = b.noise(0.055, 0.22), b.noise(0.12, 0.5)
+    where = np.clip(0.65 + 0.8 * b.noise(1.2), 0.2, 1.3)
+    stroke = (np.clip(fine - 0.30, 0, 1) - 1.15 * np.clip(-fine - 0.30, 0, 1)) * 0.20 * where + 0.035 * broad
+    # strips of the wall painted on another day
+    u = b.cols() * np.ones((b.h, 1), np.float32) + 0.05 * b.noise(0.5)
+    v = b.rows() * np.ones((1, b.w), np.float32) + 0.08 * b.noise(0.6)
+    cu, cv = int(b.W / 0.95) + 3, int(b.H / 2.3) + 3
+    row = np.clip((v / 2.3).astype(int), 0, cv - 1)
+    col = np.clip((u / 0.95 + b.rng.random(cv).astype(np.float32)[row]).astype(int), 0, cu - 1)
+    tone, warm = (np.clip(b.rng.normal(0, 1, (cv, cu)), -1.8, 1.8).astype(np.float32)[row, col] for _ in range(2))
+    tone, warm = 0.026 * tone + 0.04 * b.noise(2.2), 0.012 * warm + 0.016 * b.noise(1.5)
+    f = np.stack([1 + stroke + tone + warm, 1 + stroke + tone + 0.15 * warm, 1 + stroke * 0.95 + tone - 1.25 * warm], 2)
+    # chips: dark, with light under them
+    chip = (np.clip(b.noise(0.16, 0.12) - 0.70, 0, 1) * 2.6 * np.clip(0.4 + 1.2 * b.noise(1.6), 0, 1)).clip(0, 1)
+    f *= (1 - 0.34 * chip + 0.24 * np.roll(chip, max(1, round(0.05 * b.d)), 0) * (1 - chip))[:, :, None]
+    b.a *= 1 + (f - 1) * k * m[:, :, None]
+    b.dirt *= (1 + 0.45 * k * stroke * m)[:, :, None]                  # the repaint calms the strokes: half of them again
+    if not cracks or b.W < 2 or b.H < 2:
+        return
+    for _ in range(max(1, round(b.W * b.H / 45))):
+        x, y, a = b.rng.uniform(0, b.W), b.rng.uniform(0.35, 1.0) * b.H, b.rng.uniform(-2.3, -0.9)
+        pts = [(x, y)]
+        for _ in range(int(b.rng.integers(5, 12))):
+            a += b.rng.normal(0, 0.45)
+            a = float(np.clip(a, -2.7, -0.45))
+            x, y = x + 0.24 * math.cos(a), y + 0.24 * math.sin(a)
+            pts.append((x, y))
+        line = b.line(pts, 0.026) * m
+        b.mul(line * 0.7, 0.62)
+        b.dirt *= (1 - 0.16 * k * line)[:, :, None]
+
+
 def _clear(b, m):
     """Takes the wall's joints away from under a frame or a door."""
     b.dirt += (1 - b.dirt) * m[:, :, None]
@@ -1650,22 +1696,46 @@ STAIR_COLOURS = {"rail": PALE, "cope": PALE, "step": (172, 164, 144), "paving": 
 DARK_BRICK, MARBLE_WHITE, GRAY = (106, 68, 54), (201, 194, 174), (148, 142, 128)
 
 
-def bricks(b, m=None, course=0.18, length=0.40, tint=0.10, mortar=1.32):
-    """Brick as the original game's cities have it: courses of four or five pixels, pale mortar one pixel
-    wide, every brick its own tone and a few much darker ones lying together. It goes over the paint."""
-    v, u = b.rows() * np.ones((1, b.w), np.float32), b.cols() * np.ones((b.h, 1), np.float32)
-    j = np.floor(v / course).astype(int)
-    x = u / length + 0.5 * (j % 2)
-    i = np.floor(x).astype(int)
-    rows, cols = int(b.H / course) + 3, int(b.W / length) + 4
-    tone = np.clip(b.rng.normal(0, 1, (rows, cols)), -2, 2)[np.clip(j, 0, rows - 1), np.clip(i, 0, cols - 1)].astype(np.float32)
-    dark = b.rng.random((rows, cols))[np.clip(j, 0, rows - 1), np.clip(i, 0, cols - 1)] < np.clip(0.05 + 0.16 * b.noise(0.9), 0.01, 0.4)
-    f = np.stack([1 + tint * tone, 1 + tint * 1.1 * tone, 1 + tint * 1.15 * tone], 2) * np.where(dark, 0.70, 1.0)[:, :, None]
-    w = 0.036
-    line = ((v / course) % 1.0 < w / course) | ((x % 1.0) < w / length)
-    soft = np.clip(0.75 + 0.5 * b.noise(0.6), 0.2, 1.0)                      # the mortar is lost here and there
-    f = np.where(line[:, :, None], 1 + (np.array([mortar, mortar * 1.12, mortar * 1.16], np.float32) - 1) * soft[:, :, None], f)
-    b.dirt *= f if m is None else 1 + (f - 1) * m[:, :, None]
+def bricks(b, m=None, course=0.20, length=0.44, tint=0.095, mortar=1.36, worn=0.75):
+    """Old brick as the original game's cities paint it (measured on five of its walls): courses that wander,
+    bricks of every length, the pale mortar lost for metres at a time, every brick its own red, orange, brown
+    or violet, and over it wide patches of soot, moss and lime. The bricks go UNDER the paint, for the LoRA to
+    paint them; only a broken trace of the mortar is laid over it again."""
+    n1, n2 = b.noise(1.7), b.noise(0.5)
+    v = b.rows() * np.ones((1, b.w), np.float32) + 0.030 * n1 + 0.014 * n2
+    u = b.cols() * np.ones((b.h, 1), np.float32) + 0.020 * b.noise(0.35)
+    y = v / course
+    j = np.floor(y).astype(int)
+    rows = int(b.H / course) + 4
+    j = np.clip(j + 1, 0, rows - 1)
+    # every course with its own cuts
+    cols = int(b.W / (length * 0.6)) + 6
+    cut = np.cumsum(b.rng.uniform(0.6, 1.4, (rows, cols)) * length, 1) - length * b.rng.uniform(1.0, 2.0, (rows, 1))
+    i, edge = np.zeros_like(j), np.full(j.shape, 9.0, np.float32)
+    for r in range(rows):
+        at = j == r
+        if at.any():
+            k = np.searchsorted(cut[r], u[at])
+            i[at] = np.clip(k, 0, cols - 1)
+            edge[at] = u[at] - cut[r][np.clip(k - 1, 0, cols - 1)]
+    pick = lambda g: g[j, i].astype(np.float32)  # noqa: E731
+    tone, warm = pick(np.clip(b.rng.normal(0, 1, (rows, cols)), -2.2, 2.2)), pick(np.clip(b.rng.normal(0, 1, (rows, cols)), -2, 2))
+    burnt = pick(b.rng.random((rows, cols))) < np.clip(0.05 + 0.16 * b.noise(1.1), 0.01, 0.30)
+    f = np.stack([1 + tint * tone + 0.04 * warm, 1 + tint * 1.2 * tone - 0.03 * warm, 1 + tint * 1.3 * tone - 0.09 * warm], 2)
+    f = np.where(burnt[:, :, None], f * np.array([0.60, 0.56, 0.62], np.float32), f)
+    line = np.maximum(np.clip(1.4 - np.abs((y % 1.0) - 0.06) * course / 0.020, 0, 1), np.clip(1.4 - np.abs(edge - 0.02) / 0.020, 0, 1))
+    keep = np.clip(0.55 + 0.9 * b.noise(1.3) + 0.5 * b.noise(0.4), 0.0, 1.0)            # where the mortar still shows
+    pale = np.array([mortar, mortar * 1.22, mortar * 1.34], np.float32)
+    under = f * (1 - (line * keep)[:, :, None]) + pale * (line * keep)[:, :, None]
+    under *= (1 - 0.30 * line * (1 - keep))[:, :, None]                                 # and where it fell out
+    # the wall as a whole: soot, moss and lime in patches metres wide
+    c1, c2, c3 = (np.clip(1.5 * b.noise(w) + 0.6 * b.noise(0.6) + z, 0, 1) for w, z in ((2.6, -0.25), (2.0, -0.45), (1.8, -0.5)))
+    for c, col in ((c1, (0.62, 0.56, 0.54)), (c2, (0.80, 0.94, 0.72)), (c3, (1.10, 1.16, 1.12))):
+        under *= 1 + worn * c[:, :, None] * (np.array(col, np.float32) - 1)
+    m3 = 1.0 if m is None else m[:, :, None]
+    b.a *= 1 + (under - 1) * m3
+    trace = (line * np.clip(keep - 0.45, 0, 1) * 0.55)[:, :, None]
+    b.dirt *= 1 + (np.array([1.22, 1.30, 1.34], np.float32) - 1) * trace * m3
 
 
 def _marble(b, q, k=0.85, width=0.05, drop=0.12):
@@ -1799,20 +1869,28 @@ def paint_barracks(name, b, opt):
 BARRACK_COLOURS = {"wall": DARK_BRICK, "corner": DARK_BRICK, "brick": DARK_BRICK, "attic": DARK_BRICK, "tiles": TILE, "quoin": GRAY, "gate": GRAY, "arms": MARBLE_WHITE,
                    "stone": MARBLE_WHITE, "flag": (214, 160, 44)}
 
-def slates(b, course=0.27, wide=0.24, k=0.16):
-    """Slates: courses with a dark lower edge, each slate its own blue, grey or brown. On the dirt's layer
-    as well, since a repaint of the whole sheet melts them together."""
-    v, u = b.rows() * np.ones((1, b.w), np.float32), b.cols() * np.ones((b.h, 1), np.float32)
-    j = np.floor(v / course).astype(int)
-    x = u / wide + 0.5 * (j % 2)
-    i = np.floor(x).astype(int)
-    rows, cols = int(b.H / course) + 3, int(b.W / wide) + 4
-    at = lambda g: g[np.clip(j, 0, rows - 1), np.clip(i, 0, cols - 1)].astype(np.float32)  # noqa: E731
-    tone, warm = at(np.clip(b.rng.normal(0, 1, (rows, cols)), -2, 2)), at(np.clip(b.rng.normal(0, 1, (rows, cols)), -2, 2))
-    b.a *= np.stack([1 + k * tone + 0.05 * warm, 1 + k * tone + 0.01 * warm, 1 + k * tone - 0.06 * warm], 2)
-    y, w = (v / course) % 1.0, 0.028
-    f = np.where(y < 0.2, 0.60, np.where(y > 0.84, 1.16, 1.0)) * np.where((x % 1.0) < w / wide, 0.72, 1.0)
-    b.dirt *= f[:, :, None]
+def slates(b, course=0.27, wide=0.24, k=0.16, moss=0.55):
+    """Old slate: courses that wander, slates of uneven width, some slipped or missing a corner, blue, grey,
+    violet and brown side by side, moss in patches. Under the paint; only the courses' lower edge goes over it."""
+    n1 = b.noise(1.4)
+    v = b.rows() * np.ones((1, b.w), np.float32) + 0.035 * n1 + 0.018 * b.noise(0.4)
+    u = b.cols() * np.ones((b.h, 1), np.float32) + 0.03 * b.noise(0.3)
+    j = np.clip(np.floor(v / course).astype(int) + 1, 0, int(b.H / course) + 3)
+    rows, cols = int(b.H / course) + 4, int(b.W / wide) + 6
+    x = u / wide + 0.5 * (j % 2) + (0.35 * b.rng.random(rows))[j]
+    i = np.clip(np.floor(x).astype(int) + 1, 0, cols - 1)
+    at = lambda g: g[j, i].astype(np.float32)  # noqa: E731
+    tone, warm = at(np.clip(b.rng.normal(0, 1, (rows, cols)), -2.2, 2.2)), at(np.clip(b.rng.normal(0, 1, (rows, cols)), -2, 2))
+    slip = at(b.rng.random((rows, cols)) < 0.12) * 0.22
+    y = np.clip((v / course) % 1.0 + slip, 0, 1)
+    k = max(k, 0.13)
+    b.a *= np.stack([1 + k * tone + 0.09 * warm, 1 + k * tone + 0.02 * warm, 1 + k * tone - 0.07 * warm], 2)
+    low, side = np.clip(1 - y / 0.24, 0, 1), ((x % 1.0) < 0.030 / wide)
+    keep = np.clip(0.8 + 0.7 * b.noise(0.9), 0.25, 1.0)
+    b.a *= ((1 - 0.50 * low * keep) * (1 + 0.16 * np.clip((y - 0.72) / 0.28, 0, 1) * keep) * np.where(side, 1 - 0.32 * keep, 1.0))[:, :, None]
+    green, rust = np.clip(1.4 * b.noise(1.9) + 0.5 * b.noise(0.5) - 0.35, 0, 1), np.clip(1.3 * b.noise(1.5) - 0.45, 0, 1)
+    b.a *= 1 + moss * green[:, :, None] * (np.array([0.80, 0.92, 0.62], np.float32) - 1) + 0.6 * rust[:, :, None] * (np.array([1.16, 1.02, 0.86], np.float32) - 1)
+    b.dirt *= (1 - 0.18 * low * keep)[:, :, None]
 
 
 def paint_chapitel(name, b, opt):
@@ -1919,7 +1997,7 @@ def _bare(name, b, opt):
 def _domes(b, name):
     """Slate laid between the ribs of a dome."""
     step = {"lead": b.W / 4, "cap": b.W / 2}[name]
-    slates(b, 0.27, 0.26, 0.07)
+    slates(b, 0.27, 0.26, 0.07, moss=0.22)
     for u in np.arange(0.0, b.W + 0.1, step):
         b.lift(b.rect(u - 0.06, -0.1, u + 0.06, b.H + 0.1), 0.04, 0.6, 0.5, 0.05)
     aged(b, ((b.H, 1.6),), None, None, 0.9)
@@ -1929,7 +2007,8 @@ def paint_puerto(name, b, opt):
     """The hermitage in the manner of the Virgen del Puerto: bare brick, pale stone frames, dark slate."""
     look = types.SimpleNamespace(plaster="cream", wall=MADRID_BRICK, door=(112, 34, 26))
     if name in ("tiles", "leadroof"):
-        slates(b, k=0.09)
+        b.a *= np.array([0.80, 0.80, 0.86], np.float32)               # JTMaston asked for a darker roof
+        slates(b, k=0.09, moss=0.22)
         aged(b, ((b.H, 2.2),), None, None, 1.0)
         b.shade(b.H, 0.7, 0.35)
     elif name in ("lead", "cap"):
@@ -1975,6 +2054,8 @@ def draw(which, size, opt, seed=7, over=4):
         b = Board(r, model.atlas.density * k, own.get(name, rest or PLASTER[opt.plaster]), np.random.default_rng(seed + i))
         b.relief, b.age = RELIEF.get(which, 1.0), AGE.get(which, 0.0)
         paint(name, b, opt)
+        if which in BRUSHED and name not in SMOOTH:
+            brushed(b, BRUSHED[which])
         at = (slice(r.y, r.y + r.h), slice(r.x, r.x + r.w))
         out[at], dirt[at], full[at] = np.clip(b.a, 0, 255), np.clip(b.dirt, 0.05, 1.6), True
     return model, bleed(out, full.copy()), bleed(dirt, full.copy())
@@ -2023,6 +2104,11 @@ AVOID = {"chapel_puerto": "cracks, ", "chapel_isidro": "bricks, cracks, ", "chap
 CONTRAST = {"chapel_puerto": 1.05, "chapel_isidro": 1.25, "chapitel": 1.05, "gate": 1.1, "station": 1.05, "station_side": 1.05, "palace": 1.05, "palace_stairs": 1.05, "barracks": 1.05}
 RELIEF = {"chapel_puerto": 0.7, "chapel_isidro": 0.8, "chapitel": 0.55, "palace": 0.45, "palace_stairs": 0.5, "barracks": 0.5, "gate": 0.75, "station": 0.5, "station_side": 0.5}                    # smooth ashlar: more would turn its hair lines into gaps
 AGE = {"gate": 1.0, "station": 0.9, "station_side": 0.9}         # the ones drawn before `aged`
+
+
+BRUSHED = {"gate": 1.0, "palace": 0.7, "palace_stairs": 0.7, "station": 0.8, "station_side": 0.8, "barracks": 0.7, "chapel": 0.8, "chapel_isidro": 0.8, "chapel_puerto": 0.7, "chapitel": 0.7}
+SMOOTH = {"arms", "mask", "clock", "crest", "shield", "tablet", "rail", "flag", "cloth", "frieze", "carved",
+          "lead", "leadroof", "cap", "zinc", "metal", "slate", "slates", "tiles", "roof", "dome", "glass", "shed", "door", "canopy"}         # carved or written: strokes would eat them
 
 
 def lora_paint(which, model, rgb, a, log=print):

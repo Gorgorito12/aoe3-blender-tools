@@ -118,6 +118,7 @@ venv/bin/python -I tests/test_studio_ui.py             # every screen in a headl
 venv/bin/python scripts/check.py --preset WHITE_HOUSE  # the add-on's game-ready checks, headless (--params, --json)
 python -I tools/build_app.py --zip                     # the studio as a program (a Python with pyinstaller and numpy)
 python -I tests/test_hc_survey.py                 # home-city inventory and move plan, plain Python
+python -I tests/test_gr2_scene.py                # home-city models: written, read back, split by the game's memory
 python -I tests/test_hc_move.py                   # the move itself: stage, edits, install and undo
 python -I tools/hc_survey.py --game <copy> --out <dir outside repo> --target "<Mod>\homecity" [--plan <civ>]
 venv/bin/python -I tests/test_reencode_textures.py   # texture re-encoding: rules, chain, carried blocks

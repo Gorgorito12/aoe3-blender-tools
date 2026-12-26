@@ -6,6 +6,10 @@ three together).
 
 ## Unreleased
 
+- `aoe3game/gr2_scene.py`: static models of several materials with the light baked in their vertices, as the pieces of
+  the game's home cities are, the clip that rocks one of them, and the split of a scene into models the game can keep
+  in memory (`spread`, `drawers`; `docs/game-formats.md`, "The pieces of a home city"). `gr2_mesh` reads indices over
+  32,767. Test: `tests/test_gr2_scene.py`.
 - `tools/make_filled_decals.py` (a form in Art utilities): the filled version of the game's selection pictures
   (circle, oval, star), in the original's size, format and line. Test: `tests/test_filled_decals.py`.
 - `check_anim`'s `stretch` (`aoe3game/skin_stretch.py`): a small piece of a human figure's skin torn away
