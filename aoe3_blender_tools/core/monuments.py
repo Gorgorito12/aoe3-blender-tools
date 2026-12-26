@@ -1282,7 +1282,7 @@ def barracks(texture=512):
             e, f = ((p[0] + (q[0] - p[0]) * v / m, p[1] + (q[1] - p[1]) * v / m) for v in (g, g + 1))
             b.facing([(*e, 0.0), (*f, 0.0), (*f, ROOF), (*e, ROOF)], [(0, 0), (2 * BAY, 0), (2 * BAY, Z3), (0, Z3)], "wall", (p[1] - q[1], q[0] - p[0], 0.0))
 
-    # the arms over the gate, and the flag
+    # the arms over the gate, and the flag's pole
     y, w = -hy - P - E, 3.5
     rows = [(3.3, 0.0), (3.3, 0.7), (2.5, 1.0), (2.1, 1.9), (1.75, 2.9), (1.1, 3.35), (0.7, 3.95)]
     line = [*rows, (0.0, 4.1), *[(-u, v) for u, v in reversed(rows)]]
@@ -1293,11 +1293,7 @@ def barracks(texture=512):
         b.face_out([(u0 * K, y, PAR - 0.05 + v0 * K), (u1 * K, y, PAR - 0.05 + v1 * K), (u1 * K, y + 0.8, PAR - 0.05 + v1 * K), (u0 * K, y + 0.8, PAR - 0.05 + v0 * K)],
                    "stone", (v1 - v0, 0.0, u0 - u1))
     b.turned(0.0, y + 1.5, [(0.13, ROOF), (0.08, PAR + 9.0), (0.2, PAR + 9.1), (0.0, PAR + 9.45)], 4, "stone")
-    wave = [(0.08, 0.0, 0.0), (1.3, 0.32, -0.06), (2.6, -0.12, -0.16), (4.0, 0.25, -0.3)]
-    for (x0, y0, z0), (x1, y1, z1) in zip(wave, wave[1:]):
-        for way in (-1.0, 1.0):
-            b.facing([(x0, y + 1.5 + y0, PAR + 6.3 + z0), (x1, y + 1.5 + y1, PAR + 6.3 + z1), (x1, y + 1.5 + y1, PAR + 8.8 + z1), (x0, y + 1.5 + y0, PAR + 8.8 + z0)],
-                     [(x0 * 0.8, 0), (x1 * 0.8, 0), (x1 * 0.8, 2.0), (x0 * 0.8, 2.0)], "flag", (0.0, way, 0.0))
+    b.attach["bone_flag_civ"] = (0.0, y + 1.5, PAR + 8.9)       # the game hangs the player's flag there
     b.attach["front"] = (0.0, -hy, 0.0)
     return fitted(b.finish({"style": "monument", "monument": "barracks"}, {}, {"size": (2 * hx, 2 * hy)}))
 
