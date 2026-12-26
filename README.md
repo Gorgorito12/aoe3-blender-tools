@@ -10,9 +10,9 @@ the art a mod already has. It has two parts:
   edges), lay out one UV atlas, paint the texture from the real measurements, check that the
   result is game-ready, and export it. Four styles so far: neoclassical, Spanish colonial,
   European timber framing and African (Sub-Saharan and Sahel, thirteen building types).
-- **AoE3 Mod Studio** (`studio/`): every tool of the repository behind one window, in English or
+- **AoE3 Mod Studio** (`studio/`): the tools of the repository behind one window, in English or
   Spanish, for modders who use neither Blender nor a terminal: the building generator with a live
-  3D preview, the exports and the test copy, the surveys, a file inspector and every other tool as
+  3D preview, the exports and the test copy, the surveys, a file inspector and most other tools as
   a form. See [The studio](#the-studio).
 
 | White House | Courthouse |
@@ -425,8 +425,8 @@ see [tools/README.md](tools/README.md).
    layout is four weights and four indices a vertex. Next: bones in a hierarchy and that layout
    in the writer; the bone weights of the packed vertex stream more than half of the units use
    (the reader opens its positions and UVs); an armature in the importer.
-7. **The studio** (in progress): every tool in one window (done: the generator with its live
-   preview, every tool as a form, the file inspector, the program build, English and Spanish, and
+7. **The studio** (in progress): the tools in one window (done: the generator with its live
+   preview, the tools as forms, the file inspector, the program build, English and Spanish, and
    screens made for repainting units, designing flags, making textures and the AI repaint by
    regions). Next: those screens with the real art of a game copy, the game export without
    Blender, the settlement composer on a map.

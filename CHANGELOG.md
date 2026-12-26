@@ -6,6 +6,10 @@ three together).
 
 ## Unreleased
 
+- `tools/hc_scene.py`: a home city of the game put together in Blender and seen from its own cameras (`aoe3game/cam.py`), with
+  the faces no camera sees. `tools/make_hc_monuments.py`: five buildings of Madrid for a home city (`core/monuments.py`).
+  Both are used from the command line.
+- The studio is optional: a new script or operator no longer needs its form there. What the studio has stays.
 - `aoe3game/gr2_scene.py`: static models of several materials with the light baked in their vertices, as the pieces of
   the game's home cities are, the clip that rocks one of them, and the split of a scene into models the game can keep
   in memory (`spread`, `drawers`; `docs/game-formats.md`, "The pieces of a home city"). `gr2_mesh` reads indices over
