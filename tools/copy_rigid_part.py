@@ -2,7 +2,9 @@
 """A rigid piece of a model copied to other places of the same model: a wagon's gun, once per loophole.
 
     python -I tools/copy_rigid_part.py --model <model.gr2> --part-bone "<bone>" --bone <bone> --name <new mesh>
-        --at "x y z yaw [bone]; ..." --out <out.gr2> [--remove "<bone>,<bone>"]
+        --at "x y z yaw [bone]; ..." --out <out.gr2> [--remove "<bone>,<bone>"] [--aim x|y|z]
+
+Without --name the copies go into the piece's own mesh.
 
 --model is uncompressed (tools/uncompress_models.py expands a compressed one). The piece is every
 triangle whose corners all hang on --part-bone, of one material. Each --at makes a copy: the piece is
@@ -11,7 +13,9 @@ its tip, the middle of its foremost end, is at x y z. With a bone's name after t
 attach point no vertex hangs on, such as a muzzle) moves to the tip and keeps its axes.
 
 The copies are one new mesh, bound whole to --bone, so they move with it in every animation, with the
-piece's own material, normals, tangents and texture coordinates. --remove takes the triangles of
+piece's own material, normals, tangents and texture coordinates. When the anim file moves the piece's
+mesh by its name (<linkcomponent>: a wagon's body that swings behind its team), leave --name out: a mesh
+of another name would stay behind in every turn. --remove takes the triangles of
 those bones out of the old mesh. Nothing else changes. The model has Y up and its front at +z, as
 the game's units.
 """
@@ -75,8 +79,21 @@ def without(data, bones):
     return data
 
 
-def copy_part(data, part_bone, bone, name, places, remove=()):
-    """The new model's bytes. places: [(x, y, z, yaw, attach bone or None)]."""
+def aimed(axis, yaw):
+    """The world axes (columns) of an attach bone whose `axis` looks along a piece turned `yaw` degrees. Of the
+    other two, y stays up, or z ahead when it is y that looks along the piece."""
+    a = np.radians(yaw)
+    along, up = np.array([np.sin(a), 0, np.cos(a)]), np.array([0, 1.0, 0])
+    if axis == "x":
+        return np.column_stack((along, up, np.cross(along, up)))
+    if axis == "y":
+        return np.column_stack((np.cross(along, np.cross(up, along)), along, np.cross(up, along)))
+    return np.column_stack((np.cross(up, along), up, along))
+
+
+def copy_part(data, part_bone, bone, name, places, remove=(), aim=None):
+    """The new model's bytes. places: [(x, y, z, yaw, attach bone or None)]; aim: the axis of the attach
+    bones that looks along their piece, None to keep the axes they had."""
     source, pos, nrm, tan, uvs, tris, material = piece(data, part_bone)
     end = tip(pos)
     P, N, T, U, F = [], [], [], [], []
@@ -87,24 +104,28 @@ def copy_part(data, part_bone, bone, name, places, remove=()):
         T.append(turned(tan, yaw))
         U.append(uvs)
     P, N, T, U, F = (np.concatenate(a) for a in (P, N, T, U, F))
+    data = without(data, remove)
     if gr2_parts.face_normals_ok(P, N, F) < 0.9:
         raise Refused("the copies' faces do not look the way their normals do")
-    data = without(data, remove)
     return with_mesh(data, source, material, bone, name, (P, N, T, U, F),
-                     [(b, (x, y, z)) for x, y, z, _yaw, b in places if b is not None]), len(tris)
+                     [(b, (x, y, z), aim and aimed(aim, yaw)) for x, y, z, yaw, b in places if b is not None]), len(tris)
 
 
 def with_mesh(data, source, material, bone, name, mesh, points=()):
-    """`data` with one more mesh, bound whole to `bone`, of the material `material` of the mesh `source`.
+    """`data` with one more mesh, bound whole to `bone`, of the material `material` of the mesh `source`; with no
+    name, the same triangles in the mesh `source` itself.
 
     mesh: positions, normals, tangents, texture coordinates and triangles, in the model's own axes.
-    points: [(bone, position)], the attach points to move, which keep their axes."""
+    points: [(bone, position, axes)], the attach points to move; axes: 3 x 3, a column each, None to keep
+    them."""
     P, N, T, U, F = mesh
+    if not name:
+        data = gr2_parts.add_to_mesh(data, source, material, bone, P, N, T, U, F)
     doc = gr2.load(data)
     root, S = gr2_edit.copy_tree(doc), schema()
     v = root.values
     old = next(m for m in v["Meshes"] if m.values.get("Name") == source)
-    if any(m.values.get("Name") == name for m in v["Meshes"]):
+    if name and any(m.values.get("Name") == name for m in v["Meshes"]):
         raise Refused(f"the model has a mesh {name!r} already")
     bones = v["Skeletons"][0].values["Bones"]
     names = [b.values.get("Name") for b in bones]
@@ -113,12 +134,17 @@ def with_mesh(data, source, material, bone, name, mesh, points=()):
     for b in [bone] + [p[0] for p in points]:
         if b not in names:
             raise Refused(f"the skeleton has no bone {b!r}")
-    for b, at in points:
+    for b, at, axes in points:
         w = world[b].copy()
         w[:3, 3] = at
+        if axes is not None:
+            w[:3, :3] = axes
         obj = bones[names.index(b)]
         obj.values["Transform"] = gr2_parts._transform(np.linalg.inv(world[names[obj.values["ParentIndex"]]]) @ w)
         obj.values["InverseWorldTransform"] = gr2_parts._iwt(w)
+
+    if not name:
+        return written(root, doc)
 
     def like(sample, spec, **values):
         """An object of the file's own type: its members can be more than the schema's (some files declare
@@ -143,6 +169,10 @@ def with_mesh(data, source, material, bone, name, mesh, points=()):
     v["TriTopologies"].append(topo)
     sample = (v["Models"][0].values["MeshBindings"] or [None])[0]
     v["Models"][0].values["MeshBindings"].append(like(sample, "ModelMeshBinding", Mesh=made))
+    return written(root, doc)
+
+
+def written(root, doc):
     out = gr2_parts.gr2_write_serialize(root, doc)
     gr2_edit.copy_tree(gr2.load(out))             # every object of the new file is read back
     return out
@@ -160,9 +190,12 @@ def parse_places(text):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    for a in ("--model", "--part-bone", "--bone", "--name", "--at", "--out"):
+    for a in ("--model", "--part-bone", "--bone", "--at", "--out"):
         ap.add_argument(a, required=True)
+    ap.add_argument("--name", help="the new mesh; without it the copies go into the piece's own mesh")
     ap.add_argument("--remove", default="")
+    ap.add_argument("--aim", choices="xyz", help="the axis of the attach bones that looks along their piece: the game "
+                    "turns what it shows there, a muzzle flash, with the bone")
     a = ap.parse_args(argv)
     if os.path.abspath(a.out) == os.path.abspath(a.model):
         ap.error("--out is the model itself: name another file")
@@ -171,13 +204,13 @@ def main(argv=None):
             data = f.read()
         places = parse_places(a.at)
         out, tris = copy_part(data, a.part_bone, a.bone, a.name, places,
-                              [b.strip() for b in a.remove.split(",") if b.strip()])
-    except (gr2.Compressed, gr2.Gr2Error, ValueError, OSError) as e:
+                              [b.strip() for b in a.remove.split(",") if b.strip()], a.aim)
+    except (gr2.Compressed, gr2.Gr2Error, KeyError, ValueError, OSError) as e:
         print(f"refused: {e}", file=sys.stderr)
         return 2
     with open(a.out, "wb") as f:
         f.write(out)
-    print(f"{a.name}: {len(places)} copies of {tris} triangles on {a.bone} -> {a.out} ({len(out)} bytes)")
+    print(f"{a.name or 'in the same mesh'}: {len(places)} copies of {tris} triangles on {a.bone} -> {a.out} ({len(out)} bytes)")
     return 0
 
 

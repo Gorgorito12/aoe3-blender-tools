@@ -8,7 +8,8 @@
 wall it is cut in, in the model's own axes (Y up, front at +z). The board covers it with --margin to
 spare on every side and stands --thick in front of the wall. Its texture is the wall's own, carried
 on from the four corners of the opening, so the planks go across it. The boards are one new mesh of
-10 triangles each, bound whole to --bone. Nothing else changes.
+10 triangles each, bound whole to --bone; without --name they go into --mesh itself, as they must when
+the anim file moves that mesh by its name (<linkcomponent>). Nothing else changes.
 """
 import argparse
 import os
@@ -94,8 +95,9 @@ def parse_openings(text):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    for a in ("--model", "--mesh", "--bone", "--name", "--at", "--out"):
+    for a in ("--model", "--mesh", "--bone", "--at", "--out"):
         ap.add_argument(a, required=True)
+    ap.add_argument("--name", help="the new mesh; without it the boards go into --mesh itself")
     ap.add_argument("--margin", type=float, default=0.03)
     ap.add_argument("--thick", type=float, default=0.03)
     a = ap.parse_args(argv)
@@ -106,12 +108,12 @@ def main(argv=None):
             data = f.read()
         places = parse_openings(a.at)
         out = covered(data, a.mesh, a.bone, a.name, places, a.margin, a.thick)
-    except (gr2.Compressed, gr2.Gr2Error, ValueError, OSError) as e:
+    except (gr2.Compressed, gr2.Gr2Error, KeyError, ValueError, OSError) as e:
         print(f"refused: {e}", file=sys.stderr)
         return 2
     with open(a.out, "wb") as f:
         f.write(out)
-    print(f"{a.name}: {len(places)} boards of 10 triangles on {a.bone} -> {a.out} ({len(out)} bytes)")
+    print(f"{a.name or 'in the same mesh'}: {len(places)} boards of 10 triangles on {a.bone} -> {a.out} ({len(out)} bytes)")
     return 0
 
 

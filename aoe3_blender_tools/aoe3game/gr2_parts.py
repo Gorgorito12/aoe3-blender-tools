@@ -28,7 +28,8 @@ import struct
 import numpy as np
 
 from . import gr2, gr2_edit, gr2_mesh
-from .gr2_types import schema
+from .gr2 import NORMAL_UINT8, REAL32, UINT8
+from .gr2_types import Spec, schema
 from .gr2_write import IDENTITY_TRANSFORM, Flat, W, serialize
 
 NORMAL_BIAS = 63.5          # a packed normal byte b stands for (b - 63.5) / 63.5
@@ -212,6 +213,89 @@ def cut_triangles(data, mesh_name, keep):
             ok = old[(old >= 0) & (old < len(keep))]
             new = [int(new_index[i]) for i in ok if keep[i]]
             b.values["TriangleIndices"] = Flat(ti.spec, struct.pack(f"<{len(new)}i", *new), len(new)) if new else None
+    return gr2_write_serialize(root, doc)
+
+
+PLAIN = [("Position", REAL32, "<f4", 3), ("BoneWeights", NORMAL_UINT8, "u1", 4), ("BoneIndices", UINT8, "u1", 4),
+         ("Normal", REAL32, "<f4", 3), ("Tangent", REAL32, "<f4", 3), ("TextureCoordinates0", REAL32, "<f4", 2)]
+
+
+def _plain_vertices(vs, bone, positions, normals, tangents, uvs):
+    """The vertices of the array `vs`, then the given ones bound whole to the bone binding `bone`, as a
+    plain skinned array (PLAIN: the layout of the game's other unit meshes). `vs` is a packed stream or an
+    array of that same layout; None for any other. A packed stream with other contents is not drawn at all
+    in the game: a word of its header checks them, and how is not known."""
+    row = np.dtype([(name, kind, n) for name, _t, kind, n in PLAIN])
+    spec = Spec("VertexPWNTT", [(t, name, None, n) for name, t, _k, n in PLAIN])
+    new = np.zeros(len(positions), row)
+    new["Position"], new["Normal"], new["Tangent"], new["TextureCoordinates0"] = positions, normals, tangents, uvs
+    new["BoneWeights"][:, 0], new["BoneIndices"][:, 0] = 255, bone
+    names = [m[1] for m in vs.spec.members]
+    if names == [p[0] for p in PLAIN] and len(vs.raw) == vs.count * row.itemsize:
+        return Flat(vs.spec, vs.raw + new.tobytes(), vs.count + len(new))
+    if names != ["FD"]:
+        return None
+    old_p, old_uv = gr2_mesh.packed(vs.raw)
+    bones, weights = gr2_mesh.packed_skin(vs.raw)
+    old = np.zeros(len(old_p), row)
+    old["Position"], old["TextureCoordinates0"] = old_p, old_uv
+    old["Normal"], old["Tangent"] = packed_normals(vs.raw), packed_normals(vs.raw, tangents=True)
+    second = np.where(bones[:, 1] >= 0, np.rint(255 * weights[:, 1]), 0).astype(np.int64)
+    old["BoneWeights"][:, 0], old["BoneWeights"][:, 1] = 255 - second, second      # they add up to 255
+    old["BoneIndices"][:, :2] = np.maximum(bones, 0)
+    return Flat(spec, old.tobytes() + new.tobytes(), len(old) + len(new))
+
+
+def add_to_mesh(data, mesh_name, material, bone, positions, normals, tangents, uvs, triangles):
+    """The bytes of `data` (an uncompressed model) with vertices and triangles added to the mesh
+    `mesh_name` itself, bound whole to `bone` (one of its bindings), in the material group
+    `material`. A piece in a mesh of its own does not follow a mesh the anim file moves by name
+    (<linkcomponent>, a wagon's body that swings behind its team): in the mesh it does. KeyError for a
+    missing mesh or bone; ValueError for a mesh of another vertex layout or with no such group. The mesh is
+    written in the plain layout (_plain_vertices); no vertex already there changes its number."""
+    doc = gr2.load(data)
+    root = gr2_edit.copy_tree(doc)
+    mesh = next((m for m in root.values.get("Meshes") or [] if m is not None and m.values.get("Name") == mesh_name),
+                None)
+    if mesh is None:
+        raise KeyError(f"no mesh {mesh_name!r}")
+    names = [b.values.get("BoneName") for b in mesh.values.get("BoneBindings") or []]
+    if bone not in names:
+        raise KeyError(f"no vertex of {mesh_name!r} can hang on {bone!r}")
+    vd, topo = mesh.values["PrimaryVertexData"], mesh.values["PrimaryTopology"]
+    vs, idx, groups = vd.values["Vertices"], topo.values.get("Indices16"), topo.values.get("Groups")
+    made = _plain_vertices(vs, names.index(bone), positions, normals, tangents, uvs)
+    if made is None or not isinstance(idx, Flat) or not isinstance(groups, Flat):
+        raise ValueError(f"the vertices or triangles of {mesh_name!r} have a layout this does not write")
+    first_new = made.count - len(positions)
+    tris = np.asarray(triangles, np.int64) + first_new
+    if tris.max() > 0xFFFF:
+        raise ValueError(f"{mesh_name!r} would have more vertices than its triangles can number")
+    vd.values["Vertices"] = made
+    old = np.frombuffer(idx.raw, "<u2").reshape(-1, 3)
+    rows = [struct.unpack_from("<3i", groups.raw, 12 * i) for i in range(groups.count)]
+    if material not in [r[0] for r in rows]:
+        raise ValueError(f"{mesh_name!r} has no triangles of its material {material}")
+    order, recounted, done = [], [], False
+    for mat, first, count in rows:                         # each group stays whole, the new triangles at its end
+        part = [old[first:first + count]]
+        if mat == material and not done:
+            part, done = part + [tris], True
+        part = np.concatenate(part)
+        recounted.append((mat, sum(map(len, order)), len(part)))
+        order.append(part)
+    flat = np.concatenate(order).astype("<u2")
+    topo.values["Indices16"] = Flat(idx.spec, flat.tobytes(), flat.size)
+    topo.values["Groups"] = Flat(groups.spec, b"".join(struct.pack("<3i", *r) for r in recounted), len(recounted))
+    for name in ("SideToNeighborMap", "BonesForTriangle", "TriangleToBoneIndices"):     # as in cut_triangles
+        if isinstance(topo.values.get(name), Flat) and topo.values[name].count:
+            topo.values[name] = None
+    b = mesh.values["BoneBindings"][names.index(bone)]
+    skel = next(x for x in root.values["Skeletons"][0].values["Bones"] if x.values.get("Name") == bone)
+    to_bone = np.asarray(skel.values["InverseWorldTransform"], np.float64).reshape(4, 4)
+    local = (np.c_[positions, np.ones(len(positions))] @ to_bone)[:, :3]
+    b.values["OBBMin"] = tuple(np.minimum(b.values["OBBMin"], local.min(0)).tolist())
+    b.values["OBBMax"] = tuple(np.maximum(b.values["OBBMax"], local.max(0)).tolist())
     return gr2_write_serialize(root, doc)
 
 

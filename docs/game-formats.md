@@ -140,6 +140,11 @@ of plain meshes. `gr2_mesh.packed` reads it.
 - **The stream must start 16-byte aligned** (**seen in game**, 2026-11-23: a model written with it at a
   4-byte offset was not drawn; the stock files give it a section of its own aligned to 16).
   `gr2_write.serialize` aligns it and its section.
+- **A stream whose contents were changed is not drawn** (**seen in game**, 2026-12-27: a wagon with 64
+  triangles added to its packed mesh showed only its horse, also with a CRC-32 of the stream in the header's
+  third word). That word probably checks the contents; how is not known. `gr2_parts.add_to_mesh` writes such
+  a mesh in the plain skinned layout instead (Position, BoneWeights, BoneIndices, Normal, Tangent,
+  TextureCoordinates0), which the game draws the same.
 - A plain unit mesh without tangents drew far too bright under the bump shaders (seen in game):
   `gr2_parts.rigid_model` writes the source's tangents (VertexPNTT, as the stock Gatling's magazine).
 
@@ -661,6 +666,11 @@ compiled (`.xml.xmb`, plain `X1`, inside the art archives); mods ship plain XML.
   far behind. Judge the angle at a normal frame rate: at 1000 frames a second it hardly bends. The game keeps the sections of the component the unit is
   **created** with (the first of ours) and never those of the one an anim switches to: put them there, and
   give the meshes names no other model of the unit has, or that one bends too.
+  A piece added to such a model in a mesh of another name does **not** follow (seen in game 2026-12-27: a
+  wagon's side guns stayed behind in every turn and lay beside the wreck): put it in the linked mesh itself.
+- **Effects at a bone**: the game places a muzzle flash with the bone's own axes, and its weapon particles
+  leave along the bone's **y**, starting at the `initialdistance` of their `.particle` file (seen in game
+  2026-12-27: 1.15 to 1.5 m for the musket's, 0 to 0.3 m for the pistol's). With y up, the flame goes up.
 - A **prop** (measured on `nuggets\bear_campsite`, `objects\el_dorado`, `nuggets\abandoned_cabin`):
   no construction stages, no submodel, no BuildingCompletion; one component with the model and
   a decal (a ground texture or the selection square), one `Idle` anim; a death model and a `Death`
