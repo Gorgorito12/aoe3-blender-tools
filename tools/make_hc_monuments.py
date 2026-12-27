@@ -10,6 +10,7 @@ Writes <name>_base.png (the drawing, at twice --size), <name>_ai.png (the paint,
 photograph is used as a texture.
 """
 import argparse
+import contextlib
 import math
 import os
 import sys
@@ -874,7 +875,7 @@ def paint_station(name, b, opt):
             glazing(b, X + c - 0.74, 5.35, X + c + 0.74, 9.09, 4, 6, arch=True)
         band = b.rect(-0.1, 9.62, U + 0.1, 10.5)
         b.lift(band, 0.04, 0.5, 0.35, 0.06)
-        b.ink(b.text(["ESTACION DEL NORTE"], X, 10.05, 0.50, 0.5), (0.24, 0.22, 0.20))
+        b.ink(b.text([STATION_NAME], X, 10.05, 0.50, 0.5), (0.24, 0.22, 0.20))
     elif name == "pier":
         q = b.rect(0.28, 5.7, U - 0.28, 9.8)
         b.lift(q, 0.05, 0.7, 0.0)
@@ -1121,7 +1122,7 @@ def paint_side(name, b, opt):
         b.weather(0.06)
         q = b.rect(X - 3.6, 0.22, X + 3.6, 0.98)
         b.sink(q, 0.03, 0.5)
-        b.ink(b.text(["ESTACION DEL NORTE"], X, 0.60, 0.52, 0.5), (0.30, 0.27, 0.24))
+        b.ink(b.text([STATION_NAME], X, 0.60, 0.52, 0.5), (0.30, 0.27, 0.24))
         b.lift(b.rect(-0.1, 1.05, U + 0.1, 1.2), 0.04, 0.6, 0.4, 0.06)
         c = Carving(b)
         for s in (-1, 1):                    # leaves and scrolls that carry the clock
@@ -2183,12 +2184,292 @@ def paint_isidro(name, b, opt):
         paint_chapel(name, b, look)
 
 
+# --------------------------------------------------------------------------------------------------
+# other looks of the station and the barracks: the same shapes, another sheet
+
+STATION_NAME = "ESTACION DEL NORTE"
+ORANGE, ROUGE, BROWN, DARK_ZINC, DARK_SLATE = (186, 116, 70), (150, 78, 54), (92, 60, 42), (86, 88, 90), (84, 82, 79)
+OLD_BRICK, WHITISH, GRANITE_GREY = (178, 122, 98), (190, 183, 164), (168, 163, 150)
+
+
+@contextlib.contextmanager
+def _dressed(**colours):
+    """The painters of a building with some of this module's colours (or its name) changed for a while."""
+    old = {k: globals()[k] for k in colours}
+    globals().update(colours)
+    try:
+        yield
+    finally:
+        globals().update(old)
+
+
+def _blocks_on(b, m, *how):
+    """`_ashlar` on `m` alone: its joints stop at the windows."""
+    a, dirt = b.a.copy(), b.dirt.copy()
+    _ashlar(b, np.ones_like(m), *how)
+    b.a, b.dirt = a + (b.a - a) * m[:, :, None], dirt + (b.dirt - dirt) * m[:, :, None]
+
+
+def _tint(b, m, old, new):
+    """`m` from one colour to another, its light and shade kept."""
+    b.mul(m, np.array(new, np.float32) / np.array(old, np.float32))
+
+
+def _piping(b, u, v0, v1, w, wall, colour):
+    """A thick round moulding that goes down the wall like a column, with its foot, collars and head."""
+    m = b.rect(u - w / 2, v0, u + w / 2, v1)
+    _clear(b, m)
+    b.mix(m, colour)
+    x = np.clip((b.cols() - u) / (w / 2), -1, 1)
+    b.a *= (1 + m * (0.42 * np.sqrt(np.clip(1 - (x + 0.35) ** 2 / 1.9, 0, 1)) - 0.26 - 0.16 * np.clip(x, 0, 1)))[:, :, None]
+    b.lift(m, 0.04, 0.5, 0.5, 0.10)
+    for v, h in ((v0 + 0.25, 0.5), (4.45, 0.22), (5.15, 0.22), (v1 - 0.2, 0.4)):
+        if v0 < v < v1:
+            q = b.rect(u - w * 0.68, v - h / 2, u + w * 0.68, v + h / 2)
+            _clear(b, q)
+            b.mix(q, tuple(1.12 * c for c in colour))
+            b.lift(q, 0.04, 0.7, 0.5, 0.08)
+
+
+def _zinc_sheets(b, wide=0.62, long=1.7):
+    """Dark zinc in sheets: standing seams down the slope, a lap here and there, rain and a pale bloom."""
+    u, v = b.cols() * np.ones((b.h, 1), np.float32), b.rows() * np.ones((1, b.w), np.float32)
+    n = max(1, round(b.W / wide))
+    x = u / (b.W / n)
+    i = np.clip(np.floor(x).astype(int), 0, n - 1)
+    x = x - np.floor(x)
+    y = v / long + b.rng.random(n).astype(np.float32)[i]
+    j = np.floor(y).astype(int)
+    tone = np.clip(b.rng.normal(0, 1, (int(b.H / long) + 4, n)), -2, 2).astype(np.float32)
+    b.a *= (1 + 0.07 * tone[np.clip(j, 0, tone.shape[0] - 1), i])[:, :, None]
+    seam_, lap = np.exp(-(((x + 0.5) % 1.0 - 0.5) * (b.W / n) / 0.045) ** 2), np.exp(-((y - j) * long / 0.03) ** 2)
+    b.a *= (1 + 0.42 * np.roll(seam_, -1, 1) - 0.46 * np.roll(seam_, max(1, round(0.05 * b.d)), 1) - 0.24 * lap)[:, :, None]
+    b.weather(0.12, -0.2)
+    b.mix(np.clip(b.noise(0.3, 1.8) * 0.8 + b.noise(0.7) * 0.5 - 0.35, 0, 1), (138, 142, 144), 0.35)
+    aged(b, ((b.H, 2.2),), None, None, 0.8)
+
+
+def _station_look(which, name, b, opt):
+    """The station as another of Madrid's: "mediodia", maroon and orange brick under dark zinc, or "delicias",
+    orange blocks between brown piping under dark slate."""
+    south = which == "mediodia"
+    wall, trim, frame = (ROUGE, ORANGE, (176, 150, 116)) if south else (ORANGE, BROWN, BROWN)
+    U, H = b.W, b.H
+    if name in ("slate", "zinc", "cap"):
+        _zinc_sheets(b) if south or name != "slate" else slates(b, 0.27, 0.26, 0.09, moss=0.25)
+        if not south and name == "slate":
+            aged(b, ((H, 2.4),), None, None, 0.9)
+        return
+    colours = dict(CREAM=trim, FRAME=frame, STATION_NAME="ESTACION DEL MEDIODIA" if south else "ESTACION DE DELICIAS")
+    walls = name in ("bay", "middle", "pier", "tower")
+    if walls:
+        k = Board(types.SimpleNamespace(w=b.w, h=b.h, world_w=b.W, world_h=b.H), b.d, (0, 0, 0), np.random.default_rng(1))
+        with _dressed(**{**colours, "OLIVE": (0, 0, 0)}):
+            paint_station(name, k, opt)
+        bare = (k.a.max(2) < 3).astype(np.float32)
+        X = U / 2
+        raised = [b.rect(-0.1, 4.45, U + 0.1, 5.15)]                  # what stands proud of the wall, in the other colour
+        if name == "bay":
+            raised.append(b.rect(0.45, 5.25, U - 0.45, 9.95))
+        elif name == "middle":
+            raised += [b.arch(X + c, 0.92, 5.2, 8.35) for c in (-2.5, 0.0, 2.5)] + [b.rect(-0.1, 9.62, U + 0.1, 10.5)]
+        elif name == "tower":
+            raised.append(b.arch(X, 1.22, 5.25, 8.45))
+        else:
+            raised.append(b.rect(0.28, 5.7, U - 0.28, 9.8))
+        raised = np.clip(sum(raised), 0, 1) * bare
+        with _dressed(**{**colours, "OLIVE": trim if south else wall}):
+            paint_station(name, b, opt)
+        low = b.rect(-0.1, -0.1, U + 0.1, 4.45) * bare
+        up = bare * (1 - np.clip(low + raised, 0, 1))
+        _tint(b, raised, wall, trim)
+        if south:
+            _blocks_on(b, low, 0.0, 4.45, 0.62, 1.25)
+            bricks(b, up)
+            for u in ((0.0, U) if name in ("tower", "pier") else ()):       # orange blocks at the corners
+                for j in range(int((H - 5.15) / 0.45)):
+                    w = 0.62 if j % 2 else 0.42
+                    q = b.rect(u - w, 5.15 + j * 0.45, u + w, 5.6 + j * 0.45 - 0.03) * bare
+                    b.mix(q, trim, 0.85)
+                    b.lift(q, 0.03, 0.5, 0.25, 0.04)
+        else:
+            _blocks_on(b, np.clip(low + up, 0, 1), 0.0, H, 0.46, 0.95)
+            for u, w in {"bay": ((0.17, 0.34), (U - 0.17, 0.34)), "pier": ((X, 0.72),), "tower": ((0.2, 0.4), (U - 0.2, 0.4)),
+                         "middle": ((0.22, 0.44), (X - 1.25, 0.36), (X + 1.25, 0.36), (U - 0.22, 0.44))}[name]:
+                _piping(b, u, 0.0, 9.55, w, bare, BROWN)
+        aged(b, ((H, 3.0), (4.45, 2.0)), 0.0, None, 0.9)
+        return
+    with _dressed(**colours):
+        paint_station(name, b, opt)
+    if south and name in ("parapet", "drum_a", "drum_b"):
+        bricks(b, (np.abs(b.a[:, :, 0] - b.a[:, :, 2] - (wall[0] - wall[2])) < 60).astype(np.float32), tint=0.07)
+
+
+def _side_look(which, name, b, opt):
+    """The station's low wing in the same two manners."""
+    south = which == "mediodia"
+    wall, trim, frame = (ROUGE, ORANGE, (176, 150, 116)) if south else (ORANGE, BROWN, BROWN)
+    if name in ("tiles", "zinc"):
+        _zinc_sheets(b) if south else slates(b, 0.27, 0.26, 0.09, moss=0.25)
+        aged(b, ((b.H, 2.0),), None, None, 0.8)
+        return
+    colours = dict(WHITE=trim, FRAME=frame, GREY=tuple(0.8 * c for c in trim), STATION_NAME="ESTACION DEL MEDIODIA" if south else "ESTACION DE DELICIAS")
+    if name == "bay":
+        k = Board(types.SimpleNamespace(w=b.w, h=b.h, world_w=b.W, world_h=b.H), b.d, (0, 0, 0), np.random.default_rng(1))
+        with _dressed(**colours):
+            paint_side(name, k, opt)
+            paint_side(name, b, opt)
+        bare = (k.a.max(2) < 3).astype(np.float32)
+        bricks(b, bare) if south else _blocks_on(b, bare, 0.6, b.H, 0.46, 0.95)
+        aged(b, ((b.H, 2.4), (4.22, 1.6)), 0.0, None, 0.8)
+        return
+    with _dressed(**colours):
+        paint_side(name, b, opt)
+    if name == "pilaster" and not south:
+        _piping(b, b.W / 2, 0.0, b.H, b.W * 0.8, None, BROWN)
+
+
+def paint_mediodia(name, b, opt):
+    _station_look("mediodia", name, b, opt)
+
+
+def paint_delicias(name, b, opt):
+    _station_look("delicias", name, b, opt)
+
+
+def paint_side_mediodia(name, b, opt):
+    _side_look("mediodia", name, b, opt)
+
+
+def paint_side_delicias(name, b, opt):
+    _side_look("delicias", name, b, opt)
+
+
+def _brick_relief(b, m, k=1.10, drop=0.07):
+    """A band, a frame or a pilaster of the wall's own bricks, standing proud of it."""
+    b.mul(m, k)
+    b.lift(m, 0.05, 0.8, 0.7, drop)
+
+
+def paint_monteleon(name, b, opt):
+    """The barracks in the manner of the palace of Monteleon: worn bare brick with its reliefs in the same
+    brick, on a base of whitish blocks; a doorway of carved granite; old tiles."""
+    U, H = b.W, b.H
+    X = U / 2
+    if name in ("wall", "corner"):
+        low = b.rect(-0.1, 0.0, U + 0.1, 1.35)
+        aged(b, ((H - 0.5, 3.6), (9.8, 2.6), (5.0, 2.4)), None, None, 1.25)
+        bricks(b, 1 - low, tint=0.08, mortar=1.18, worn=0.9)
+        b.mix(np.clip(b.noise(1.5) * 0.9 + b.noise(0.4) * 0.6 - 0.62, 0, 1) * (1 - low), (196, 170, 138), 0.55)      # what is left of a wash of lime
+        b.mix(low, WHITISH, 0.95)
+        _blocks_on(b, low, 0.0, 1.35, 0.45, 0.85)
+        b.lift(low, 0.05, 0.6, 0.0)
+        bays = max(1, round(U / 3.4))
+        for i in range(bays + 1):                                  # flat pilasters between the bays
+            _brick_relief(b, b.rect(i * 3.4 - 0.26, 1.35, i * 3.4 + 0.26, H - 0.5), 1.08)
+        for v0, v1 in ((4.95, 5.12), (5.12, 5.36), (9.75, 9.90), (9.90, 10.1), (H - 0.62, H - 0.4), (H - 0.4, H + 0.1)):
+            _brick_relief(b, b.rect(-0.1, v0, U + 0.1, v1), 1.06)
+        rooms = (("half", "curtains", "shutters"), ("curtains", "half", "curtains")) if name == "wall" else (("shutters", "curtains", "half"),)
+        for i, inside in enumerate(rooms):
+            c = 3.4 * (i + 0.5)
+            for (v0, v1), room in zip(((1.75, 3.95), (6.3, 8.6), (10.95, 13.25)), inside):
+                _brick_relief(b, b.rect(c - 0.92, v0 - 0.30, c + 0.92, v1 + 0.62), 1.08)
+                with _dressed(PALE=(182, 128, 98)):
+                    _framed(b, c, 0.55, v0, v1, 0.15, None, (2, 4), room)
+                for a in np.arange(-0.86, 0.87, 0.145):               # the flat arch of bricks on end
+                    seam(b, [(c + a, v1 + 0.17), (c + a * 1.12, v1 + 0.58)], 0.62, 0.022)
+                b.lift(b.rect(c - 1.0, v0 - 0.36, c + 1.0, v0 - 0.16), 0.04, 0.8, 0.7, 0.1)
+        b.grime(0.0, 1.2, 0.42, MOSS)
+        b.shade(H - 0.5, 0.7, 0.32)
+        b.shade(9.8, 0.35, 0.2)
+        b.shade(5.0, 0.35, 0.2)
+    elif name == "quoin":
+        aged(b, ((H - 0.5, 4.0), (9.8, 2.0), (5.0, 2.4)), 0.0, None, 1.0)
+        bricks(b, 1 - b.rect(-0.1, 0, U + 0.1, 1.35), tint=0.08, mortar=1.18, worn=0.9)
+        low = b.rect(-0.1, 0.0, U + 0.1, 1.35)
+        b.mix(low, WHITISH, 0.95)
+        _blocks_on(b, low, 0.0, 1.35, 0.45, 0.85)
+        for j in range(int((H - 1.35) / 0.9)):                      # toothed corners of brick
+            _brick_relief(b, b.rect(-0.1 if j % 2 else 0.22, 1.35 + j * 0.9, U + 0.1 if j % 2 else U - 0.22, 2.2 + j * 0.9), 1.09, 0.08)
+        b.shade(H - 0.5, 0.8, 0.5)
+    elif name == "gate":
+        aged(b, ((5.0, 2.2),), 0.0, (0.5, 0.9), 0.9)
+        door = b.rect(X - 0.98, 0.0, X + 0.98, 3.25)
+        for j in range(8):                                        # jambs of blocks, one long, one short
+            for s in (-1, 1):
+                w = 0.62 if j % 2 == 0 else 0.46
+                q = b.rect(X + s * 0.98 - (w if s < 0 else 0), j * 0.41, X + s * 0.98 + (w if s > 0 else 0), j * 0.41 + 0.37)
+                b.mul(q, 1.08)
+                b.lift(q, 0.06, 1.0, 0.7, 0.08)
+        for a in np.arange(-4, 5):                                 # the lintel's wedges
+            q = b.poly([(X + a * 0.33 - 0.15, 3.28), (X + a * 0.33 + 0.15, 3.28), (X + a * 0.37 + 0.165, 3.86), (X + a * 0.37 - 0.165, 3.86)])
+            b.mul(q, 1.06)
+            b.lift(q, 0.05, 0.9, 0.6, 0.06)
+        _clear(b, door)
+        b.mix(door, (102, 40, 32))
+        for s in (0, 1):
+            for v0, v1 in ((0.2, 0.95), (1.08, 1.95), (2.08, 3.05)):
+                q = b.rect(X - 0.9 + s * 0.93, v0, X - 0.03 + s * 0.93, v1)
+                b.lift(q, 0.05, 0.9, 0.5, 0.05)
+                b.sink(b.rect(X - 0.8 + s * 0.93, v0 + 0.1, X - 0.13 + s * 0.93, v1 - 0.1), 0.04, 0.7)
+        b.mul(b.line([(X, 0.0), (X, 3.25)], 0.05), 0.4)
+        b.shade_box(door, 3.25, 0.8, 0.55)
+        b.sink(door, 0.10, 0.9)
+        c = Carving(b)
+        for s in (-1, 1):
+            c.scroll(X + s * 1.30, 4.32, 0.27, -s, 1.5, 90)
+            c.leaf(X + s * 1.32, 4.05, 0.62, 262 if s > 0 else 278, 0.17, s * 0.3, 3)
+            c.scroll(X + s * 0.62, 4.24, 0.22, s, 1.5, 90)
+            c.leaf(X + s * 0.32, 4.02, 0.55, 40 if s > 0 else 140, 0.15, -s * 0.5, 3)
+        c.add(b.oval(X, 4.12, 0.22, 0.30), 0.15, 0.12)                # the mask on the key
+        c.light()
+        for v0, v1 in ((4.62, 4.80), (4.80, 5.05), (5.05, H + 0.1)):
+            q = b.rect(-0.1, v0, U + 0.1, v1)
+            b.mul(q, 1.08)
+            b.lift(q, 0.05, 0.9, 0.7, 0.12)
+    elif name == "attic":
+        aged(b, ((1.72, 1.2), (2.7, 0.9)), None, None)
+        bricks(b, None, tint=0.08, mortar=1.18, worn=0.9)
+        for v0, v1 in ((0.0, 0.3), (0.92, 1.22), (1.22, 1.62), (2.66, H + 0.1)):
+            _brick_relief(b, b.rect(-0.1, v0, U + 0.1, v1), 1.10)
+        for x in np.arange(0.2, U, 0.46):                          # a row of bricks set as teeth
+            _brick_relief(b, b.rect(x, 0.44, x + 0.23, 0.84), 1.12, 0.08)
+        for x in np.arange(1.0, U + 0.1, 3.4):
+            _brick_relief(b, b.rect(x - 0.24, 1.66, x + 0.24, 2.72), 1.08)
+    elif name == "tiles":
+        pantiles(b, moss=0.8)
+        b.mix(np.clip(b.noise(1.2) + 0.7 * b.noise(0.3) - 0.45, 0, 1), (164, 138, 106), 0.35)
+        aged(b, ((H, 3.0),), None, None, 1.2)
+    elif name == "brick":
+        aged(b, ((H, 2.0),), None, None)
+        bricks(b, tint=0.08, mortar=1.18, worn=0.9)
+    elif name == "arms":
+        with _dressed(PALE=GRANITE_GREY):
+            paint_palace("arms", b, opt)
+    else:
+        paint_barracks(name, b, opt)
+
+
+MEDIODIA_COLOURS = {**{k: ORANGE for k in ("entab", "block", "arch", "stone", "shield", "lunette", "clock", "reveal")},
+                    **{k: ROUGE for k in ("bay", "middle", "pier", "tower", "parapet", "drum_a", "drum_b")}, **{k: DARK_ZINC for k in ("slate", "zinc", "cap")}, "rust": RUST, "marble": MARBLE, "canopy": RUST}
+DELICIAS_COLOURS = {**{k: BROWN for k in ("entab", "block", "arch", "stone", "shield", "reveal", "clock", "lunette")},
+                    **{k: ORANGE for k in ("bay", "middle", "pier", "tower", "parapet", "drum_a", "drum_b")}, **{k: DARK_SLATE for k in ("slate", "zinc", "cap")}, "rust": BROWN, "marble": BROWN, "canopy": BROWN}
+MEDIODIA_SIDE = {"bay": ROUGE, "attic": ROUGE, "tiles": DARK_ZINC, "zinc": DARK_ZINC, "canopy": RUST}
+DELICIAS_SIDE = {"bay": ORANGE, "crest": ORANGE, "dormer": ORANGE, "attic": ORANGE, "tiles": DARK_SLATE, "zinc": DARK_SLATE, "canopy": BROWN}
+MONTELEON_COLOURS = {**{k: OLD_BRICK for k in ("wall", "corner", "quoin", "brick", "attic")}, "tiles": TILE, "gate": GRANITE_GREY, "arms": GRANITE_GREY, "stone": GRANITE_GREY, "flag": (214, 160, 44)}
+
+
 BUILDINGS = {"chapel_puerto": (monuments.chapel, paint_puerto), "chapel_isidro": (monuments.chapel, paint_isidro),
              "chapitel": (monuments.chapitel, paint_chapitel), "barracks": (monuments.barracks, paint_barracks), "gate": (monuments.gate, paint_gate), "chapel": (monuments.chapel, paint_chapel),
              "station": (lambda size: monuments.station(size, bay=3.2), paint_station), "station_side": (monuments.station_side, paint_side),
+             "station_mediodia": (lambda size: monuments.station(size, bay=3.2), paint_mediodia), "station_delicias": (lambda size: monuments.station(size, bay=3.2), paint_delicias),
+             "side_mediodia": (monuments.station_side, paint_side_mediodia), "side_delicias": (monuments.station_side, paint_side_delicias),
+             "barracks_monteleon": (monuments.barracks, paint_monteleon),
              "palace": (monuments.palace, paint_palace), "palace_stairs": (monuments.palace_stairs, paint_palace_stairs)}
 COLOURS = {"chapel_puerto": (PUERTO_COLOURS, MADRID_BRICK), "chapel_isidro": (ISIDRO_COLOURS, (206, 201, 186)), "chapitel": (CHAPITEL_COLOURS, None), "gate": (GATE_COLOURS, (176, 167, 145)), "chapel": (CHAPEL_COLOURS, None), "station": (STATION_COLOURS, CREAM), "station_side": (SIDE_COLOURS, WHITE),
-           "palace": (PALACE_COLOURS, LIMESTONE), "palace_stairs": (STAIR_COLOURS, STONE), "barracks": (BARRACK_COLOURS, None)}
+           "palace": (PALACE_COLOURS, LIMESTONE), "palace_stairs": (STAIR_COLOURS, STONE), "barracks": (BARRACK_COLOURS, None),
+           "station_mediodia": (MEDIODIA_COLOURS, ORANGE), "station_delicias": (DELICIAS_COLOURS, BROWN), "side_mediodia": (MEDIODIA_SIDE, ORANGE), "side_delicias": (DELICIAS_SIDE, BROWN),
+           "barracks_monteleon": (MONTELEON_COLOURS, OLD_BRICK)}
 
 
 def draw(which, size, opt, seed=7, over=4):
@@ -2265,6 +2546,25 @@ SMOOTH = {"arms", "mask", "clock", "crest", "shield", "tablet", "rail", "flag", 
           "lead", "leadroof", "cap", "zinc", "metal", "slate", "slates", "tiles", "roof", "dome", "glass", "shed", "door", "canopy"}         # carved or written: strokes would eat them
 
 
+SHEETS.update(
+    station_mediodia="a western european building for a strategy game, old weathered maroon brick facade with orange terracotta stone blocks around tall barred windows, rain stains, "
+                     "dark grey zinc roof with seams, maroon and orange and dark grey colours",
+    station_delicias="a western european building for a strategy game, old weathered orange terracotta block wall with thick dark brown columns between tall windows with brown frames, "
+                     "rain stains, dark grey slate roof, orange and brown and dark grey colours",
+    side_mediodia="a western european building for a strategy game, old weathered maroon brick facade with orange terracotta arches and window frames, rain stains, "
+                  "dark grey zinc roof with seams, maroon and orange and dark grey colours",
+    side_delicias="a western european building for a strategy game, old weathered orange terracotta block wall with dark brown arches and window frames, rain stains, "
+                  "dark grey slate roof, orange and brown and dark grey colours",
+    barracks_monteleon="a mediterranean palace for a strategy game, old worn pinkish brown brick wall with brick window frames in relief, a base of whitish stone blocks, a dark red wooden door "
+                       "in a carved grey granite doorway, old worn terracotta roof tiles, rain stains, brown and grey and orange colours")
+FINE.update(station_mediodia={}, station_delicias={},
+            side_mediodia={"crest": "carved orange terracotta gable with a round clock, a crowned shield and acanthus leaves in deep relief"},
+            side_delicias={"crest": "carved dark brown gable with a round clock, a crowned shield and acanthus leaves in deep relief"},
+            barracks_monteleon={"arms": ROYAL.replace("cream stone", "grey granite"), "gate": "dark red panelled wooden door in a carved grey granite baroque doorway, block jambs, scrolls and a cornice"})
+for _k in ("station_mediodia", "station_delicias", "side_mediodia", "side_delicias", "barracks_monteleon"):
+    AVOID[_k], CONTRAST[_k], RELIEF[_k], BRUSHED[_k] = "cracks, ", 1.05, 0.55, 0.6
+
+
 def lora_paint(which, model, rgb, a, log=print):
     """The clean drawing painted over by the LoRA, the whole sheet at once: it was trained on whole
     textures, and does them better and faster than one part at a time. Every part then gets the drawing's
@@ -2324,6 +2624,51 @@ def bleed(a, full, reach=16):
     return a
 
 
+# How much each region shines, 0 to 255: the red channel of the game's bump map. A flat roof that faces the sun turns
+# white at about 70 in the game, so slate stays near 20 and the zinc of a dome near 60.
+_STATION = dict(slate=22, zinc=62, cap=62)
+_CHAPEL = dict(lead=56, leadroof=36, cap=56)
+SHEEN = dict(station=_STATION, station_mediodia=dict(slate=36, zinc=62, cap=62), station_delicias=_STATION,
+             station_side=dict(tiles=22, zinc=62), side_mediodia=dict(tiles=36, zinc=62),
+             side_delicias=dict(tiles=22, zinc=62), palace=dict(slate=26, ribs=52), chapel=_CHAPEL,
+             chapel_puerto=_CHAPEL, chapel_isidro=_CHAPEL, chapitel=dict(slate=20, lead=60, gold=120, iron=50))
+# The LoRA paints brick too orange: how much of its colour the stone and the brick of a look keep.
+TONE = dict(station_mediodia=(.52, .74), side_mediodia=(.52, .74), station_delicias=(.60, .66),
+            side_delicias=(.60, .66), barracks_monteleon=(.62, .62))
+
+
+def sheen(which, rgb):
+    """The red channel for the bump map of a finished sheet: the level of each region, livelier where it is light."""
+    a = np.asarray(rgb)[..., :3].astype(float).mean(2)
+    out, k = np.zeros(a.shape), a.shape[0] / 2048
+    regions = BUILDINGS[which][0](1024).atlas.regions if which in SHEEN else {}
+    for name, level in SHEEN.get(which, {}).items():
+        r = regions.get(name)
+        if r is None:
+            continue
+        s = np.s_[int(r.y * k):int(np.ceil((r.y + r.h) * k)), int(r.x * k):int(np.ceil((r.x + r.w) * k))]
+        out[s] = level * np.clip(a[s] / max(a[s].mean(), 1), .45, 1.5)
+    return np.clip(out, 0, 200).round().astype(np.uint8)
+
+
+def toned(which, rgb):
+    """A finished sheet's brick brought to the game's own pinkish red, and its stone to cream."""
+    if which not in TONE:
+        return rgb
+    stone, brick = TONE[which]
+    step = lambda x, lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((x - lo) / (hi - lo), 0, 1))  # noqa: E731
+    a = np.asarray(rgb)[..., :3].astype(float)
+    lum = a @ [.3, .59, .11]
+    warm, light = step(a[..., 0] - a[..., 2], 18, 50), step(lum, 95, 140)
+    keep = 1 - warm * (1 - (brick + (stone - brick) * light))
+    out = lum[..., None] + (a - lum[..., None]) * keep[..., None]
+    if which == "barracks_monteleon":
+        out *= (1 + .10 * warm)[..., None]
+    else:
+        out = out * (1 + .12 * warm * light)[..., None] + (warm * (1 - light))[..., None] * np.array([4, -3, 3])
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("which", choices=sorted(BUILDINGS))
@@ -2348,7 +2693,10 @@ def main(argv):
     if a.lora:
         painted = lora_paint(a.which, model, clean, a)
         Image.fromarray(painted.astype(np.uint8)).save(name + "_ai.png")
-    Image.fromarray(finish(painted * dirt, a.size, contrast=CONTRAST.get(a.which, 1.7))).save(name + ".png")
+    sheet = toned(a.which, finish(painted * dirt, a.size, contrast=CONTRAST.get(a.which, 1.7)))
+    Image.fromarray(sheet).save(name + ".png")
+    if a.which in SHEEN:
+        Image.fromarray(sheen(a.which, sheet)).save(name + "_sheen.png")
     print(f"{a.which}: {a.size} px, {model.atlas.density * a.size / model.atlas.size:.1f} px per metre")
     return 0
 

@@ -233,6 +233,16 @@ drive and folders before it are ignored).
 - **Two flat pieces at one height flicker** when they cross (pavements' edges): 2 cm between them is enough.
 - **People walk on the mesh of `<pathdata>`**, which must be one connected piece with every waypoint's bone on it.
   The units of a shipment appear at `bone_shipment_start` and walk to `bone_shipment_end`.
+- **A building's looks are variations of its anim file.** A prop of type `ReplaceVisual` with a `<variation>` picks
+  `<variationidN>`, whose component may swap textures (`<replacetexture>`, the bump map needs its own) and hang its own
+  `<attach>`es, such as street lamps, so a look needs no other model. Props in one `<exclusivegroup>` put each
+  other out. A number the file does not have draws nothing, so give the numbers a saved city may have on a look too.
+- **A saved city keeps the props it had on.** They come back even when the building's list no longer offers them, and hang from
+  the bones of the same names in the new model. Name new bones apart, and keep the old names far below the ground.
+- **The shine of a roof is the red channel of its bump map** (`specpower16`, any `bumpspec_mask` effect). On a flat roof that
+  faces the sun about 70 is already white: slate wants near 20, a metal dome near 60, gold 120.
+- **A person can stand guard:** an anim file with a unit's model, its hat and its weapon as attachments and one idle clip
+  works as a prop. A city shows no player colour, so the uniform needs a texture without that alpha.
 - **The cards cover the bottom of the picture during a match**, and the Customize screen its bottom half: a
   building's camera has to look below it.
 
