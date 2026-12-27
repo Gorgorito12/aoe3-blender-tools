@@ -34,7 +34,7 @@ What it writes below --out (`art\\<recipe "folder">\\`):
   sparks and smoke, timed from the touch to the shot, on the vent) and the muzzle's six (MUZZLE_FX: the
   game's small cannon smoke, from the shot, on the muzzle, so it bursts along the barrel).
 - with `--fire-stills <folder>`: the shot (the touch, the burning fuse, the kick, the camel's rock)
-  and the loading by hand (the charge and the ball at his fingertips), textured.
+  and the loading by hand (the ball at his fingertips), textured.
 
 The barrel (`barrel` of the recipe): the triangles of one bone of the source model, its axis from
 the centre of its breech ring to the centre of its muzzle ring; `length` shortens it (2/3: the chase
@@ -393,9 +393,8 @@ class Source:
             self.patches["iron"] = self.patches["iron2"]
         for key in ("bronze", "iron", "wood"):
             self.patches.setdefault(key, (raw["uvs"][raw["triangles"][0]].mean(0), self.material))
-        # a patch of the field gun's gunner's white cloth (for the powder charge's bag), and of the red
-        # on his texture (the linstock's hot tip)
-        self.cloth = self.hot = self.shot = None
+        # patches of the field gun's gunner's texture: a grey (the ball) and the red (the linstock's hot tip)
+        self.hot = self.shot = None
         gpart = next((p for p in gr2_parts.mesh_parts(self.data) if p["name"] in recipe["gunner"]["meshes"]), None)
         if gpart is not None:
             gtex = next((n for n in gr2_mesh.read(self.data)["textures"] if n and "gunner" in n.lower()
@@ -407,9 +406,6 @@ class Source:
                 gi = next((i for i, n in enumerate(names) if "gunner" in n.lower() and "cap" not in n.lower()), 0)
                 body_tris = [k for k, t in enumerate(gpart["tri_material"]) if t == gi]
                 gsub = dict(gpart, triangles=np.asarray(gpart["triangles"])[body_tris])
-                hit = texel_patch(gimg, gsub, lambda c: opaque(c) and c[:3].mean() > 170 and np.ptp(c[:3]) < 30)
-                if hit is not None:
-                    self.cloth = (hit[0], gpart["materials"][gi])
                 # a grey for the ball (the midfa's iron is near black: in game the ball did not show
                 # against the bore and his coat, 2026-11-26). The darker greys of his texture are its
                 # player colour mask (alpha below 250): the only opaque grey is light, about 176
@@ -475,18 +471,17 @@ class CannonDesign:
     scale x s."""
 
     # `match`: the linstock's hot tip (a game attaches the fuse fire there);
-    # `ball` and `charge`: the next round, inside the bore (out of sight) but while he loads it by hand
+    # `ball`: the next round, inside the bore (out of sight) but while he loads it by hand
     # (from the pouch at his left hip). No rammer (the user, 2026-11-26: he loads with his hands only).
-    BONES = ("root", "post", "yaw", "cannon", "fuse", "muzzle", "linstock", "match", "ball", "charge")
+    BONES = ("root", "post", "yaw", "cannon", "fuse", "muzzle", "linstock", "match", "ball")
     PARENT = {"root": None, "post": "root", "yaw": "post", "cannon": "yaw", "fuse": "cannon", "muzzle": "cannon",
-              "linstock": "root", "match": "linstock", "ball": "root", "charge": "root"}
+              "linstock": "root", "match": "linstock", "ball": "root"}
     NAMES = {"post": "bone_post", "yaw": "bone_yaw", "cannon": "bone_cannon", "fuse": "bone_fuse",
              "muzzle": "bone_launchpoint", "linstock": "bone_linstock", "match": "bone_match",
-             "ball": "bone_ball", "charge": "bone_charge"}
+             "ball": "bone_ball"}
     FLAME = (0.10, 0.024)                   # world units: the game's fuse fire at the tip, as the pictures draw it
-    BALL = 0.045                            # the ball's radius (the bore at the muzzle: about 0.05; 0.040 until
-                                            # 2026-11-26, too small to see in his hand from the game's camera)
-    CHARGE = (0.042, 0.10)                  # the powder bag: radius, length
+    BALL = 0.080                            # the ball's radius: the muzzle's dark bore is painted 0.098 wide from its
+                                            # centre (0.045 until 2026-12-27: less than half of it, a marble)
 
     def __init__(self, src, hang_bind, saddle_y, recipe):
         self.src, self.r = src, recipe
@@ -540,15 +535,11 @@ class CannonDesign:
                          uv=P["bronze"][0]) for sx in (-1.0, 1.0)]
         self.made["pins"] = (merge(pins), P["bronze"][1], "cannon")
         # the loading gear, each made in its own frame (design units: world x bind scale) and placed at
-        # its rest frame: the ball and the bag round their centres
+        # its rest frame: the ball round its centre
         bs = self.bind_scale
         rest = self.rest()
         shot = getattr(src, "shot", None) or P["iron"]
-        self.made["ball"] = (apply_part(sphere(self.BALL * bs), rest["ball"], shot[0]), shot[1], "ball")
-        cr, cl = (v * bs for v in self.CHARGE)
-        cloth = src.cloth or P["wood"]
-        self.made["charge"] = (apply_part(cylinder((0, 0, -cl / 2), (0, 0, cl / 2), cr, sides=8), rest["charge"],
-                                          cloth[0]), cloth[1], "charge")
+        self.made["ball"] = (apply_part(sphere(self.BALL * bs, rings=6, sides=10), rest["ball"], shot[0]), shot[1], "ball")
 
     def parts(self):
         """{name: (part dict with materials per triangle, bone key)} in design space."""
@@ -601,7 +592,6 @@ class CannonDesign:
         out["match"] = out["linstock"] @ tr((0.0, self.src.linstock_length * self.ls, 0.0))
         mid = self.bpoint(0.55 * self.src.breech + 0.45 * self.src.muzzle)
         out["ball"] = tr(mid)                    # inside the bore, out of sight
-        out["charge"] = tr(mid - np.array([0.0, 0.0, 0.12 * self.bind_scale]))
         return out
 
     def frames(self, state):
@@ -619,16 +609,14 @@ class CannonDesign:
         rel = cannon @ tr(-self.trunnion)
         out = {"root": rest["root"], "post": rest["post"], "yaw": rest["yaw"], "cannon": cannon,
                "fuse": rel @ rest["fuse"], "muzzle": rel @ rest["muzzle"]}
-        for k in ("ball", "charge"):                     # inside the bore unless in his hands
-            out[k] = rel @ rest[k]
+        out["ball"] = rel @ rest["ball"]                 # inside the bore unless in his hand
         yaw = state.get("yaw", 0.0)
         if yaw:
             turn = tr(self.pivot) @ rot4(axis_matrix(Y, yaw)) @ tr(-self.pivot)
-            for k in ("yaw", "cannon", "fuse", "muzzle", "ball", "charge"):
+            for k in ("yaw", "cannon", "fuse", "muzzle", "ball"):
                 out[k] = turn @ out[k]
-        for k in ("ball", "charge"):
-            if state.get(k) is not None:
-                out[k] = state[k]
+        if state.get("ball") is not None:
+            out["ball"] = state["ball"]
         ls = state.get("linstock")
         out["linstock"] = rest["linstock"] if ls is None else ls
         out["match"] = out["linstock"] @ tr((0.0, self.src.linstock_length * self.ls, 0.0))
@@ -2349,7 +2337,7 @@ def write_checks(folder, check, game, unit, built, gun_path, camel_path, dead_pa
         if name not in UNLIMBERED:
             c["routes"] = {"linstock": {"start": "ring", "end": "ring"}}
         if name == "reload":
-            c["routes"] = {"charge": {"start": "hidden", "end": "hidden"}, "ball": {"start": "hidden", "end": "hidden"}}
+            c["routes"] = {"ball": {"start": "hidden", "end": "hidden"}}
         clips[name] = c
         for g in b.grips:
             gname, s, t0, t1 = g[:4]
@@ -2417,8 +2405,7 @@ def write_checks(folder, check, game, unit, built, gun_path, camel_path, dead_pa
                          "b": {"bone": "gun:bone_cannon", "offset": bore[1]}, "radius": 0.10,
                          "allow": barrel_names}],
            "props": {"linstock": {"bone": "gun:bone_linstock", "size": 0.08},
-                     "charge": {"bone": "gun:bone_charge", "size": 0.06, "hide_in": ["rider torso", "bore"]},
-                     "ball": {"bone": "gun:bone_ball", "size": 0.05, "hide_in": ["rider torso", "bore"]}},
+                     "ball": {"bone": "gun:bone_ball", "size": 0.08, "hide_in": ["rider torso", "bore"]}},
            "speed_exempt": ["rider:bip01 prop1", "rider:bip01 prop2"],
            "places": {"ring": {"point": {"bone": "camel:hs bone chest", "offset": off.tolist()}, "radius": 0.08}},
            "speed_limits": {f"camel:{h['bone'].lower()}": 2000.0 for h in HOOVES} |
@@ -2625,8 +2612,8 @@ class Round2:
         return float(sum(np.linalg.norm(b - a) for a, b in zip(pts, pts[1:])))
 
     def load_pose(self, what, yaw=REST_YAW):
-        """At the muzzle: 'pouch' (his right hand at the pouch on his left hip), 'charge' or 'ball'
-        (his right hand pushing it into the muzzle). (pose, gun state)."""
+        """At the muzzle: 'pouch' (his right hand at the pouch on his left hip) or 'ball' (his right hand
+        pushing it into the muzzle). (pose, gun state)."""
         u = self.u
         pts, m = self.reload_path(yaw)
         fr = self.frames(yaw)
@@ -2646,7 +2633,7 @@ class Round2:
             pal = R["bip01 pelvis"][:3, 3] - 0.13 * rt + 0.10 * f - 0.02 * Y
             R = u.hands(R, {"r": (pal, -Y, rt), "l": u.hang_hand(R, "l")}, b, False)
             prop = tr(pal)
-            st["charge"] = u.staff_design(self.P, prop)
+            st["ball"] = u.staff_design(self.P, prop)
             look = pal
         else:
             pal = mz_ + 0.07 * ax
@@ -2670,7 +2657,7 @@ def neck_turned(unit, P, share):
 
 # The unlimbered clips of script v2 (approved 2026-11-26), at the gun's rest yaw (+90); a game key
 # (turretArc, aim file version 2) turns the gun from there. Times are the script's.
-UNLIMBER2, LIMBER2, RELOAD2 = 4.0, 5.5, 3.0
+UNLIMBER2, LIMBER2, RELOAD2 = 4.0, 5.5, 4.0
 LOAD_YAW = 270.0          # the reload swings the gun round through its back until its muzzle points at him
 
 
@@ -3075,21 +3062,22 @@ class V2:
         # (0.00-0.50) and straightens as he takes it away; he looks at the vent, turns his head 45
         # degrees away (TOUCH_END-1.05) until the shot has passed, and back down the gun's line (1.55-1.95)
         near = TOUCH - 0.08
+        k = FIRE / 2.0                                   # the script's times are those of a shot of 2.0 s
         for t in times:
             if t <= near:
                 W = u.staff_mix(self.W0, W_near, span(t, 0.0, near))
             elif t <= TOUCH_END:
                 W = u.staff_mix(W_near, W_touch, span(t, near, TOUCH))
-            elif t <= 1.55:
-                W = u.staff_mix(W_touch, W_up, span(t, TOUCH_END, 1.25))
+            elif t <= 1.55 * k:
+                W = u.staff_mix(W_touch, W_up, span(t, TOUCH_END, 1.25 * k))
             else:
-                W = u.staff_mix(W_up, self.W0, span(t, 1.55, 1.95))
+                W = u.staff_mix(W_up, self.W0, span(t, 1.55 * k, 1.95 * k))
             P = self.rocked(self.P, t)
             fr = u.gun_frames({"yaw": yaw, "pitch": -kick(t)})
-            R = self.stand(0.0, lean=-4.0 * span(t, 0.0, 0.5) * (1.0 - span(t, TOUCH_END, 1.25)))
+            R = self.stand(0.0, lean=-4.0 * span(t, 0.0, 0.5 * k) * (1.0 - span(t, TOUCH_END, 1.25 * k)))
             R = u.hands(R, {"r": u.grip_on(R, W, self.G, "r"), "l": u.hang_hand(R, "l")}, b, False)
-            away = span(t, TOUCH_END, 1.05) * (1.0 - span(t, 1.55, 1.95))
-            look = lerp(vent + 0.04 * Y, self.downrange(self.P, fr), span(t, 1.55, 1.95))
+            away = span(t, TOUCH_END, 1.05 * k) * (1.0 - span(t, 1.55 * k, 1.95 * k))
+            look = lerp(vent + 0.04 * Y, self.downrange(self.P, fr), span(t, 1.55 * k, 1.95 * k))
             if away > 0:
                 hpos = R["bip01 head"][:3, 3]
                 look = hpos + axis_matrix(Y, -45.0 * away) @ (look - hpos)
@@ -3103,23 +3091,42 @@ class V2:
         b.flash = [SHOT]
         return b
 
-    # the reload (3.0 s): the gun swung round to him through its back until its muzzle points at the place
-    # he stood, loaded by hand at the muzzle (charge, then ball: no rammer, the user, 2026-11-26), swung back.
+    # the reload (RELOAD2, 4.0 s; 3.0 until 2026-12-27: too fast): the gun swung round to him through its back until
+    # its muzzle points at the place he stood, the ball put in by hand at the muzzle (no rammer, the user, 2026-11-26;
+    # no powder charge before it since 2026-12-27: his arm goes in once), swung back.
     # He steps a pace forward out of the barrel's way as it comes round and back again as it leaves.
     PUSH, CATCH = 105.0, 255.0        # he pushes the gun to PUSH; it swings on to CATCH, where he takes it
-    # the beats: (start, end) of each
+    # the beats: (start, end) of each, on the script's own time (0-3.0; CLOCK says when each comes in the clip)
     B_PLANT = (0.00, 0.30)            # crouch, the linstock stuck in the ground (planted by 0.15), up
     B_PUSH = (0.24, 0.55)             # hands to the cascabel (0.24-0.40), the push to PUSH (0.40-0.55)
     B_SWING = (0.55, 1.15)            # it swings on to CATCH; he steps forward out of its way (0.60-0.90)
                                       # and reaches for the chase (0.95-1.15)
     B_CATCH = (1.15, 1.27)            # he catches the chase and pulls the muzzle to him (LOAD_YAW)
-    B_CHARGE = (1.27, 1.52)           # pouch (1.35), at the muzzle (1.45), pushed in (1.52)
-    B_BALL = (1.52, 1.87)             # pouch (1.60), shown over the muzzle (1.71-1.76), at it (1.81), pushed in (1.87)
-    PINCH = 0.07                      # the charge and the ball held this far ahead of his palm's centre
+    B_BALL = (1.27, 1.87)             # pouch (1.60), shown over the muzzle (1.71-1.76), at it (1.81), pushed in (1.87)
+    PINCH = 0.11                      # the ball held this far ahead of his palm's centre
     B_BACK = (1.87, 2.70)             # both hands on the chase (1.87-2.00), pushed off (2.00-2.08); it swings
                                       # back to PUSH (2.08-2.50) as he steps back to his station (2.12-2.40);
                                       # he catches the cascabel (2.42-2.56) and sets it at the rest (2.58-2.70)
     B_PICK = (2.70, 3.00)             # crouch (2.70-2.85), the linstock pulled up as he rises (2.85-3.00)
+    # the clip runs through the script on this clock, (script time, share of the clip): in proportion to how fast his
+    # hands, head and feet and the gun move, so the fast parts get most of the added time (the user, 2026-12-27: "it
+    # goes by too fast"; at an even pace he crouched to plant the linstock in 0.15 s of the script's 3.0)
+    CLOCK = ((0.0, 0.0), (0.15, 0.074), (0.30, 0.146), (0.42, 0.180), (0.55, 0.210), (0.75, 0.260), (0.90, 0.302), (1.15, 0.376),
+             (1.27, 0.408), (1.60, 0.492), (1.71, 0.540), (1.81, 0.586), (1.90, 0.622), (2.02, 0.656), (2.08, 0.676), (2.25, 0.736),
+             (2.38, 0.784), (2.48, 0.812), (2.57, 0.838), (2.75, 0.913), (2.96, 0.990), (3.0, 1.0))
+
+    def script_time(self, t):
+        """The script's time (0-3.0, the beats above) at the clip's time `t`."""
+        q, share = zip(*(self.CLOCK or ((0.0, 0.0), (3.0, 1.0))))
+        return smooth_through(np.asarray(share) * RELOAD2, q, t)
+
+    def clip_time(self, q):
+        """The clip's time at the script's time `q`."""
+        lo, hi = 0.0, RELOAD2
+        for _ in range(40):
+            mid = 0.5 * (lo + hi)
+            lo, hi = (mid, hi) if self.script_time(mid) < q else (lo, mid)
+        return hi
 
     def spots(self):
         """His place to load (S_load: a pace ahead of his station, beside the muzzle of the gun swung
@@ -3194,7 +3201,8 @@ class V2:
                 return crouched(self.S0, S_sq, feet0, span(t, 2.57, 2.75))
             return crouched(self.S0, S_sq, feet0, 1.0 - span(t, 2.75, 2.96))
 
-        for t in times:
+        for now in times:
+            t = self.script_time(now)
             yaw = yaw_at(t)
             fr0 = u.gun_frames({"yaw": yaw})
             a, m = self.r2.barrel_points(fr0)
@@ -3214,8 +3222,8 @@ class V2:
             rt = u.right_of(R)
             hang_l, hang_r = u.hang_hand(R, "l"), u.hang_hand(R, "r")
             goals = {"l": hang_l}
-            mouth = (m + 0.10 * ax, -ax, -Y)
-            inside_mouth = (m - 0.04 * ax, -ax, -Y)            # fingers pushing it in
+            mouth = (m + (self.PINCH + 0.09) * ax, -ax, -Y)    # the ball just out of the bore
+            inside_mouth = (m + (self.PINCH - 0.06) * ax, -ax, -Y)       # fingers pushing it in
             if t < 0.15:
                 goals["r"] = u.grip_on(R, W, self.G, "r")
             elif t < 0.24:
@@ -3243,9 +3251,8 @@ class V2:
                 front = (pel + 0.32 * f_ + 0.18 * Y + 0.04 * rt, f_, -Y)     # his hand passes in front of him
                 # the ball shown: held up over the muzzle, dark against the bronze, before it goes in
                 # (2026-11-26: below the muzzle and beside him his arm and the barrel hid it from above)
-                show = (m + 0.10 * ax + 0.15 * Y, -ax, -Y)
-                goals["r"] = keyed([(1.27, bar(fr, 0.04)), (1.31, front), (1.35, pouch), (1.37, pouch),
-                                    (1.45, mouth), (1.49, inside_mouth), (1.52, mouth), (1.56, front),
+                show = (m + (self.PINCH + 0.09) * ax + 0.15 * Y, -ax, -Y)
+                goals["r"] = keyed([(1.27, bar(fr, 0.04)), (1.48, front),
                                     (1.60, pouch), (1.62, pouch), (1.71, show), (1.76, show), (1.81, mouth),
                                     (1.85, inside_mouth), (1.87, mouth)], t, u)
             elif t < 2.08:
@@ -3253,8 +3260,8 @@ class V2:
                 goals["l"] = u.blend_goal(hang_l, bar(fr, 0.15), span(t, 1.87, 2.00), arc=-0.10 * rt)
             elif t < 2.34:                                 # he lets it go and steps back
                 at_ca = u.gun_frames({"yaw": CA})
-                goals["r"] = u.blend_goal(bar(at_ca, 0.04), hang_r, span(t, 2.08, 2.22))
-                goals["l"] = u.blend_goal(bar(at_ca, 0.15), hang_l, span(t, 2.08, 2.22), arc=-0.10 * rt)
+                goals["r"] = u.blend_goal(bar(at_ca, 0.04), hang_r, span(t, 2.08, 2.33))
+                goals["l"] = u.blend_goal(bar(at_ca, 0.15), hang_l, span(t, 2.08, 2.33), arc=-0.10 * rt)
             elif t < 2.48:                                 # and reaches for the cascabel coming back
                 at_pu = u.gun_frames({"yaw": PU})
                 goals["r"] = u.blend_goal(hang_r, self.cascabel2(P, at_pu, 0.04), span(t, 2.34, 2.47))
@@ -3266,27 +3273,18 @@ class V2:
                 goals["r"] = u.blend_goal(self.cascabel2(P, fr, 0.04), self.grip_as_first(R, W), span(t, 2.58, 2.74))
                 goals["l"] = u.blend_goal(self.cascabel2(P, fr, -0.04), hang_l, span(t, 2.58, 2.80))
             R = u.hands(R, goals, b, False)
-            # the charge and the ball: hidden inside him (the pouch at his left hip), in his right hand,
-            # into the muzzle and down the bore (out of sight there). He holds each at his fingertips
+            # the ball: hidden inside him (the pouch at his left hip), in his right hand,
+            # into the muzzle and down the bore (out of sight there). He holds it at his fingertips
             # (PINCH ahead of the palm along his fingers): at the palm's centre his hand hid the ball
             # from the game's camera above (the user, 2026-11-26: "que se vea la bala que mete")
             inside = R["bip01 pelvis"][:3, 3] + 0.12 * Y - 0.03 * u.right_of(R)
             palm = u.rider.palm_of(R, "r")
             fingers = unit(palm - R["bip01 r hand"][:3, 3])
             held = palm + self.PINCH * fingers
-            for prop, (t_draw, t_in, t_gone) in (("charge", (1.35, 1.45, 1.52)), ("ball", (1.60, 1.81, 1.87))):
-                if t < 0.47:            # in the bore still (they crossed from it to him in the fade between clips)
-                    pos = None
-                elif t < t_draw:
-                    pos = inside
-                elif t < t_in:
-                    pos = lerp(inside, held, span(t, t_draw, t_draw + 0.03))
-                elif t < t_gone:
-                    pos = lerp(held, m - 0.25 * ax, span(t, t_in, t_gone))
-                else:
-                    pos = None
-                if pos is not None:
-                    st[prop] = u.staff_design(P, tr(pos))
+            if 0.47 <= t < 1.90:        # (in the bore still before: it crossed from it to him in the fade between clips)
+                pos = (inside if t < 1.60 else lerp(inside, held, span(t, 1.60, 1.63)) if t < 1.84 else
+                       lerp(held, m - 0.25 * ax, span(t, 1.84, 1.90)))
+                st["ball"] = u.staff_design(P, tr(pos))
             fr = u.gun_frames(st)
             if t < 0.24 or t >= 2.58:
                 look = point(Wp, (0, 0.8, 0))
@@ -3297,15 +3295,15 @@ class V2:
             else:
                 look = m
             R = u.look(R, look, max_yaw=60.0, max_pitch=28.0)
-            b.camel.append(self.alive(P, t, "reload"))
+            b.camel.append(self.alive(P, now, "reload"))
             b.gun.append(fr)
             b.rider.append(R)
-        self.keep(b, 0.0, 0.10, "r")
-        self.keep(b, 0.42, 0.55, "r", "cannon", "right palm on the cascabel (push)")
-        self.keep(b, 1.19, 1.27, "r", "cannon", "right palm on the chase (catch)")
-        self.keep(b, 2.02, 2.08, "r", "cannon", "right palm on the chase (push off)")
-        self.keep(b, 2.50, 2.57, "r", "cannon", "right palm on the cascabel (settle)")
-        self.keep(b, 2.96, RELOAD2, "r")
+        at = self.clip_time
+        self.keep(b, 0.0, at(0.10), "r")
+        for q0, q1, what in ((0.42, 0.55, "cascabel (push)"), (1.19, 1.27, "chase (catch)"), (2.02, 2.08, "chase (push off)"),
+                             (2.50, 2.57, "cascabel (settle)")):
+            self.keep(b, at(q0), at(q1), "r", "cannon", "right palm on the " + what)
+        self.keep(b, at(2.96), RELOAD2, "r")
         b.rider = limit_arm_rates(u.rider.rig, b.rider)
         b.rider = limit_arm_rates(u.rider.rig, b.rider, 720.0, bones=("bip01 neck", "bip01 head"))
         b.camel_src = (anim, scales)
@@ -3369,6 +3367,19 @@ def keyed(keys, t, u):
         if t <= t1:
             return u.blend_goal(g0, g1, span(t, t0, t1))
     return keys[-1][1]
+
+
+def smooth_through(at, values, t):
+    """The value at `t` on a smooth curve through (at, values) that never turns back between them (a monotone cubic)."""
+    at, v = np.asarray(at, float), np.asarray(values, float)
+    if t <= at[0] or t >= at[-1]:
+        return float(v[0] if t <= at[0] else v[-1])
+    h, d = np.diff(at), np.diff(v) / np.diff(at)
+    m = np.concatenate([[d[0]], (h[1:] + h[:-1]) * 3.0 / ((2 * h[1:] + h[:-1]) / d[:-1] + (h[1:] + 2 * h[:-1]) / d[1:]), [d[-1]]])
+    k = int(np.searchsorted(at, t, side="right")) - 1
+    w = (t - at[k]) / h[k]
+    return float((2 * w ** 3 - 3 * w ** 2 + 1) * v[k] + (w ** 3 - 2 * w ** 2 + w) * h[k] * m[k]
+                 + (3 * w ** 2 - 2 * w ** 3) * v[k + 1] + (w ** 3 - w ** 2) * h[k] * m[k + 1])
 
 
 def blend_pose(u, A, B, w):
@@ -3465,9 +3476,8 @@ def round2_stills(folder, game, recipe, unit, gun_bytes):
     it5, _G = items(P, Rw, {"yaw": REST_YAW, "linstock": u.staff_design(P, r2.planted())})
     tiles.append(tile(it5, -90.0, 75.0, f"2 ROUND THE CAMEL'S FRONT ({length:.1f} EACH WAY)", centre=(0.3, 0.8, 0.8),
                       marks=path_marks))
-    for k, (what, text) in enumerate((("pouch", "3 POWDER FROM THE POUCH AT HIS LEFT HIP"),
-                                      ("charge", "4 THE CHARGE INTO THE MUZZLE"),
-                                      ("ball", "5 THE BALL INTO THE MUZZLE"))):
+    for k, (what, text) in enumerate((("pouch", "3 THE BALL FROM THE POUCH AT HIS LEFT HIP"),
+                                      ("ball", "4 THE BALL INTO THE MUZZLE"))):
         Rl, st, miss = r2.load_pose(what)
         report.append(f"reload {what}: hands off their goals {miss:.3f}")
         it6, G6 = items(P, Rl, st)
@@ -3577,25 +3587,27 @@ def fire_stills(folder, game, recipe, unit, gun_bytes):
                                      "ORANGE: THE FUSE'S SPARKS ON THE VENT", back=(70, 40, 20))
     path = os.path.join(folder, "z5-fire.png")
     Image.fromarray(np.concatenate([head, sheet], 0)).save(path)
-    # the loading by hand, from above as the game's camera sees it: the charge and the ball held at his
-    # fingertips (a blue star on each while it shows)
+    # the loading by hand, from above as the game's camera sees it: the ball held at his fingertips (a
+    # blue star on it while it shows)
     fire_b = b
-    b = V2(u).reload()
+    v = V2(u)
+    b = v.reload()
     BLUE = (60, 200, 255)
-    load = ((1.30, "TO THE POUCH"), (1.40, "THE CHARGE IN HIS HAND"), (1.46, "THE CHARGE AT THE MUZZLE"),
-            (1.66, "THE BALL IN HIS HAND"), (1.73, "THE BALL SHOWN OVER THE MUZZLE"), (1.81, "THE BALL AT THE MUZZLE"),
-            (1.85, "PUSHED IN"))
-    P0, R0, G0, _ = at(1.46)
+    load = [(v.clip_time(q), text) for q, text in (
+        (1.48, "TO THE POUCH"), (1.60, "AT THE POUCH"), (1.66, "THE BALL IN HIS HAND"),
+        (1.73, "THE BALL SHOWN OVER THE MUZZLE"), (1.81, "THE BALL AT THE MUZZLE"), (1.85, "PUSHED IN"))]
+    P0, R0, G0, _ = at(v.clip_time(1.81))
     tiles = []
     for az, el, side in ((0.0, 60.0, "FROM ABOVE, FRONT"), (180.0, 60.0, "FROM ABOVE, BACK")):
         for t, text in load:
             P, R, G, items = at(t)
-            marks = [(G[k][:3, 3], BLUE, 6) for k in ("bone_charge", "bone_ball")
+            marks = [(G[k][:3, 3], BLUE, 6) for k in ("bone_ball",)
                      if np.linalg.norm(G[k][:3, 3] - G["bone_cannon"][:3, 3]) > 0.35]
             centre = 0.5 * (R0["bip01 r hand"][:3, 3] + G0["bone_launchpoint"][:3, 3])
             img = mgc.draw(items, 300, 280, az, el, span=1.6, centre=tuple(centre), marks=marks or None)
             tiles.append(mgc.caption(img, f"{t:.2f} S {side}: {text}"))
-    for t, k, text in ((1.40, "bone_charge", "THE CHARGE"), (1.66, "bone_ball", "THE BALL"), (1.74, "bone_ball", "THE BALL SHOWN")):
+    for q, k, text in ((1.66, "bone_ball", "THE BALL"), (1.74, "bone_ball", "THE BALL SHOWN")):
+        t = v.clip_time(q)
         P, R, G, items = at(t)
         for az in (0.0, 90.0, 180.0, -90.0):
             img = mgc.draw(items, 300, 280, az, 60.0, span=0.45, centre=tuple(G[k][:3, 3]))
@@ -3603,9 +3615,9 @@ def fire_stills(folder, game, recipe, unit, gun_bytes):
     tiles = tiles[:2 * len(load)] + tiles[2 * len(load):] + [np.full_like(tiles[0], 255)] * (
         (-len(tiles)) % len(load))
     sheet = mgc.grid(tiles, len(load))
-    head = mgc.title(sheet.shape[1], f"ZAMBURAK CANNON - THE RELOAD BY HAND: THE CHARGE AND THE BALL (RADIUS "
+    head = mgc.title(sheet.shape[1], f"ZAMBURAK CANNON - THE RELOAD BY HAND: THE BALL (RADIUS "
                                      f"{CannonDesign.BALL:.3f}) HELD {V2.PINCH:.2f} AHEAD OF HIS PALM. BLUE: "
-                                     "THEM, OUT OF THE BORE", back=(70, 40, 20))
+                                     "IT, OUT OF THE BORE", back=(70, 40, 20))
     path2 = os.path.join(folder, "z5-ball.png")
     Image.fromarray(np.concatenate([head, sheet], 0)).save(path2)
     # the camel kept alive (V2.alive): its head and its tail, close, at the moments of the layer
@@ -3718,7 +3730,7 @@ def round3_stills(folder, game, recipe, unit, gun_bytes, reload=True):
     lsp = recipe["linstock"]
     sizes = [("linstock", u.src.linstock_length), ("its thickness", 2 * lsp.get("radius", 0.018)),
              ("hot tip", lsp.get("hot", 0.06)), ("ball across", 2 * CannonDesign.BALL),
-             ("charge bag", CannonDesign.CHARGE[1]), ("barrel", u.src.length * u.d.s / u.d.bind_scale)]
+             ("barrel", u.src.length * u.d.s / u.d.bind_scale)]
     report.append(f"sizes against the man ({height:.2f} game units tall): "
                   + ", ".join(f"{n} {v:.3f} ({100 * v / height:.1f}%)" for n, v in sizes))
     paths = []
@@ -3735,12 +3747,14 @@ def reload_sheets(v2, items, tile, at, report):
     b = v2.reload()
     report.append(f"reload {RELOAD2:.2f} s: hands off their goals at most {b.reach:.3f}")
 
-    keys = ((0.15, -55.0, "1 LINSTOCK STUCK IN THE GROUND"), (0.50, -55.0, "2 HE PUSHES THE GUN ROUND"),
-            (0.85, -140.0, "3 IT SWINGS, HE STEPS ASIDE"), (1.20, -140.0, "4 CAUGHT: MUZZLE TO HIM"),
-            (1.38, -140.0, "5 CHARGE FROM THE POUCH"), (1.53, -140.0, "6 CHARGE PUSHED IN BY HAND"),
-            (1.83, -140.0, "7 BALL PUSHED IN BY HAND"), (2.04, -140.0, "8 HE PUSHES IT BACK ROUND"),
-            (2.30, -140.0, "9 IT SWINGS BACK, HE STEPS BACK"), (2.64, -55.0, "10 SET AT ITS REST (+90)"),
-            (2.86, -55.0, "11 HE TAKES THE LINSTOCK UP"), (RELOAD2, -55.0, "12 END: READY TO FIRE"))
+    # (at the script's times)
+    keys = [(v2.clip_time(q), az, text) for q, az, text in (
+        (0.15, -55.0, "1 LINSTOCK STUCK IN THE GROUND"), (0.50, -55.0, "2 HE PUSHES THE GUN ROUND"),
+        (0.85, -140.0, "3 IT SWINGS, HE STEPS ASIDE"), (1.20, -140.0, "4 CAUGHT: MUZZLE TO HIM"),
+        (1.60, -140.0, "5 THE BALL FROM THE POUCH"), (1.74, -140.0, "6 THE BALL OVER THE MUZZLE"),
+        (1.83, -140.0, "7 BALL PUSHED IN BY HAND"), (2.04, -140.0, "8 HE PUSHES IT BACK ROUND"),
+        (2.30, -140.0, "9 IT SWINGS BACK, HE STEPS BACK"), (2.64, -55.0, "10 SET AT ITS REST (+90)"),
+        (2.86, -55.0, "11 HE TAKES THE LINSTOCK UP"), (3.00, -55.0, "12 END: READY TO FIRE"))]
     tiles = []
     for t, az, text in keys:
         P, R, fr = at(b, t)
@@ -3753,8 +3767,9 @@ def reload_sheets(v2, items, tile, at, report):
                                                 "KEY POSES (BLUE DOT: MUZZLE, ORANGE STAR: THE MATCH)", back=(70, 40, 20)),
                              mgc.grid(tiles, 4)], 0)
     tiles = []
-    for t, text in ((0.30, "AT REST +90"), (0.80, "THROUGH ITS BACK"), (1.25, "AT 270, MUZZLE AT HIM"),
+    for q, text in ((0.30, "AT REST +90"), (0.80, "THROUGH ITS BACK"), (1.25, "AT 270, MUZZLE AT HIM"),
                     (2.30, "SWINGING BACK")):
+        t = v2.clip_time(q)
         P, R, fr = at(b, t)
         it, G = items(P, R, fr)
         tiles.append(tile(it, -90.0, 80.0, f"{t:.2f} S FROM ABOVE: {text}", span=3.4, centre=(0.0, 1.0, 0.5),
