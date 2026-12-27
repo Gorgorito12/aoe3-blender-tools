@@ -6,6 +6,8 @@ three together).
 
 ## Unreleased
 
+- `tools/copy_rigid_part.py`: a rigid piece of a model (a wagon's gun) copied to other places of it, with the muzzle points moved
+  to the new tips and the old piece taken out. From the command line. Test: `tests/test_copy_rigid_part.py`.
 - `tools/hc_scene.py`: a home city of the game put together in Blender and seen from its own cameras (`aoe3game/cam.py`), with
   the faces no camera sees. `tools/make_hc_monuments.py`: five buildings of Madrid for a home city (`core/monuments.py`).
   Both are used from the command line.
