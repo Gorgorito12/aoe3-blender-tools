@@ -6,6 +6,27 @@ three together).
 
 ## Unreleased
 
+- `tools/make_zamburak.py`: the reload takes 4.0 s (3.0 before). The script keeps its own times and a clock (`V2.CLOCK`) spreads
+  them, slowest where he moved fastest; he loads the ball alone, once, and it is the bore's size. Test: `tests/test_make_zamburak.py`.
+- `tools/camel_turn.py --stand`: the camels' turn on their feet before they lie down (the aim file's `STND` section, its
+  last: `TURN`'s layout with a body and no gunner), checked at 45, 90, 135 and 180 degrees each way, and the whole arrival
+  baked for the preview. Both camels lie down in 4.0 s (5.33 and 6.67 before): the way down takes 2.4 s, and the men's
+  gestures overlap it (`off_at` and `length` of the gatling's `deploy`, the beat table `V2.B` of the zamburak). Tests:
+  `tests/test_camel_turn.py`, `tests/test_gun_camel.py`.
+- `tools/make_gun_camel.py` and `tools/make_zamburak.py`, a second look at both camels. The camel lies down and
+  gets up its own way (`Camel.lie_down`, `Camel.get_up`: on its front knees first, then the rump), its hooves where
+  the standing clips have them, in place of the bighorn sheep's clips; lying, its rump and thighs are on the ground
+  and its tail, which was skinned to the pelvis and never moved, has its own bone and hangs from it (`hung_tail`).
+  Lying, it is alive (`LIFE`): an idle of 8 s in which it chews, breathes and looks about, three bored ones (it looks
+  at its gunner, lays its chin on the ground, shakes off flies) and a start at each shot. Killed lying down it falls
+  on its side (`Camel.fall_over`). The gatling has a bored and a cheer clip in both variants, mounted and on foot; its gunner
+  holds the gun's own crank all round the arc, so the dropped crank, the slanted shaft and the traverse bar are no
+  longer made (`--handles` still builds them). The zamburak's rider moves in the bored clips, his cheers start and
+  end in the idle's pose, his hands no longer cross from clip to clip, and the linstock of the dead model lies on
+  the ground instead of hanging in the air. Leaning a rider no longer swings his legs, whose bones hang from his
+  spine. Clips of one name go in one `<anim>`: the game keeps only the last of several, so the zamburak showed one of
+  its three bored clips and one of its four cheers. Tests: `tests/test_gun_camel.py` (`LyingDown`),
+  `tests/test_make_zamburak.py`.
 - `tools/hc_scene.py`: a home city of the game put together in Blender and seen from its own cameras (`aoe3game/cam.py`), with
   the faces no camera sees. `tools/make_hc_monuments.py`: five buildings of Madrid for a home city (`core/monuments.py`),
   three other looks of them, and what shines on each (`_sheen.png`).
@@ -41,6 +62,17 @@ three together).
 - `tools/boomerang_unit.py` and `tools/boomerang_catch.py` (forms in Art utilities): for a thrown weapon that
   comes back, the projectile's centred model and its spin, the clips that empty the hand from the release to
   the catch, and a reload clip in which the thrower steps out and catches it. Test: `tests/test_boomerang.py`.
+- `tools/shoulder_launcher_unit.py`: for a rocket launcher that stood on its tripod all
+  the time, a gunner who carries it on his shoulder and fires it from there, its two front legs on the ground: the stock
+  Abus gunner's clips put on his skeleton, with the hands and feet solved again, and a march, a rest with the tube
+  upright beside him, a shot, a reload and a cheer of its own. He has one mode. Test:
+  `tests/test_shoulder_launcher.py`.
+- `tools/armoured_cannon_unit.py`: a cannon welded in one mesh gets a barrel that recoils
+  into its turret, and a carriage cut at the front axle: the bed, the front wheels and two new shafts turn with the
+  horse, and the rest follows. The horse never leaves it: to fire, it steps aside with the front axle (its own clips,
+  hooves planted) and only the turret goes round. In the fall the shafts drop with the horse. Test:
+  `tests/test_armoured_cannon.py`.
+- `gr2_parts` reads the triangles of a model whose indices are 32-bit too, as `gr2_mesh` does.
 - `tools/add_attachpoints.py`: attach points (bones no vertex is bound to) added to a copy of a game model, such as a
   wagon's muzzles for a broadside. In the studio as Add attach points. The studio forms of Icon maker have their
   help texts.

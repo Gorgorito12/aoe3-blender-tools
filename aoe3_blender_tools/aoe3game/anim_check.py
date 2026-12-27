@@ -30,6 +30,8 @@ worst frames as risk frames):
 - `lying`: an animal lying down lies on its belly, its hump low, its knees on the ground and its legs
   folded inside its body's outline (the kush); on by default for the game's quadruped rigs in the
   clips where they lie.
+- `hooves`: the same animals never float: one hoof at least on the ground while they walk, lie down or
+  get up, no hoof lifting while they lie, their hind hooves on their soles.
 - `grip`: a hand within reach of its grip during the frames given.
 - `flash`: at each Particles tag of a shot, the point the game draws the muzzle flash on (the bone
   its particle set names) within reach of the weapon's muzzle (job `flashes`; a flash drawn at the
@@ -115,6 +117,9 @@ LIMITS = {
     "lying_knee": 0.25,            # the highest knee joint's centre above the ground (a camel's hock is 20 cm thick)
     "lying_side": 0.05,            # a knee or foot beyond the torso's sides
     "lying_end": 0.15,             # a knee or foot beyond the torso's chest or rump end
+    "hoof_air": 0.04,              # the lowest hoof above the ground while the animal walks, lies down or gets up
+    "hoof_still": 0.02,            # a hoof that rises while the animal lies (it breathes, the gun kicks)
+    "hoof_sole": 60.0,             # degrees a lying animal's hind hoof is turned from its sole (a camel's lie flat)
     "removed_travel": 0.3,         # a baseline motion this large ...
     "removed_share": 0.5,          # ... that shrank below this share was removed
     "risk_frames": 3,              # the worst frames kept per check
@@ -156,6 +161,7 @@ QUADRUPED_LYING = {
     "front": "hs bone chest", "back": "hs bone pelvis",
     "knees": ["hs bone forearm lt", "hs bone forearm rt", "hs bone shin lt", "hs bone shin rt"],   # carpus, hock
     "hooves": ["hs bone hoof frnt lt", "hs bone hoof frnt rt", "hs bone hoof back lt", "hs bone hoof back rt"],
+    "hind": ["hs bone hoof back lt", "hs bone hoof back rt"],
 }
 
 LOOP_NAMES = re.compile(r"(idle|walk|jog|run|trot|canter|gallop|bored)", re.I)
@@ -1329,6 +1335,62 @@ def check_lying(job, s):
     return out
 
 
+def check_hooves(job, s):
+    """The hooves of the animals `check_lying` judges, from their skin (2026-12-27: a camel's walk asked its hind
+    legs for more than their length and all four hooves hung in the air; lying, its hind hooves had their soles
+    up and rose with each breath, which was seen in the game). In a clip that walks, or where the animal lies at
+    some frame (no death), the lowest hoof stays on the ground; in one that starts and ends lying and never
+    gets up, no hoof rises from where it was; lying, the hind hooves are on their soles as they stand at rest."""
+    out = []
+    clip = job.clips[s.name]
+    if job.ground is None or clip.get("death") or clip.get("lying", "auto") is False or clip.get("hooves") is False:
+        return out
+    g, L, n, risk = float(job.ground), s.limits, len(s.times), int(s.limits["risk_frames"])
+    for name in job.order:
+        a = job.actors[name]
+        spec = lying_spec(a)
+        if spec is None or name not in clip["anims"]:
+            continue
+        hooves = [h.lower() for h in spec["hooves"]]
+        masks = {h: _torso_masks(a, {"torso": [h]}) for h in hooves}
+        if not all(any(m.any() for m in ms) for ms in masks.values()):
+            continue
+        torso, stand = _torso_masks(a, spec), _standing(a, spec)[0]
+        low, lies = {h: np.zeros(n) for h in hooves}, np.zeros(n, bool)
+        for k in range(n):
+            pts = mesh_points(job, s, name, k)
+            for h in hooves:
+                low[h][k] = min(float(p[m, 1].min()) for p, m in zip(pts, masks[h]) if m.any()) - g
+            lies[k] = min(float(p[m, 1].min()) for p, m in zip(pts, torso) if m.any()) - g < L["lying_detect"] * stand
+        where = {h: s.at(name, h) for h in hooves}
+        if lies.any() or re.search("walk", s.name, re.I):
+            least = np.min([low[h] for h in hooves], 0)
+            det = [f"the lowest hoof {100 * v:.0f} cm above the ground" for v in least]
+            out.append(_result(s, "hooves", f"{name}: one on the ground", least, L["hoof_air"], " m", det,
+                               [[where[h][k] for h in hooves] for k in range(n)], n=risk))
+        if lies.all():
+            up = np.array([low[h] - low[h][0] for h in hooves])
+            worst = np.argmax(up, 0)
+            det = [f"{hooves[w]} {100 * up[w, k]:.0f} cm up from where it lay" for k, w in enumerate(worst)]
+            out.append(_result(s, "hooves", f"{name}: still while it lies", up.max(0), L["hoof_still"], " m", det,
+                               [[where[hooves[w]][k]] for k, w in enumerate(worst)], n=risk))
+        # the frames it is down for good, not those on its way: all, or the first and the last
+        down = np.flatnonzero(lies) if lies.all() else [k for k in (0, n - 1) if lies[k]]
+        if len(down) and spec.get("hind"):
+            tip, which = np.full(n, np.nan), [""] * n
+            for k in down:
+                for h in spec["hind"]:
+                    i = a.model.index[h.lower()]
+                    up_now = rotation(s.worlds[name][k, i]) @ rotation(s.rests[name][i]).T @ UP
+                    v = math.degrees(math.acos(max(-1.0, min(1.0, float(up_now @ UP)))))
+                    if not v <= tip[k]:
+                        tip[k], which[k] = v, h
+            det = [f"{h} turned {v:.0f} degrees from its sole" if h else "" for h, v in zip(which, tip)]
+            out.append(_result(s, "hooves", f"{name}: hind hooves on their soles", tip, L["hoof_sole"], " deg", det,
+                               [[where[h.lower()][k]] if h else [] for k, h in enumerate(which)], n=risk))
+    return out
+
+
 def check_mounts(job, s):
     out = []
     for m in job.spec.get("mounts") or []:
@@ -1998,7 +2060,7 @@ LOWER_LIMITS = ("ahead",)      # checks whose limit is a least value (fail below
 
 CHECKS = (check_lengths, check_look, check_hinges, check_speed, check_feet, check_cross, check_grips, check_holds,
           check_flashes, check_ahead,
-          check_sizes, check_lying, check_mounts, check_props, check_routes, check_penetration, check_stretch,
+          check_sizes, check_lying, check_hooves, check_mounts, check_props, check_routes, check_penetration, check_stretch,
           check_death)
 
 

@@ -10,8 +10,14 @@ magazine back (an incomplete action); the gunner's head whipped round more than 
 tipped far back while he reached to a pocket; and an existing dismount was removed without anyone
 saying so. Each of those is now a rule below and a check of `tools/check_anim.py`.
 
-## Three rules added after the first reviews
+## Four rules added after the first reviews
 
+0. **The unit's card, before anything else.** A table with a row per state (death, change of mode, attack, reload, walk, jog,
+   run, cheer, bored, idle) and a column per mode of the unit. Each cell is a clip, "the same as ..." or "none, because ...". For
+   each row ask where the crew stands in that mode, and whether the action makes sense there. The game asks for some
+   names without looking at the mode (`Cheer`, `Knockout`): a deployed gun whose crew stands on the ground once celebrated with
+   the gunner back in the saddle, because the only cheer was the one made for the march. The card is approved first; it also says how
+   many clips there are to make. In the game, every cell is played and looked at before the unit is shown.
 1. **Stop 0, before the full script.** Send a quick sketch of the key poses first, made on the unit's own
    skeleton with its props at their real size: the props against the body, and where the figure stands
    and works. It is approved in minutes and catches wrong proportions and places early: a linstock and a
@@ -25,7 +31,8 @@ saying so. Each of those is now a rule below and a check of `tools/check_anim.py
    showed up. The job file of the first clip already has, where they apply: the palms in front of the
    chest (`ahead`); a mount's head and neck clear of the weapon (`penetration` with a capsule); the feet
    not crossing on a turn (`cross`); the weapon not going into the ground at death (`death`,
-   `penetration`); props at real sizes (`sizes`); a lying animal really lying (`lying`, on by default);
+   `penetration`); props at real sizes (`sizes`); a lying animal really lying (`lying`, on by default) and
+   its hooves on the ground (`hooves`, the same);
    and the forearms, not only the palms, clear of the torso (`penetration_points` along each forearm
    and a capsule of the torso measured on the mesh); a held prop held by its handle (`holds`: a
    pistol's grip in the palm, its axis along the closed fingers; a pistol held by the top of its frame,
@@ -136,6 +143,7 @@ the first actor (set `ground` to `null` for a lone rider whose space has no grou
 | `ahead` | A point (a palm) in front of another (a shoulder) along an actor's facing, its chest's forward made level: a hand behind the chest's plane reads as an arm pulled back | the job's `min` (no default rule) |
 | `size` | The job's `sizes`: the distance between two points (a prop's ends) at a frame, as a share of an actor's height (its lowest foot bone to its head bone at rest), within the job's `min` and `max`: a prop of unreal size | the job's range |
 | `lying` | An animal lying down lies in the kush: its torso's lowest point (the skinned vertices of the pelvis, stomach and chest) near the ground, its hump (the torso's top) low against its standing one (the bind pose), its knees (carpus and hock) on the ground, its knees and feet inside the torso's sides and within its chest and rump ends. On by default for any actor with the game's quadruped bones (`HS Bone ...`) and a mesh: a clip that starts and ends lying is judged at every frame, a lie-down at its last frame, a get-up at its first, a death that starts lying at its first (a fall from standing is not a kush). A frame lies when the torso's lowest point is below half its standing height. A rig's `"lying": false` or a clip's `"lying": false` turns it off; a clip's `"lying": "all"` judges every frame | belly 5 cm; hump 66% (the camel's body alone is 62% of its height); knee joints' centres 25 cm (a camel's hock is 20 cm thick); 5 cm beyond the sides, 15 cm beyond the ends |
+| `hooves` | The same animals never float (2026-12-27: lying, a camel's right hind hoof lay back to front and rose with each breath, which was seen in game; its walk asked the hind legs for more than their length). From the hooves' skin: in a clip that walks, or where the animal lies at some frame, the lowest hoof stays on the ground while it steps, gets up and lies down; in one that lies from end to end, no hoof rises from where it was; lying, the hind hooves are on their soles. Not for deaths; a clip's `"hooves": false` (or `"lying": false`) turns it off | 4 cm; 2 cm; 60 deg |
 | `mount` | The point of a part that sat on its mount at the first frame, against the mount, every frame | 2 cm |
 | `prop` | A prop that jumps (faster than 20 m/s, 0.67 m a frame at 30) or scales to nothing in sight; out of sight is inside a hiding capsule, under the ground by its size, or scaled away; twin props trading places in one frame are not seen | none allowed |
 | `route` | Each object of the script starts and ends where it says (`hidden`, `ground` or a named place), followed through swaps | as the script |

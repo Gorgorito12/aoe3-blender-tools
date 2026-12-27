@@ -625,6 +625,30 @@ def grid(tiles, cols, pad=255):
 # The camel and its clips
 
 
+LOOK_SHARE = 0.6           # on its knees, the neck held back up by this share of the body's tilt
+
+
+def set_branch(pose, rig, bone, world):
+    """`pose` with `bone` at the world frame `world` (its scale included), its branch with it."""
+    from aoe3game.gr2_pose import transform_branch
+    return transform_branch(pose, rig, bone, world @ np.linalg.inv(pose[bone]))
+
+
+def frame_mix(A, B, w):
+    """The frame `w` of the way from `A` to `B` (4 x 4, their scales alike): turned the short way."""
+    from aoe3game.gr2_anim import matrix_quat
+    out = A.copy()
+    M = np.eye(4)
+    M[:3, :3] = B[:3, :3] @ np.linalg.inv(A[:3, :3])
+    q = np.asarray(matrix_quat(rigid(M)[:3, :3]), np.float64)
+    q = -q if q[3] < 0.0 else q
+    sn = float(np.linalg.norm(q[:3]))
+    if sn > 1e-9:
+        out[:3, :3] = axis_matrix(q[:3] / sn, w * 2.0 * math.degrees(math.atan2(sn, float(q[3])))) @ A[:3, :3]
+    out[:3, 3] = (1.0 - w) * A[:3, 3] + w * B[:3, 3]
+    return out
+
+
 class Camel:
     """The camel unit's model: its skeleton, the mount bone's bind, its own clips, and clips of the
     same rig (the lying-down ones) laid on the ground."""
@@ -780,12 +804,42 @@ class Camel:
         return np.sort(np.array(out))
 
     def pose(self, anim, t, scales=None):
-        """World frames by name at t as the runtime draws them (scales included)."""
-        return self.worlds(self.locals_(anim, t), scales or self._scales[id(anim)])
+        """World frames by name at t as the runtime draws them (scales included), the tail hanging (hung_tail)."""
+        return self.hung_tail(self.worlds(self.locals_(anim, t), scales or self._scales[id(anim)]))
+
+    TAIL_SOFT = 40.0                 # a clip's tail swing `a` (degrees) is shown as a / (1 + a / TAIL_SOFT)
+
+    def hung_tail(self, P, kept=1.0):
+        """The pose with the tail hanging from its root as the model has it, and `kept` of the clip's own swing on
+        top, softened. The tail is one stiff piece 0.8 long, bound to its bone since 2026-12-24 (TAIL below), and
+        the clips move that bone for a horse's or a sheep's tail: at the jog and the gallop it stood straight out
+        like a board."""
+        from aoe3game.gr2_anim import matrix_quat
+        if TAIL not in P or "hs bone pelvis" not in P:
+            return P
+        if getattr(self, "_tail_rest", None) is None:
+            W = dict(zip([n.lower() for n in self.rig.names], self.rig.rest_worlds()))
+            self._tail_rest = np.linalg.inv(rigid(W["hs bone pelvis"])) @ rigid(W[TAIL])
+        hips, T = P["hs bone pelvis"], P[TAIL]
+        own = rigid(T)[:3, :3]
+        turn = rigid(hips)[:3, :3].T @ own @ self._tail_rest[:3, :3].T      # its swing, in the pelvis' frame
+        q = np.asarray(matrix_quat(turn), np.float64)
+        q = -q if q[3] < 0.0 else q
+        sn = float(np.linalg.norm(q[:3]))
+        deg = 2.0 * math.degrees(math.atan2(sn, float(q[3])))
+        shown = kept * deg / (1.0 + deg / self.TAIL_SOFT)
+        swing = axis_matrix(q[:3] / sn, shown) if sn > 1e-9 else np.eye(3)
+        out = dict(P)
+        out[TAIL] = np.eye(4)
+        out[TAIL][:3, :3] = rigid(hips)[:3, :3] @ swing @ self._tail_rest[:3, :3] @ (own.T @ T[:3, :3])
+        out[TAIL][:3, 3] = point(hips, self._tail_rest[:3, 3])
+        return out
 
     # the bones a borrowed clip does not scale (the camel keeps its own idle's): the sheep's clips
     # scale the master to 0.58, which shrinks the whole camel
-    OWN_SCALE = ("hs bone master", "hs bone chest", "bone attachpoint", "bone hitpointbar")
+    # (nor its neck and head, which they shrank by a tenth: its head jumped in size as it lay down)
+    OWN_SCALE = ("hs bone master", "hs bone chest", "bone attachpoint", "bone hitpointbar", "hs bone neck lower",
+                 "hs bone neck upper", "hs bone head", "hs bone jaw", "hs bone ear left", "hs bone ear right")
 
     def borrowed_scales(self, anim):
         own, theirs = self._scales[id(self.base)], self._scales[id(anim)]
@@ -805,7 +859,11 @@ class Camel:
         m = self.mesh
         p = gr2_skin.deform(m["file_positions"], m["vertex_bones4"], m["vertex_weights4"], m["skin_names"],
                             self.skel, exact)
-        return float(p[:, 1].min())
+        if getattr(self, "_not_tail", None) is None:            # the tail trails; it never carries him
+            vb, vw = np.asarray(m["vertex_bones4"]), np.asarray(m["vertex_weights4"])
+            dom = vb[np.arange(len(vb)), np.argmax(vw, 1)]
+            self._not_tail = np.array([str(m["skin_names"][int(i)]).lower() != TAIL for i in dom])
+        return float(p[self._not_tail][:, 1].min())
 
     def lower_head(self, pose, degrees):
         """The pose with the neck bent down by `degrees` at its base and the head lifted back by a
@@ -876,6 +934,146 @@ class Camel:
         dy = -self.lowest(p)
         return {k: tr((0.0, dy, 0.0)) @ v for k, v in p.items()}
 
+    # Killed lying down (2026-12-24, the user: it only lowered its head and looked asleep): hit, its head
+    # jerks up (FALL_JOLT); it tips onto its right side, away from the gunner, slowly at first and then
+    # fast (FALL_ROLL), bounces a little, its neck following (FALL_NECK) until the head lies on the
+    # ground; the legs come out of their fold (FALL_LEGS, FALL_LOOSE of the way to standing, each its
+    # own) and one hind leg kicks once (FALL_KICK). It rolls on its flank (FALL_RADIUS), it does not
+    # spin in place
+    FALL_JOLT, FALL_ROLL, FALL_NECK, FALL_LEGS, FALL_KICK = (0.0, 0.35), (0.15, 1.10), (0.35, 1.45), (0.45, 1.60), (1.75, 2.20)
+    FALL_MOST, FALL_RADIUS = 84.0, 0.42
+    FALL_LOOSE = {"frnt lt": 0.62, "frnt rt": 0.42, "back lt": 0.70, "back rt": 0.48}
+    # on its side, each leg is turned about the body's length until its hoof is this high over the flank it
+    # lies on: the upper legs sink, the lower ones stop holding the body up
+    FALL_DROOP = {"frnt lt": 0.20, "back lt": 0.17, "frnt rt": 0.0, "back rt": 0.0}
+
+    def loosen(self, P, share):
+        """The folded legs of `P` taken toward standing on the body: `share` {"frnt lt": 0..1, ...}."""
+        from aoe3game.gr2_anim import matrix_quat
+        from aoe3game.gr2_pose import about, transform_branch
+        S = self.pose(self.base, 0.0)
+        folded = P
+
+        def turn(A, anchor, bone):
+            rel = np.linalg.inv(S[anchor][:3, :3]) @ S[bone][:3, :3]
+            return np.asarray(matrix_quat(rigid(A[anchor][:3, :3] @ rel @ np.linalg.inv(A[bone][:3, :3]))[:3, :3]), np.float64)
+        for chain, _places in self.KUSH_LEGS:
+            end = "frnt" if "frnt" in chain[-1] else "back"
+            for side in (" lt", " rt"):
+                w = share.get(end + side, 0.0)
+                if w <= 0.0:
+                    continue
+                anchor = self.rig.names[self.rig.parents[self.rig.index[chain[0] + side]]].lower()
+                for b in chain:
+                    bone = b + side
+                    q, q0 = turn(P, anchor, bone), turn(folded, anchor, bone)
+                    q0 = -q0 if q0[3] < 0.0 else q0
+                    if q @ q0 < 0.0:        # the same way round as from the fold (a hoof near half a turn flipped)
+                        q = -q
+                    sn = float(np.linalg.norm(q[:3]))
+                    if sn > 1e-9:
+                        deg = 2.0 * math.degrees(math.atan2(sn, float(q[3])))
+                        P = transform_branch(P, self.rig, bone, about(P[bone][:3, 3], axis_matrix(q[:3] / sn, deg * w)))
+        return P
+
+    def _rolled(self, P, a, shift=True):
+        """`P` tipped `a` degrees onto its right side and laid on the ground."""
+        f, r, c = self.body_frame(P)
+        m = tr(c + (self.FALL_RADIUS * math.radians(a) * r if shift else 0.0)) @ rot4(axis_matrix(f, -a)) @ tr(-c)
+        if a > 0.0 and (m[:3, :3] @ -r)[1] < 0.0:
+            m = tr(c + (self.FALL_RADIUS * math.radians(a) * r if shift else 0.0)) @ rot4(axis_matrix(f, a)) @ tr(-c)
+        P = {k: m @ v for k, v in P.items()}
+        dy = -self.lowest(P)
+        return {k: tr((0.0, dy, 0.0)) @ v for k, v in P.items()}
+
+    def neck_yawed(self, P, deg, bone="hs bone neck lower"):
+        """The neck (or the head) turned `deg` degrees to the body's right about the body's own up."""
+        from aoe3game.gr2_pose import rotate_about
+        up = unit(P[self.mount][:3, :3] @ (self.pose(self.base, 0.0)[self.mount][:3, :3].T @ Y))
+        return rotate_about(P, self.rig, bone, bone, up, deg)
+
+    def tail_swung(self, P, deg, back=0.0):
+        """The hanging tail swung `deg` degrees to the body's left about its root, and `back` degrees backward."""
+        from aoe3game.gr2_pose import rotate_about
+        f, r, _c = self.body_frame(P)
+        if back:
+            P = rotate_about(P, self.rig, TAIL, TAIL, r, back)
+        return rotate_about(P, self.rig, TAIL, TAIL, f, -deg) if deg else P
+
+    def fall_over(self, still, t, turned=60.0, twitch=True):
+        """The lying camel `still` (its neck ahead) at time `t` of its death, the neck starting `turned`
+        degrees to its right."""
+        from aoe3game.gr2_pose import rotate_about
+        from aoe3game.gr2_pose import smooth as ease
+
+        def span(ab):
+            return min(1.0, max(0.0, (t - ab[0]) / (ab[1] - ab[0])))
+        side = self.body_frame(still)[1]
+        loose = ease(span(self.FALL_LEGS))
+        kick = math.sin(math.pi * span(self.FALL_KICK)) if twitch else 0.0
+        P = self.loosen(still, {k: v * loose + (0.16 * kick if k == "back lt" else 0.0) for k, v in self.FALL_LOOSE.items()})
+        jolt = math.sin(math.pi * span(self.FALL_JOLT) ** 0.7)
+        up = [rotate_about(P, self.rig, "hs bone neck lower", "hs bone neck lower", side, sg * 22.0 * jolt) for sg in (1.0, -1.0)]
+        P = max(up, key=lambda q: q["hs bone head"][1, 3])
+        r = span(self.FALL_ROLL)
+        a = self.FALL_MOST * r ** 2.2
+        after = t - self.FALL_ROLL[1]
+        if 0.0 < after < 0.30:
+            a -= 5.0 * math.sin(math.pi * after / 0.30)
+        # found once: where each leg comes to rest on its side, and the neck's turn that lays the head down
+        key = id(still)
+        if getattr(self, "_fall_neck", (None,))[0] != key:
+            Q = self.loosen(still, self.FALL_LOOSE)
+            self._sunk = {}
+            L = self._rolled(Q, self.FALL_MOST)
+            f = self.body_frame(L)[0]
+            floor = float(self.part_points(L, self.KUSH_TORSO)[:, 1].min())
+            for top, hoof, leg in self._leg_tops():
+                best = min((abs(float(self.part_points(rotate_about(L, self.rig, top, top, f, float(d)), [hoof])[:, 1].min())
+                                - floor - self.FALL_DROOP[leg]) + 0.0005 * abs(d), float(d)) for d in range(-75, 76, 3))
+                self._sunk[top] = best[1]
+            Q = self.sunk_legs(Q, 1.0)
+            self._tail_drop = 0.0                     # and the tail's, down to the ground behind it
+            if len(self.part_points(Q, [TAIL])):
+                self._tail_drop = min((abs(float(self.part_points(self._rolled(self.tail_swung(Q, float(d)), self.FALL_MOST),
+                                                                   [TAIL])[:, 1].min()) - 0.02) + 0.0002 * abs(d), float(d))
+                                      for d in range(-60, 61, 5))[1]
+            best = None
+            for deg in np.arange(-40.0, 75.0, 2.5):
+                R = self._rolled(self.neck_yawed(Q, float(deg)), self.FALL_MOST)
+                h = float(self.part_points(R, ["hs bone head", "hs bone jaw", "hs bone neck upper"])[:, 1].min())
+                b = float(self.part_points(R, self.KUSH_TORSO)[:, 1].min())
+                e = abs(h - 0.01) + 4.0 * max(0.0, b - 0.03)
+                if best is None or e < best[0]:
+                    best = (e, float(deg))
+            self._fall_neck = (key, best[1])
+        w = ease(span(self.FALL_NECK))
+        P = self.neck_yawed(P, turned + (self._fall_neck[1] - turned) * w)
+        P = self.tail_swung(P, self._tail_drop * loose * r)
+        P = self._rolled(self.sunk_legs(P, loose * r), a)
+        # the root stays: what lies on the ground beside it in the dead model is bound to it (the linstock)
+        P[self.rig.names[0].lower()] = still[self.rig.names[0].lower()]
+        return P
+
+    def _leg_tops(self):
+        """[(the bone a leg turns about, its hoof, its name)] of the four legs."""
+        out = []
+        for chain, _places in self.KUSH_LEGS:
+            end = "frnt" if "frnt" in chain[-1] else "back"
+            for side in (" lt", " rt"):
+                out.append((chain[1 if end == "frnt" else 0] + side, chain[-1] + side, end + side))
+        return out
+
+    def sunk_legs(self, P, share):
+        """`P` (upright or tipping) with its legs turned `share` of the way to where they rest on its side."""
+        from aoe3game.gr2_pose import rotate_about
+        if share <= 0.0:
+            return P
+        f = self.body_frame(P)[0]
+        for top, deg in self._sunk.items():
+            P = rotate_about(P, self.rig, top, top, f, deg * share)
+        return P
+
     def heading(self, pose):
         """The body's heading (degrees about the vertical, 0 toward +z): pelvis to chest."""
         d = pose[self.mount][:3, 3] - pose["hs bone pelvis"][:3, 3]
@@ -896,14 +1094,25 @@ class Camel:
         # the shoulders level (the sheep lies with one 15 cm higher), the elbow tucked back under the
         # chest (ahead of it, the knees stood 0.4 m in front of the chest)
         (("hs bone clavicle", "hs bone shoulder", "hs bone arm", "hs bone forearm", "hs bone hoof frnt"),
-         ((0.52, 0.17, 0.0), (0.26, 0.21, -1.0), (0.10, 0.20, 1.0), (0.08, 0.18, -1.0))),   # shoulder, elbow, carpus, fetlock
-        # the stifle at 0.35 (not on the ground): a lower one puts the hock 0.3 m behind the rump, the
-        # shin being longer than the thigh in this rig; the hock at 0.13, where the point of its
-        # mesh touches the ground
+         ((0.52, 0.17, 0.0), (0.26, 0.21, -1.0), (0.10, 0.20, 1.0), (0.08, 0.215, -1.0))),   # shoulder, elbow, carpus, fetlock
+        # the stifle low beside the belly, the hock where the point of its mesh touches the ground (with
+        # the rump down, KUSH_RUMP; at 0.35, before, the thighs stood as struts under it)
         (("hs bone hip", "hs bone leg", "hs bone shin", "hs bone hoof back"),            # stifle, hock, fetlock
-         ((0.35, 0.30, 1.0), (0.13, 0.28, -1.0), (0.08, 0.24, 1.0))),
+         ((0.20, 0.335, 1.0), (0.105, 0.305, -1.0), (0.17, 0.255, 1.0))),   # the fetlock over its sole (KUSH_SOLES)
     )
-    KUSH_HOOF_CLEAR = 0.015          # a foot turned about its fetlock until it is this far above the ground
+    # The rump (2026-12-24). The belly of this camel rises 9 cm from its chest's pad to its flank, and
+    # the torso was laid on its lowest vertex, which was the tail's tip (skinned to the pelvis, TAIL
+    # below): level, the rump stayed 0.38 m up on the folded hind legs. The spine bends KUSH_RUMP
+    # degrees at the stomach, behind the gun's post, so the chest (and the gun) stays level while the
+    # rump comes down to the ground; the stifle and the hock then lie on it too.
+    KUSH_RUMP = 16.0
+    # The hind feet (2026-12-27, the user: "the right hind leg looks bugged and sometimes floats"). Turned about its
+    # fetlock only until it cleared the ground, each hind foot lay back to front: its toe to the rear and its sole up,
+    # the two not even alike; lying down, it turned over in the air. A camel's hind feet stay on their soles, the toes
+    # ahead beside the belly, while the hocks come down behind them: they keep the turn they stand with.
+    KUSH_SOLES = ("hs bone hoof back lt", "hs bone hoof back rt")
+    KUSH_SOLE = 0.02                 # the lowest point of a foot on its sole (as standing)
+    KUSH_HOOF_CLEAR = 0.015          # a fore foot turned about its fetlock until it is this far above the ground
     KUSH_HOOVES = ("hs bone hoof frnt lt", "hs bone hoof frnt rt", "hs bone hoof back lt", "hs bone hoof back rt")
 
     def _dominated(self, bones):
@@ -991,8 +1200,22 @@ class Camel:
                         else:
                             M = np.eye(3)
                     P = transform_branch(P, self.rig, bone, about(P[bone][:3, 3], M))
+        P = self.hung_tail(P, 1.0 - share)          # lying, it hangs down its rump, the tip in the ground
         dy = -self.lowest(P)
-        return {k: tr((0.0, dy, 0.0)) @ v for k, v in P.items()}
+        x, z = self._kush_place(ref)
+        return {k: tr((share * x, dy, share * z)) @ v for k, v in P.items()}
+
+    def _kush_place(self, _ref):
+        """How far the lying body is moved on the ground (x, z), found once on the lying idle's first frame:
+        the sheep's clip left it 0.33 m to the camel's right and 0.47 m ahead, so it slid as it lay down.
+        Its midline on the unit's, and its hind hooves where the standing camel has them."""
+        if getattr(self, "_kush_xz", None) is None:
+            S = self.pose(self.base, 0.0)
+            P = self._kush_built
+            hind = [b for b in self.KUSH_HOOVES if "back" in b]
+            z = float(np.mean([S[b][2, 3] - P[b][2, 3] for b in hind]))
+            self._kush_xz = (float(self.body_frame(S)[2][0] - self.body_frame(P)[2][0]), z)
+        return self._kush_xz
 
     def _kush_reference(self):
         """{leg bone: (the body bone its leg hangs from, its rotation on that bone's)} in the kush of
@@ -1025,8 +1248,16 @@ class Camel:
             for chain, places in self.KUSH_LEGS:
                 for i, (h, la, sign) in enumerate(places):
                     P = turn_to(P, chain[i] + side, chain[i + 1] + side, h, sg * la, sign)
+        S = self.pose(self.base, 0.0)
+        turn = axis_matrix(Y, math.degrees(math.atan2(f[0], f[2])) - self.heading(S))
+        for hoof in self.KUSH_SOLES:
+            W = P[hoof].copy()
+            W[:3, :3] = turn @ S[hoof][:3, :3]
+            P = set_branch(P, self.rig, hoof, W)
+            W[1, 3] += self.KUSH_SOLE - float(self.part_points(P, [hoof])[:, 1].min())
+            P = set_branch(P, self.rig, hoof, W)
         for hoof in self.KUSH_HOOVES:
-            if self.part_points(P, [hoof])[:, 1].min() >= self.KUSH_HOOF_CLEAR:
+            if hoof in self.KUSH_SOLES or self.part_points(P, [hoof])[:, 1].min() >= self.KUSH_HOOF_CLEAR:
                 continue
             for deg in sorted(np.arange(-150.0, 151.0, 5.0), key=abs):
                 R = rotate_about(P, self.rig, hoof, hoof, s, float(deg))
@@ -1040,7 +1271,239 @@ class Camel:
                 for b in chain:
                     ref[b + side] = (anchor, np.linalg.inv(P[anchor][:3, :3]) @ P[b + side][:3, :3])
         self._kush_ref = ref
+        self._kush_built = P
         return ref
+
+    # ------------------------------------------------------------------------------------------
+    # Lying down and getting up (2026-12-24). The sheep's clips, laid on the ground by the camel's
+    # lowest point, slid its hooves 64 cm as they began, lifted the whole camel 20-30 cm when its chin
+    # was the lowest point, and carried it 33 cm sideways. These are made for it, between its own
+    # standing pose and the kush, as a camel does it: the forelegs fold one after the other and it comes
+    # down on its knees, the hind feet step out a little, the hind legs fold under it and it sinks back
+    # and down; getting up, the rump rises first, then one foreleg and the other. A hoof or a knee on
+    # the ground stays where it is; what moves is in the air.
+    # (channel: [(time, share), ...]) of LIE_LENGTH and RISE_LENGTH seconds. The way down took the sheep's
+    # clip's 3.33 s until 2026-12-25: the user asked for a quicker one, so both guns are ready 4 s after
+    # their camel stops (the rider's part overlaps it)
+    LIE_LENGTH, RISE_LENGTH = 2.4, 6.5 / 3.0
+    LIE = {"look": [(0.0, 0.0), (0.32, 1.0), (0.79, 1.0), (1.73, 0.0)],
+           "fl": [(0.14, 0.0), (0.69, 1.0)], "fr": [(0.30, 0.0), (0.79, 1.0)],
+           "kneel": [(0.33, 0.0), (0.79, 1.0)], "bump": [(0.78, 0.0), (0.86, 1.0), (1.02, 0.0)],
+           "hl": [(0.80, 0.0), (0.98, 1.0)], "hr": [(0.90, 0.0), (1.09, 1.0)],
+           "rump": [(1.00, 0.0), (1.72, 1.0)], "sink": [(1.06, 0.0), (1.76, 1.0)],
+           "tail": [(1.37, 0.0), (1.98, 1.0)], "neck": [(1.22, 0.0), (2.16, 1.0)]}
+    RISE = {"look": [(0.0, 0.0), (0.35, 0.45), (0.90, 0.7), (1.75, 0.0)],
+            "neck": [(0.0, 1.0), (0.90, 0.0)], "tail": [(0.10, 1.0), (0.80, 0.0)],
+            "rump": [(0.16, 1.0), (0.86, 0.0)], "sink": [(0.20, 1.0), (0.90, 0.0)],
+            "hr": [(0.80, 1.0), (1.02, 0.0)], "hl": [(0.96, 1.0), (1.18, 0.0)], "bump": [(0.0, 0.0)],
+            "kneel": [(1.04, 1.0), (1.66, 0.0)], "fr": [(0.98, 1.0), (1.60, 0.0)], "fl": [(1.14, 1.0), (1.80, 0.0)]}
+    KNEEL_CHEST, KNEEL_RUMP = 0.97, 1.40          # on its knees: the chest and the pelvis this high
+    KNEEL_AHEAD = 0.10                            # and the chest this far ahead of where it stood
+    LOOK_DOWN = 26.0                              # the neck let down (degrees) as it looks where it kneels
+    HIND_STEP = 0.07                              # a hind foot lifted this high to step out
+    FRONT_LEG = ("hs bone clavicle", "hs bone shoulder", "hs bone arm", "hs bone forearm", "hs bone hoof frnt")
+    HIND_LEG = ("hs bone hip", "hs bone leg", "hs bone shin", "hs bone hoof back")
+
+    @staticmethod
+    def _channel(keys, t):
+        if t <= keys[0][0]:
+            return keys[0][1]
+        for (a, x), (b, y) in zip(keys, keys[1:]):
+            if t <= b:
+                return x + (y - x) * smooth((t - a) / (b - a))
+        return keys[-1][1]
+
+    def _between_poses(self, P, A, B, bones, w):
+        """`P` with each of `bones` (parents first) turned on its parent `w` of the way from its place in
+        the pose `A` to its place in `B`; what hangs on it follows."""
+        names = [n.lower() for n in self.rig.names]
+        for b in bones:
+            par = names[self.rig.parents[self.rig.index[b]]]
+            P = set_branch(P, self.rig, b, P[par] @ frame_mix(np.linalg.inv(A[par]) @ A[b], np.linalg.inv(B[par]) @ B[b], w))
+        return P
+
+    def _stand_and_kush(self):
+        """(the standing idle's first pose, the lying idle's), the ends of both clips."""
+        if getattr(self, "_ends", None) is None:
+            self._ends = (self.fix_hang(self.pose(self.base, 0.0)), self.fix_hang(self.grounded(self.anim(B_IDLE), [0.0])[0]))
+        return self._ends
+
+    def _foreleg(self, P, side, f):
+        """One foreleg `f` of the way from standing on its hoof (0) to folded on its knee (1): its hoof goes
+        up and back over the ground to where it lies (the knee bends forward by itself as the body comes
+        down), and from half way it is taken to the leg folded on its knee, which stays put under it."""
+        from aoe3game.gr2_pose import local_axis, two_bone_ik
+        S, K = self._stand_and_kush()
+        clav, sho, arm, fore, hoof = (b + side for b in self.FRONT_LEG)
+        lat = self.body_frame(P)[1]
+        fold = None
+        if f > 0.0:
+            fold = self._between_poses(P, K, K, (clav, sho, arm, fore, hoof), 0.0)
+            fold = two_bone_ik(fold, self.rig, sho, arm, fore, K[fore][:3, 3], unit(K[arm][:3, 3] - 0.5 * (K[sho][:3, 3] + K[fore][:3, 3])),
+                               local_axis(K[sho][:3, :3], lat), None, end_frame=K[fore][:3, :3])
+        if f >= 1.0:
+            return fold
+        at = self._between_poses(P, S, K, (clav, sho), smooth(f))
+        go = smooth((f - 0.12) / 0.80)
+        E = frame_mix(S[hoof], K[hoof], go)
+        E[1, 3] += self.FORE_LIFT * math.sin(math.pi * f) ** 1.5
+        for _k in range(4):
+            Q = two_bone_ik(at, self.rig, arm, fore, hoof, E[:3, 3], Z, local_axis(S[arm][:3, :3], lat), None, end_frame=E[:3, :3])
+            under = self._floor(go) - float(self.part_points(Q, [hoof])[:, 1].min())
+            if under <= 1e-4:
+                break
+            E[1, 3] += under
+        if fold is None:
+            return Q
+        return self._between_poses(P, Q, fold, (clav, sho, arm, fore, hoof), smooth((f - 0.5) / 0.5))
+
+    FORE_LIFT = 0.13
+    HOOF_FLOOR, HOOF_PASS = 0.004, 0.05
+
+    def _floor(self, w):
+        """How high over the ground a hoof passes `w` of the way between its two places (HOOF_PASS mid-way)."""
+        return self.HOOF_FLOOR + self.HOOF_PASS * smooth(min(1.0, 2.2 * w)) * smooth(min(1.0, 2.2 * (1.0 - w)))
+
+    def on_hooves(self, P):
+        """`P` with its four hooves where the standing idle's first pose has them, the legs solved to them."""
+        from aoe3game.gr2_pose import local_axis, two_bone_ik
+        S = self.pose(self.base, 0.0)
+        fwd, lat, _c = self.body_frame(P)
+        for side in (" lt", " rt"):
+            for chain, pole in ((self.FRONT_LEG[2:], fwd), (self.HIND_LEG[1:], -fwd)):
+                up, mid, end = (b + side for b in chain)
+                P = two_bone_ik(P, self.rig, up, mid, end, S[end][:3, 3], pole, local_axis(P[up][:3, :3], lat), None,
+                                end_frame=S[end][:3, :3])
+        return P
+
+    def _hind_leg(self, P, side, step, fold):
+        """One hind leg (_hind_solved), its foot on its sole on the ground but for its step."""
+        hoof, lift = self.HIND_LEG[3] + side, 0.0
+        for _k in range(4):
+            Q = self._hind_solved(P, side, step, fold, lift)
+            under = self.HOOF_FLOOR - float(self.part_points(Q, [hoof])[:, 1].min())
+            if under <= 1e-4:
+                break
+            lift += under
+        return Q
+
+    def _hind_solved(self, P, side, step, fold, lift):
+        """One hind leg: its foot `step` of the way to where it lies (lifted on the way), its cannon laid
+        `fold` of the way down behind it, the stifle and the hock solved between them and the hip."""
+        from aoe3game.gr2_pose import local_axis, two_bone_ik
+        S, K = self._stand_and_kush()
+        hip, leg, shin, hoof = (b + side for b in self.HIND_LEG)
+        foot = lambda Q: Q[hoof][:3, 3]
+        F = (1.0 - step) * foot(S) + step * foot(K)
+        F[1] = (1.0 - fold) * foot(S)[1] + fold * foot(K)[1] + self.HIND_STEP * math.sin(math.pi * step) + lift
+        ds, dk = (Q[shin][:3, 3] - foot(Q) for Q in (S, K))
+        ln = (1.0 - fold) * np.linalg.norm(ds) + fold * np.linalg.norm(dk)
+        ds, dk = unit(ds), unit(dk)
+        axis = unit(np.cross(ds, dk))
+        ang = math.degrees(math.acos(max(-1.0, min(1.0, float(ds @ dk)))))
+        hock = F + ln * (axis_matrix(axis, ang * fold) @ ds)
+        reach = np.linalg.norm(hock - P[hip][:3, 3])
+        most = 0.985 * (np.linalg.norm(S[leg][:3, 3] - S[hip][:3, 3]) + np.linalg.norm(S[shin][:3, 3] - S[leg][:3, 3]))
+        if reach > most:                              # stretched: the cannon leans to the hip, the foot stays
+            for a in np.linspace(0.0, 60.0, 61):
+                q = F + ln * (axis_matrix(self.body_frame(P)[1], a) @ unit(hock - F))
+                r = F + ln * (axis_matrix(self.body_frame(P)[1], -a) @ unit(hock - F))
+                c = min((q, r), key=lambda h: np.linalg.norm(h - P[hip][:3, 3]))
+                if np.linalg.norm(c - P[hip][:3, 3]) <= most:
+                    hock = c
+                    break
+        bend = lambda Q: unit(Q[leg][:3, 3] - 0.5 * (Q[hip][:3, 3] + Q[shin][:3, 3]))
+        P = self._between_poses(P, S, K, (hip, leg, shin, hoof), fold)
+        P = two_bone_ik(P, self.rig, hip, leg, shin, hock, unit((1.0 - fold) * bend(S) + fold * bend(K)),
+                        local_axis(P[hip][:3, :3], self.body_frame(P)[1]), None)
+        # the cannon down to its foot, and the foot as it stands or lies
+        now, want = unit(P[hoof][:3, 3] - hock), unit(F - hock)
+        ax = np.cross(now, want)
+        if np.linalg.norm(ax) > 1e-9:
+            from aoe3game.gr2_pose import about, transform_branch
+            d = math.degrees(math.atan2(np.linalg.norm(ax), float(now @ want)))
+            P = transform_branch(P, self.rig, shin, about(hock, axis_matrix(unit(ax), d)))
+        W = P[hoof].copy()
+        W[:3, :3] = frame_mix(S[hoof], K[hoof], fold)[:3, :3]
+        return set_branch(P, self.rig, hoof, W)
+
+    def planted(self, P, K):
+        """The lying pose `P` with its four legs on the ground where the lying pose `K` has them: what lifts the
+        trunk (a breath, a shot's rock) bends the legs, it does not lift the feet off the ground."""
+        from aoe3game.gr2_pose import local_axis, two_bone_ik
+        lat = self.body_frame(P)[1]
+        for side in (" lt", " rt"):
+            for (up, mid, low, end) in (self.FRONT_LEG[1:], self.HIND_LEG):
+                up, mid, low, end = (b + side for b in (up, mid, low, end))
+                if np.linalg.norm(P[end] - K[end]) < 1e-6:
+                    continue
+                pole = unit(K[mid][:3, 3] - 0.5 * (K[up][:3, 3] + K[low][:3, 3]))
+                P = two_bone_ik(P, self.rig, up, mid, low, K[low][:3, 3], pole, local_axis(K[up][:3, :3], lat), None,
+                                end_frame=K[low][:3, :3])
+                P = set_branch(P, self.rig, end, K[end])
+        return P
+
+    def lying(self, ch):
+        """The pose of the channels `ch` (LIE, RISE: 0 standing, 1 lying)."""
+        from aoe3game.gr2_pose import rotate_about
+        S, K = self._stand_and_kush()
+        names = [n.lower() for n in self.rig.names]
+        P = dict(S)
+        P = self._between_poses(P, S, K, ("hs bone stomach", "hs bone pelvis"), ch["rump"])
+        mid = ("hs bone neck lower", "hs bone neck upper", "hs bone head", "hs bone jaw", "hs bone ear right", "hs bone ear left")
+        P = self._between_poses(P, S, K, mid, ch["neck"])
+        P = self._between_poses(P, S, K, (TAIL,), ch["tail"])
+        # the torso: the heights of its two ends
+        end = lambda Q, b: Q[b][1, 3]
+        lerp_ = lambda a, b, w: a + (b - a) * w
+        chest = lerp_(lerp_(end(S, self.mount), self.KNEEL_CHEST, ch["kneel"]), end(K, self.mount), ch["sink"]) - 0.03 * ch["bump"]
+        rump = lerp_(lerp_(end(S, "hs bone pelvis"), self.KNEEL_RUMP, ch["kneel"]), end(K, "hs bone pelvis"), ch["rump"])
+        z = lerp_(S[self.mount][2, 3] + self.KNEEL_AHEAD * ch["kneel"], K[self.mount][2, 3], ch["sink"])
+        x = lerp_(S[self.mount][0, 3], K[self.mount][0, 3], ch["sink"])
+        side = self.body_frame(P)[1]
+        d = P["hs bone pelvis"][:3, 3] - P[self.mount][:3, 3]
+        ln = math.hypot(d[1], d[2])
+        want = math.asin(max(-1.0, min(1.0, (rump - chest) / ln)))
+        have = math.asin(max(-1.0, min(1.0, d[1] / ln)))
+        root = names[0]
+        turned = [rotate_about(P, self.rig, root, self.mount, side, sg * math.degrees(want - have)) for sg in (1.0, -1.0)]
+        P = min(turned, key=lambda q: abs(q["hs bone pelvis"][1, 3] - q[self.mount][1, 3] - (rump - chest)))
+        # the chest's own turn on the ground (the kush lies a degree off the standing heading)
+        m = np.eye(4)
+        m[:3, 3] = np.array([x, chest, z]) - P[self.mount][:3, 3]
+        P = {k: m @ v for k, v in P.items()}
+        if ch["look"]:
+            pitch = LOOK_SHARE * math.degrees(want)
+            P = max((rotate_about(P, self.rig, "hs bone neck lower", "hs bone neck lower", side, sg * (self.LOOK_DOWN * ch["look"] - pitch * ch["kneel"] * (1.0 - ch["neck"])))
+                     for sg in (1.0, -1.0)), key=lambda q: (-1.0 if self.LOOK_DOWN * ch["look"] > pitch * ch["kneel"] else 1.0) * q["hs bone head"][1, 3])
+        for sd, f, h in ((" lt", ch["fl"], ch["hl"]), (" rt", ch["fr"], ch["hr"])):
+            P = self._foreleg(P, sd, f)
+            P = self._hind_leg(P, sd, h, ch["rump"])
+        # the master and what hangs on it alone (the runtime's handles) go from the one pose's place to the
+        # other's round the chest, which is where the torso put it
+        rs, rk = (np.linalg.inv(Q[self.mount]) @ Q[root] for Q in (S, K))
+        P[root] = P[self.mount] @ frame_mix(rs, rk, ch["sink"])
+        for i, b in enumerate(names):
+            if self.rig.parents[i] == 0 and b != self.mount:
+                P[b] = P[root] @ frame_mix(np.linalg.inv(S[root]) @ S[b], np.linalg.inv(K[root]) @ K[b], ch["sink"])
+        # the ends are the two poses themselves
+        if max(ch.values()) <= 0.0:
+            return dict(S)
+        if min(v for k, v in ch.items() if k not in ("bump", "look")) >= 1.0 and not ch["look"]:
+            return dict(K)
+        w = smooth((min(ch[k] for k in ("rump", "sink", "fl", "fr")) - 0.90) / 0.10)
+        if w > 0.0:
+            rest = [n for n in names if n != root and n not in mid and n != TAIL]
+            P = self._between_poses(P, P, K, rest, w)
+        return P
+
+    def lie_down(self, t):
+        """The pose at `t` seconds of the lying down (LIE), held before and after."""
+        return self.lying({k: self._channel(v, t) for k, v in self.LIE.items()})
+
+    def get_up(self, t):
+        """The pose at `t` seconds of the getting up (RISE), held before and after."""
+        return self.lying({k: self._channel(v, t) for k, v in self.RISE.items()})
 
     def _kush_body(self, P, share):
         """The lying body levelled and lowered `share` of the way (KUSH_BELLY)."""
@@ -1058,6 +1521,11 @@ class Camel:
             if up == 0.0 or abs((m[:3, :3] @ ahead)[1]) < abs(ahead[1]):
                 break
         P = {k: m @ v for k, v in P.items()}
+        if self.KUSH_RUMP:
+            from aoe3game.gr2_pose import rotate_about
+            low = [rotate_about(P, self.rig, "hs bone stomach", "hs bone stomach", s, sg * self.KUSH_RUMP * share)
+                   for sg in (1.0, -1.0)]
+            P = min(low, key=lambda q: q["hs bone pelvis"][1, 3])
         d = self.part_points(P, self.KUSH_TORSO)[:, 1].min() - self.KUSH_BELLY
         return {k: tr((0.0, -share * d, 0.0)) @ v for k, v in P.items()}
 
@@ -1265,10 +1733,81 @@ class Rider:
         place = tr(at) @ rot4(axis_matrix(Y, heading))
         return {k: place @ v for k, v in worlds.items()}
 
+    def foot_cheer(self, foot_rig, still, t, fist="r", kept_up=0.0):
+        """The game's infantry cheer (FOOT_CHEER) at `t` s for a man who stands as in `still`: he bends his knees, stretches,
+        leans back a little and shakes his fist three times. The clip shakes the right one; for the left each arm gets the
+        other's movement, as seen from the chest. `kept_up`: how much of the fist's way down is left out (a gun in front of him).
+        `still` at both ends. The caller puts his feet and his other hand back."""
+        from aoe3game.gr2_pose import blend, slerp, translate
+        from aoe3game.gr2_retarget import Retarget
+        rig, length = self.rig, FOOT_CHEER["length"]
+        w = smooth(min(1.0, t / FOOT_CHEER["in"])) * smooth(min(1.0, (length - t) / FOOT_CHEER["out"]))
+        if w <= 0.0:
+            return dict(still)
+        clip = self.anim(FOOT_CHEER["clip"])
+        if getattr(self, "_to_him", None) is None:
+            self._to_him = Retarget(foot_rig, rig)
+        rest = rig.by_name(rig.rest_worlds())
+        swap = np.diag([-1.0, 1.0, 1.0])
+
+        def at(s):
+            p = rig.by_name(self._to_him.worlds(self._to_him.source_pose(clip, s)))
+            turned = {k: p[k][:3, :3] @ rest[k][:3, :3].T for k in p}
+            chest, out = turned["bip01 spine1"], {}
+            for i, name in enumerate(rig.names):
+                low, up = name.lower(), rig.parents[i]
+                above = rig.names[up].lower() if up >= 0 else None
+                turn = turned[low]
+                if fist == "l" and low.startswith(("bip01 l ", "bip01 r ")) and any(k in low for k in ("clavicle", "arm", "hand", "finger")):
+                    other = turned[low.replace(" l ", " @ ").replace(" r ", " l ").replace(" @ ", " r ")]
+                    turn = chest @ swap @ chest.T @ other @ swap
+                m = np.eye(4)
+                m[:3, :3] = turn @ rest[low][:3, :3]
+                m[:3, 3] = point(out[above] @ np.linalg.inv(rest[above]), rest[low][:3, 3]) if above in out else p[low][:3, 3]
+                out[low] = m
+            return out
+        def lift(q):
+            return smooth(min(1.0, max(0.0, (q[f"bip01 {fist} hand"][1, 3] - q[f"bip01 {fist} upperarm"][1, 3]) / 0.45)))
+        p, first = at(t / length * clip.duration), at(0.0)
+        if kept_up:
+            if getattr(self, "_fist_up", None) is None:
+                self._fist_up = max((at(s) for s in np.linspace(0.0, clip.duration, 40)[1:-1]), key=lambda q: q[f"bip01 {fist} hand"][1, 3])
+            k, a, b = kept_up * (1.0 - lift(p)), rig.localise(p), rig.localise(self._fist_up)
+            arm = [low.lower().startswith(f"bip01 {fist} ") and any(w_ in low.lower() for w_ in ("arm", "hand", "finger")) for low in rig.names]
+            p = rig.by_name(rig.worlds([(pa, slerp(qa, qb, k) if on else qa) for on, (pa, qa), (_pb, qb) in zip(arm, a, b)]))
+        # the clip keeps his hips in place and moves his feet: here it is the other way round
+        x0, y0, z0 = np.array([first[f"bip01 {s} foot"][:3, 3] for s in "lr"]).T
+        x, y, z = np.array([p[f"bip01 {s} foot"][:3, 3] for s in "lr"]).T
+        by = np.array([0.4 * (x0 - x).mean(), 1.3 * min(y0.min() - y.min(), 0.0), 0.5 * (z0 - z).mean()])
+        high = lift(p)
+        p = self.turn(p, "bip01 spine", X, -FOOT_CHEER["lean"] * high)
+        # less of the clip's lean to one side ("upright"), and his fist never behind his shoulder ("ahead", m, as his chest faces)
+        tip = p["bip01 spine1"][:3, :3] @ rest["bip01 spine1"][:3, :3].T @ Y
+        p = self.turn(p, "bip01 spine", Z, FOOT_CHEER["upright"] * math.degrees(math.atan2(tip[0], tip[1])))
+        ahead = p["bip01 spine1"][:3, :3] @ rest["bip01 spine1"][:3, :3].T @ Z
+        ahead = unit(ahead * np.array([1.0, 0.0, 1.0]))
+        for _ in range(3):
+            v = self.palm_of(p, fist) - p[f"bip01 {fist} upperarm"][:3, 3]
+            short = FOOT_CHEER["ahead"] - v @ ahead
+            if short <= 0.0 or v[1] <= 0.0:
+                break
+            p = self.turn(p, f"bip01 {fist} upperarm", np.cross(Y, ahead),
+                          math.degrees(math.atan2(short, v[1])) * smooth(min(1.0, v[1] / 0.15)))
+        # turned to the way he stands, his hips where they are
+        f = still["bip01 pelvis"][:3, :3] @ (rest["bip01 pelvis"][:3, :3].T @ Z)
+        M = rot4(axis_matrix(Y, math.degrees(math.atan2(f[0], f[2]))))
+        p = {k: M @ v for k, v in p.items()}
+        root = rig.names[0].lower()
+        p = translate(p, rig, root, still["bip01 pelvis"][:3, 3] + M[:3, :3] @ by - p["bip01 pelvis"][:3, 3])
+        return blend(rig, still, p, w)
+
     def turn(self, P, bone, axis, degrees):
-        """The branch of `bone` turned about the world `axis` through the bone."""
+        """The branch of `bone` turned about the world `axis` through the bone. His back ("bip01 spine")
+        turns from its joint without his legs: in this skeleton the thighs hang from that bone, so every
+        lean and turn of his chest swung his feet along the saddle (13 cm at each burst)."""
         from aoe3game.gr2_pose import rotate_about
-        return rotate_about(P, self.rig, bone, bone, axis, degrees)
+        branch = "bip01 spine1" if bone == "bip01 spine" else bone
+        return rotate_about(P, self.rig, branch, bone, axis, degrees)
 
     def hand(self, P, side, palm, finger, normal, pole):
         """The arm solved to the palm, bending the way an elbow bends (Rider.elbow_normal): its
@@ -1316,8 +1855,20 @@ HANDLE_BAR = (0.25, 0.45)
 # by side behind the breech, like handlebars, and he stands behind the turret with both hands in front
 # of his chest (Traverse, "palms_ahead")
 HANDLE_SETS = {"v4": {"crank_back": 0.0, "crank_out": 0.0, "bar": (0.25, 0.45)},
-               "v5": {"crank_back": 0.30, "crank_out": 0.18, "bar": (0.15, 0.45), "bar_side": 0.18}}
-HANDLES = "v5"
+               "v5": {"crank_back": 0.30, "crank_out": 0.18, "bar": (0.15, 0.45), "bar_side": 0.18},
+               "own": None}
+# own (2026-12-24, the user: the gun as it was, without the long handles): nothing is added to the gun.
+# It is not mirrored, so its own crank is on his right as he stands behind it, and it sits FOOT_FORWARD
+# ahead of its trunnion on the post (A: recipe "forward", for the rider's knee), 13 cm nearer to him:
+# at every aim of the arc the whole turn of the crank is within his bent right arm, with his left hand
+# on the breech's top, standing against the camel's flank (a mirrored gun had the crank on his left,
+# and he stood half a metre farther off)
+HANDLES = "own"
+FOOT_FORWARD = 0.20
+OWN_HOLD = 0.10          # own: his left palm on the casing's left side this far ahead of the breech box's middle
+OWN_BEND = {"r": (22.0, 115.0), "l": (25.0, 115.0)}      # own: his elbows' bend (degrees, from straight)
+OWN_LEAN = 0.06                                          # own: how much his lean adds to the reach to the hopper
+OWN_AHEAD = 0.10                                         # own: each palm this far in front of its shoulder
 # B on foot, deployed (round 6, 2026-11-26): the gun rests across the lying camel, its arc's bisector
 # square to the camel's spine, B_HOME degrees toward the unit's right (the side away from the gunner),
 # and turns over B_ARC (degrees, the unit's right positive) about it; the gunner works it from the
@@ -1327,6 +1878,7 @@ HANDLES = "v5"
 B_HOME = 90.0
 B_ARC = (30.0, 150.0)
 B_SEGMENTS = 2
+DEATH_YAW = 8.0            # killed lying, the gun swings to this yaw as the camel falls on its side
 # v5 stations: each palm at least PALM_AHEAD metres in front of its shoulder along his facing, the
 # elbows bent ELBOW_BEND degrees (from straight), preferably the middle
 PALM_AHEAD = 0.15
@@ -1343,6 +1895,80 @@ POCKET_LEAN = 12.0
 # in a death where the camel rolls over: when the spare magazine leaves the camel's body for the
 # gun's hopper (seconds; the camel's body still hides it until about 0.6 s)
 DEATH_SPARE_AT = 0.45
+# Bored and cheering (2026-12-24: both played the idle). His right hand leaves its grip, makes the
+# gesture and comes back to it, so the clip starts and ends at the idle's own pose; the left stays.
+# (time share, where the right hand is); "brow": the flat hand over his eyes, looking far off, left and
+# then right; "cock": the fist by his shoulder; "up": thrown up; "pump": a little lower between throws
+ACT_KEYS = {"bored": [(0.0, "rest"), (0.10, "rest"), (0.24, "brow"), (0.64, "brow"), (0.80, "rest"), (1.0, "rest")],
+            "cheer": [(0.0, "rest"), (0.04, "rest"), (0.17, "cock"), (0.27, "up"), (0.36, "pump"), (0.45, "up"),
+                      (0.54, "pump"), (0.63, "up"), (0.72, "up"), (0.92, "rest"), (1.0, "rest")],
+            # the zamburak's other two: he rubs the back of his neck; he straightens his back, hand on his thigh
+            "nape": [(0.0, "rest"), (0.10, "rest"), (0.27, "nape"), (0.40, "nape low"), (0.50, "nape"), (0.60, "nape low"),
+                     (0.80, "rest"), (1.0, "rest")],
+            "stretch": [(0.0, "rest"), (0.08, "rest"), (0.24, "thigh"), (0.76, "thigh"), (0.92, "rest"), (1.0, "rest")]}
+# (time share, the gaze's yaw, its pitch, the chest's turn, the chest's lean back), degrees; right positive
+ACT_BODY = {"bored": [(0.0, 0, 0, 0, 0), (0.10, 0, 0, 0, 0), (0.24, 0, 0, 0, 3), (0.34, -42, 3, -12, 4), (0.42, -42, 3, -12, 4),
+                      (0.54, 42, 3, 14, 4), (0.63, 42, 3, 14, 4), (0.76, 0, -8, 0, 0), (0.86, 0, 0, 0, -3), (1.0, 0, 0, 0, 0)],
+            "cheer": [(0.0, 0, 0, 0, 0), (0.15, 0, -4, 2, -5), (0.27, 8, 16, -8, 8), (0.36, 4, 10, -4, 5), (0.45, 8, 16, -8, 8),
+                      (0.54, 4, 10, -4, 5), (0.63, 8, 16, -8, 8), (0.72, 8, 14, -8, 7), (0.90, 0, 0, 0, 0), (1.0, 0, 0, 0, 0)],
+            "nape": [(0.0, 0, 0, 0, 0), (0.10, 0, 0, 0, 0), (0.27, -8, -16, 0, 1), (0.42, -18, -14, -4, 1), (0.60, 14, -14, 4, 1),
+                     (0.72, 10, 4, 0, 2), (0.90, 0, 0, 0, 0), (1.0, 0, 0, 0, 0)],
+            "stretch": [(0.0, 0, 0, 0, 0), (0.08, 0, 0, 0, 0), (0.22, 0, -8, 0, -7), (0.42, 0, 14, 0, 12), (0.54, -32, 8, -14, 9),
+                        (0.70, 30, 4, 12, 5), (0.90, 0, 0, 0, 0), (1.0, 0, 0, 0, 0)]}
+# The life of the lying camel (2026-12-24: it moved 8 cm in a 2 s loop and looked asleep), `life`. Per act:
+# "length"; "breaths" in it; "neck": (time, yaw, down) of the neck, "head": (time, yaw, down, roll) of the
+# head on it, degrees, right, down and right-ear-down positive, nothing at both ends; "ground": (from, down, up, until),
+# the chin laid on the ground meanwhile; "chew": (time, how many); "ears": (time, "left"/"right"/"both", degrees);
+# "tail": (time, to its left, back), degrees, from hanging; "shake": (time, seconds, degrees) of the head
+LIFE = {
+    # it chews, breathes, looks slowly about; 8 s, so the loop does not show
+    "idle": {"length": 8.0, "breaths": 3,
+             "neck": [(0.0, 0, 0), (0.9, 0, 0), (2.0, 16, -7), (3.0, 16, -7), (4.2, -8, 4), (4.9, -8, 4), (6.0, -30, -5),
+                      (6.6, -30, -5), (7.7, 0, 0), (8.0, 0, 0)],
+             "head": [(0.0, 0, 0, 0), (1.0, 0, 0, 0), (2.1, 8, -6, 4), (3.1, 8, -4, 4), (4.3, -4, 5, 0), (5.0, -4, 5, 0),
+                      (6.1, -14, -8, -5), (6.7, -14, -8, -5), (7.7, 0, 0, 0), (8.0, 0, 0, 0)],
+             "chew": [(0.25, 3), (2.3, 4), (4.3, 3), (6.2, 3)], "ears": [(1.3, "right", 26), (3.3, "left", 26), (5.6, "both", -22)],
+             "tail": [(0.0, 0, 0), (0.6, 0, 0), (1.4, 12, 3), (2.4, -10, 2), (3.4, 5, 0), (4.4, 0, 0), (5.0, 0, 0), (5.35, 24, 10),
+                      (5.8, -16, 6), (6.4, 8, 2), (7.1, 0, 0), (8.0, 0, 0)]},
+    # it turns its neck round to the gunner, looks at him, nods at him and turns back
+    "look": {"length": 4.6667, "breaths": 2,
+             "neck": [(0.0, 0, 0), (0.2, 0, 0), (1.45, -84, -12), (1.9, -84, -12), (2.15, -86, -2), (2.45, -84, -13), (3.1, -84, -11),
+                      (4.45, 0, 0), (4.6667, 0, 0)],
+             "head": [(0.0, 0, 0, 0), (0.15, 0, 0, 0), (1.35, -40, -16, -6), (1.9, -40, -16, -6), (2.2, -40, 2, 0), (2.5, -40, -18, 8),
+                      (3.1, -40, -14, 8), (4.35, 0, 0, 0), (4.6667, 0, 0, 0)],
+             "chew": [(2.65, 2)], "ears": [(1.1, "both", 24), (2.4, "left", 24)],
+             "tail": [(0.0, 0, 0), (0.8, 0, 0), (1.7, -14, 3), (2.7, 12, 3), (3.7, -4, 0), (4.6667, 0, 0)]},
+    # it stretches its neck out, lays its chin on the ground, dozes and lifts it again
+    "rest": {"length": 6.6667, "breaths": 2,
+             "neck": [(0.0, 0, 0), (0.2, 0, 0), (0.95, -24, -9), (2.3, -40, 0), (4.7, -40, 0), (5.6, -16, -8), (6.4, 0, 0), (6.6667, 0, 0)],
+             "head": [(0.0, 0, 0, 0), (0.3, 0, 0, 0), (1.05, -6, -14, 0), (2.3, 0, 0, 0), (4.7, 0, 0, 0), (5.7, 4, -8, 0), (6.4, 0, 0, 0),
+                      (6.6667, 0, 0, 0)],
+             "ground": (0.95, 2.35, 4.6, 5.7), "chew": [], "ears": [(3.3, "left", 24), (4.45, "both", -24)],
+             "tail": [(0.0, 0, 0), (1.5, 0, 0), (2.5, 10, 2), (3.6, -8, 2), (4.8, 4, 0), (5.8, 0, 0), (6.6667, 0, 0)]},
+    # flies: it shakes its head, the ears flapping, and lashes its tail
+    "flies": {"length": 3.6667, "breaths": 1,
+              "neck": [(0.0, 0, 0), (0.15, 0, 0), (0.55, -10, -10), (1.45, -14, -6), (1.9, 12, 2), (2.3, 14, -4), (2.75, 10, -6), (3.4, 0, 0),
+                       (3.6667, 0, 0)],
+              "head": [(0.0, 0, 0, 0), (0.15, 0, 0, 0), (0.55, 0, 10, 0), (1.45, 0, 8, 0), (1.9, 8, 0, 0), (2.75, 6, 4, 0), (3.4, 0, 0, 0),
+                       (3.6667, 0, 0, 0)],
+              "chew": [], "ears": [(0.2, "both", -26), (1.75, "right", 26)], "shake": [(0.50, 0.95, 17.0), (2.25, 0.50, 11.0)],
+              "tail": [(0.0, 0, 0), (0.1, 0, 0), (0.4, 36, 14), (0.75, -34, 10), (1.1, 16, 4), (1.5, 0, 0), (1.75, 0, 0), (2.05, -34, 14),
+                       (2.4, 28, 8), (2.8, -8, 2), (3.2, 0, 0), (3.6667, 0, 0)]},
+}
+# Deployed, the gunner celebrates on his feet: the game's infantry cheer with his whole body, one hand kept on the gun (or
+# on his linstock). The camel stays down, lifts its head and looks round at him (LIFE's "cheer").
+FOOT_CHEER = {"clip": LIB + "shared\\cheer_B", "length": 3.0, "in": 0.30, "out": 0.40, "lean": 8.0, "upright": 0.6,
+              "ahead": 0.0}
+LIFE["cheer"] = {
+    "length": FOOT_CHEER["length"], "breaths": 1,
+    "neck": [(0.0, 0, 0), (0.12, 0, 0), (0.75, -20, -11), (2.05, -24, -12), (2.85, 0, 0), (3.0, 0, 0)],
+    "head": [(0.0, 0, 0, 0), (0.15, 0, 0, 0), (0.80, -16, -8, -4), (1.40, -18, -3, 4), (2.05, -18, -9, -4), (2.80, 0, 0, 0), (3.0, 0, 0, 0)],
+    "chew": [], "ears": [(0.25, "both", 24), (1.15, "left", 26), (1.75, "right", 26)],
+    "tail": [(0.0, 0, 0), (0.3, 0, 0), (0.75, 20, 8), (1.25, -16, 6), (1.75, 12, 4), (2.3, -4, 0), (2.8, 0, 0), (3.0, 0, 0)]}
+SHAKE_RATE = 4.2          # shakes of the head a second
+BREATH = {"rump": 2.0, "neck": 2.2}     # degrees: the rump risen about the belly by a breath, and the neck with it
+STARTLE = {"neck": 13.0, "head": 9.0, "jolt": 1.6}      # degrees: ducked at a shot, and each shot of a burst felt in the neck
+CHEER_LENGTH = 2.6667
 AIM_SWAP = 45.0
 AIM_BLEND = 30.0
 B_LEFT = 90.0
@@ -1384,10 +2010,16 @@ CLIPS = {
         # each stride, and a hand on it flipped its elbow): both fists on the reins there
         {"name": "run", "anim": "Run", "camel": LIB + "cavalry\\horse_gallop", "gait": 4.0, "lower": 12.0,
          "reins_only": True},
+        # (`stand`: the hooves where the idle has them: the game's own two clips stand the hind ones 27 and
+        # 34 cm away, so they slid at every burst; the rider in the idle's own seat, his feet 13 cm off before)
         {"name": "fire", "anim": "Attack_ranged", "camel": ZAMB + "zamburak_camel_attackRanged01", "do": "fire",
-         "lower": 22.0, "dip": 6.0},
+         "rider": ZAMB + "zamburak_rider_idle00", "lower": 22.0, "dip": 6.0, "stand": True},
         {"name": "reload", "anim": "Attack_ranged_reload", "camel": ZAMB + "zamburak_camel_reload",
-         "do": "reload", "lower": 22.0},
+         "rider": ZAMB + "zamburak_rider_idle00", "do": "reload", "lower": 22.0, "stand": True},
+        {"name": "bored", "anim": "Bored", "camel": ZAMB + "zamburak_camel_idle00",
+         "rider": ZAMB + "zamburak_rider_idle00", "lower": 22.0, "act": "bored"},
+        {"name": "cheer", "anim": "Cheer", "camel": ZAMB + "zamburak_camel_idle00",
+         "rider": ZAMB + "zamburak_rider_idle00", "lower": 22.0, "act": "cheer", "length": CHEER_LENGTH},
     ],
     "B": [
         {"name": "idle", "anim": "Idle", "camel": ZAMB + "zamburak_camel_idle00",
@@ -1397,15 +2029,29 @@ CLIPS = {
          "seat": True},
         {"name": "run", "anim": "Run", "camel": LIB + "cavalry\\horse_gallop", "gait": 4.0, "lower": 12.0,
          "reins_only": True, "seat": True},
-        # the lying-down clip, then the camel held down while he gets off step by step (2 s)
-        {"name": "deploy", "anim": "Bombard_unlimber", "borrow": B_DOWN, "do": "dismount", "hold_after": 2.0},
-        {"name": "deployed", "anim": "Bombard_ranged_idle", "borrow": B_IDLE, "do": "stand"},
+        # the camel lies down (Camel.LIE_LENGTH), and he starts getting off as its rump comes to rest
+        {"name": "deploy", "anim": "Bombard_unlimber", "borrow": B_DOWN, "do": "dismount", "length": 4.0, "off_at": 1.60},
+        {"name": "deployed", "anim": "Bombard_ranged_idle", "still": B_IDLE, "length": LIFE["idle"]["length"], "do": "stand",
+         "life": "idle", "watch": (5.9, 7.1)},
         {"name": "fire", "anim": "Bombard_ranged_attack", "still": B_IDLE, "length": 1.0, "do": "fire"},
         {"name": "reload", "anim": "Bombard_reload", "still": B_IDLE, "length": 3.0, "do": "reload"},
         # the camel held down while he gets on step by step (2 s), then its getting-up clip
         {"name": "undeploy", "anim": "Bombard_limber", "borrow": B_UP, "do": "mount", "hold_before": 2.0},
         # killed while deployed: the lying camel rolls onto its right side, the gunner falls at the gun
         {"name": "death", "anim": "Bombard_death", "still": B_IDLE, "length": 3.0, "do": "foot_death"},
+        {"name": "bored", "anim": "Bored", "camel": ZAMB + "zamburak_camel_idle00",
+         "rider": ZAMB + "zamburak_rider_idle00", "seat": True, "act": "bored"},
+        {"name": "cheer", "anim": "Cheer", "camel": ZAMB + "zamburak_camel_idle00",
+         "rider": ZAMB + "zamburak_rider_idle00", "seat": True, "act": "cheer", "length": CHEER_LENGTH},
+        # (their names hold "deploy", so turretArc keeps the gun at its rest while they play)
+        {"name": "deployed_bored_a", "anim": "Bombard_bored", "still": B_IDLE, "length": LIFE["look"]["length"], "do": "stand",
+         "life": "look", "watch": (0.75, 3.6)},
+        {"name": "deployed_bored_b", "anim": "Bombard_bored", "still": B_IDLE, "length": LIFE["rest"]["length"], "do": "stand",
+         "life": "rest", "act": "bored"},
+        {"name": "deployed_bored_c", "anim": "Bombard_bored", "still": B_IDLE, "length": LIFE["flies"]["length"], "do": "stand",
+         "life": "flies", "watch": (0.6, 2.6)},
+        {"name": "deployed_cheer", "anim": "Bombard_cheer", "still": B_IDLE, "length": FOOT_CHEER["length"], "do": "stand",
+         "life": "cheer", "foot_cheer": True},
     ],
 }
 # the reload: (share of the clip, where the magazine is) - the left hand leaves the casing for the
@@ -1451,8 +2097,11 @@ class Unit:
         # (the gun mirrored, its crank outside)
         self.style = "A" if variant == "A" or recipe.get("b_mounted", False) else "B"
         self.clips = clips_of(variant, recipe)
-        self.gun = GunDesign(src, camel.hang_bind, recipe["_post"], scale, mirror=(self.style == "B"),
-                             forward=recipe.get("forward", 0.0))
+        self.long = self.style == "B" and recipe.get("long_handles", True)
+        self.handle_set = recipe.get("handles", HANDLES)
+        self.own = self.long and self.handle_set == "own"        # the gun's own crank, nothing added
+        self.gun = GunDesign(src, camel.hang_bind, recipe["_post"], scale, mirror=(self.style == "B" and not self.own),
+                             forward=recipe.get("forward_foot", FOOT_FORWARD) if self.own else recipe.get("forward", 0.0))
         if recipe.get("_post_base") is not None:
             self.gun.add_post(recipe["_post_base"], (recipe.get("post") or {}).get("radius", 0.032))
         self.scale = scale
@@ -1463,10 +2112,11 @@ class Unit:
         c = src.parts["cannon"]["positions"]
         rear = c[c[:, 2] < src.trunnion[2] + 0.3]                     # the casing, not the front ring
         back = rear[rear[:, 2] < rear[:, 2].min() + 0.35]               # its rear box, by the breech
-        inner = back[:, 0].max() if self.style == "A" else back[:, 0].min()   # the rider's side
+        plain = not self.gun.mirror
+        inner = back[:, 0].max() if plain else back[:, 0].min()   # the rider's side
         self.casing_side = g.design_point(np.array([inner, 0.5 * (back[:, 1].min() + back[:, 1].max()),
                                                     back[:, 2].mean()]))
-        outer = back[:, 0].min() if self.style == "A" else back[:, 0].max()   # the other side of the box
+        outer = back[:, 0].min() if plain else back[:, 0].max()   # the other side of the box
         self.casing_outer = g.design_point(np.array([outer, 0.5 * (back[:, 1].min() + back[:, 1].max()),
                                                      back[:, 2].mean()]))
         self.casing_top = g.design_point(np.array([src.trunnion[0], rear[:, 1].max(), src.trunnion[2]]))
@@ -1476,9 +2126,8 @@ class Unit:
         self.stash_spare()
         # B on foot: the long handles (round 4, the user's choice): his left hand on a drop crank,
         # his right on a traverse bar, both at his chest
-        self.long = self.style == "B" and recipe.get("long_handles", True)
-        self.handle_set = recipe.get("handles", HANDLES)
-        if self.long:
+        self.grips = {"r": "crank", "l": "casing_hold"} if self.own else {"r": "bar", "l": "dropcrank"}
+        if self.long and not self.own:
             self.long_handles(recipe.get("handle_drop", HANDLE_DROP))
         # round 6: B on foot's gun at rest across the camel (B_HOME), its arc about it; else ahead (0)
         if self.long and self.handle_set != "v4" and recipe.get("b_home", B_HOME):
@@ -1512,7 +2161,10 @@ class Unit:
         if not self.home:
             return 0.0
         do = clip.get("do")
-        if do in ("stand", "fire", "reload", "foot_death"):
+        if do == "foot_death":
+            # killed at the gun: it swings on its post to lie along the camel, clear of the ground
+            return self.home + (DEATH_YAW - self.home) * smooth(min(1.0, max(0.0, (t - 0.05) / 0.80)))
+        if do in ("stand", "fire", "reload"):
             return self.home
         if do in ("dismount", "mount"):
             t0, t1 = getattr(b, "window", (0.0, length))
@@ -1548,6 +2200,8 @@ class Unit:
 
     def _target(self, what, fr):
         g, side = self.gun, (1.0 if self.style == "A" else -1.0)
+        if what in ("crank", "crank_l"):
+            side = g.mx                      # the side the crank is on
         if what == "crank":
             palm = g.handle_at(fr) + point(fr["cannon"] @ tr(-g.pivot), np.array([side * 0.07 * g.s, 0.0, 0.0])) \
                 - point(fr["cannon"] @ tr(-g.pivot), np.zeros(3))
@@ -1569,6 +2223,9 @@ class Unit:
         if what == "casing_outer":          # the palm flat on the breech box's outer side
             return point(fr["cannon"] @ tr(-g.pivot), self.casing_outer + np.array([-0.035, 0.0, 0.0])), \
                 (0.0, -0.25, 1.0), (1.0, 0.0, 0.0)
+        if what == "casing_hold":           # own: the palm flat on the box's outer side, OWN_HOLD ahead of its middle
+            return point(fr["cannon"] @ tr(-g.pivot), self.casing_outer + np.array([-0.035 * g.mx, 0.0, OWN_HOLD])), \
+                (0.0, -0.15, 1.0), (g.mx, 0.0, 0.0)
         if what == "magazine":
             return point(fr["ammo"], self.mag_grip) + np.array([side * 0.045, 0.0, 0.0]), \
                 (0.0, 0.2, 1.0), (-side, 0.0, 0.0)
@@ -1910,7 +2567,7 @@ class Unit:
             Rm = M[:3, :3]
             return (point(M, (g.mag_top - seat) + np.array([-0.01, 0.035, 0.0])), Rm @ np.array([0.0, -0.25, 1.0]),
                     Rm @ unit(np.array([0.35, -1.0, 0.0])))
-        rest = self.target("breech" if self.style == "A" else "dropcrank" if self.long else "casing", self.home_frames())
+        rest = self.target("breech" if self.style == "A" else self.grips["l"] if self.long else "casing", self.home_frames())
 
         def mix(a, b, w):
             w = smooth(min(1.0, max(0.0, w)))
@@ -2176,6 +2833,8 @@ class Unit:
         reach = float(np.linalg.norm(base["bip01 r forearm"][:3, 3] - sh) +
                       np.linalg.norm(base["bip01 r hand"][:3, 3] - base["bip01 r forearm"][:3, 3]))
         drop = max(0.0, (mid[1] - handle[1]) - 0.42 * reach)
+        if self.own:
+            drop = 0.04            # behind the gun, its breech at his shoulders' height: the knees just unlocked
         # the shoulders' middle 0.42 of an arm back from the crank (toward -x, his back), level with it in z
         at = np.array([handle[0] - 0.42 * reach - (mid[0] - 0.0), 0.0, handle[2] - (mid[2] - 0.0) - 0.08])
         P = {k: tr(at) @ v for k, v in base.items()}
@@ -2270,10 +2929,10 @@ class Unit:
         cam, rider, g = self.camel, self.rider, self.gun
         if "camel" in clip:
             anim = cam.anim(clip["camel"])
-            length = anim.duration
+            length = float(clip.get("length", anim.duration))      # the camel's clip played over it whole
         elif "borrow" in clip:
             anim = cam.anim(clip["borrow"])
-            length = anim.duration + clip.get("hold_before", 0.0) + clip.get("hold_after", 0.0)
+            length = clip.get("length") or anim.duration + clip.get("hold_before", 0.0) + clip.get("hold_after", 0.0)
         else:
             anim = cam.anim(clip["still"])
             length = float(clip["length"])
@@ -2285,26 +2944,31 @@ class Unit:
         if "camel" in clip:
             # written as our own clip even when unchanged (every bone with the scale the runtime
             # gives it in the stock clip, so it draws the same)
-            poses = [cam.pose(anim, t) for t in times]
+            poses = [cam.pose(anim, t * anim.duration / length) for t in times]
+            if clip.get("stand"):
+                poses = [cam.on_hooves(P) for P in poses]
             if clip.get("lower"):
                 poses = [cam.lower_head(P, clip["lower"] + clip.get("dip", 0.0) * math.sin(math.pi * t / length) ** 2)
                          for t, P in zip(times, poses)]
             b.camel_bytes = cam.track_bytes(cname, times, poses, anim, scales)
         elif "borrow" in clip:
             before = clip.get("hold_before", 0.0)
-            src_t = [min(max(t - before, 0.0), anim.duration) for t in times]
+            end = cam.LIE_LENGTH if clip["borrow"] == B_DOWN else anim.duration
+            src_t = [min(max(t - before, 0.0), end) for t in times]
             uniq = {}
+            own = {B_DOWN: cam.lie_down, B_UP: cam.get_up}.get(clip["borrow"])     # the camel's own way down and up
             for tt in src_t:                     # a held pose is one object, so the climb's keys are made once
                 if tt not in uniq:
-                    uniq[tt] = cam.grounded(anim, [tt])[0]
+                    uniq[tt] = own(tt) if own else cam.grounded(anim, [tt])[0]
             poses = [uniq[tt] for tt in src_t]
             b.camel_bytes = cam.track_bytes(cname, times, poses, anim, scales)
             # the rider climbs while the camel is held down: after it lies down, or before it gets up
-            b.window = (0.0, before) if before else (anim.duration, length)
+            b.window = (0.0, before) if before else (clip.get("off_at", end), length)
+            b.lain = end
         elif clip.get("do") == "foot_death" and self.home:
-            # round 6: it lies at the gun with its neck turned (NECK_TURN), then slumps (Camel.slump)
-            still = self.neck_turned(cam.fix_hang(cam.grounded(anim, [0.0])[0]), 1.0)
-            poses = [cam.slump(still, t) for t in times]
+            # it lies at the gun with its neck turned (NECK_TURN), then falls on its side (Camel.fall_over)
+            still = cam.fix_hang(cam.grounded(anim, [0.0])[0])
+            poses = [cam.fall_over(still, t, turned=self.NECK_TURN) for t in times]
             b.necked = True
             b.camel_bytes = cam.track_bytes(cname, times, poses, anim, scales)
         elif clip.get("do") == "foot_death" or clip.get("roll"):
@@ -2326,7 +2990,9 @@ class Unit:
             poses = [cam.fix_hang(P) for P in poses]
             scales = cam.hang_scale(poses[0], scales)
             kind = {"stand": "idle", "fire": "fire", "reload": "reload"}.get(clip.get("do"))
-            if self.home and kind:
+            if clip.get("life"):
+                poses = [life(cam, P, t, clip["life"]) for t, P in zip(times, poses)]
+            elif self.home and kind:
                 # the kneeling camel kept alive (alive), and shaken by each shot of the burst (SHUDDER):
                 # before the gunner is placed, so his hands follow the gun it carries
                 shots = self.shots(length) if kind == "fire" else ()
@@ -2354,7 +3020,8 @@ class Unit:
             u = t / length
             state = {}
             if rolls and t >= DEATH_SPARE_AT - 1e-9:
-                state["magazine2"] = self.home_turn() @ tr(g.at["ammo"])
+                turn_ = g.yaw_matrix(self.clip_yaw(clip, t, length, b)) if self.home else np.eye(4)
+                state["magazine2"] = turn_ @ tr(g.at["ammo"])
             if do == "fire":
                 state = self.fire_state(t, length)
                 for s in self.shots(length):
@@ -2420,8 +3087,8 @@ class Unit:
         do = clip.get("do")
         if do in ("stand", "fire", "reload", "foot_death"):
             return 1.0
-        if do == "dismount":                  # the lying-down clip plays before the window
-            t1 = getattr(b, "window", (length, length))[0]
+        if do == "dismount":
+            t1 = getattr(b, "lain", length)
             return smooth(min(1.0, max(0.0, (t - 0.45 * t1) / (0.5 * t1))))
         if do == "mount":                     # the getting-up clip plays after the window
             t0 = getattr(b, "window", (0.0, 0.0))[1]
@@ -2479,6 +3146,68 @@ class Unit:
             return {"r": "reins", "l": "reins"}
         return {"r": "crank", "l": "breech"}
 
+    def gesture(self, name, R, rest):
+        """Where his right hand is in a gesture: ("world", palm, finger, normal); `rest`: its grip."""
+        if name == "rest":
+            return rest
+        right, up, fwd = self.body_axes(R)
+        head, sh = R["bip01 head"][:3, 3], R["bip01 r upperarm"][:3, 3]
+        if name == "brow":
+            hr = unit(R["bip01 head"][:3, :3] @ (self.rider.body.base["bip01 head"][:3, :3].T @ X))
+            hf = unit(np.cross(hr, Y))
+            return ("world", head + 0.17 * hf + 0.055 * hr + 0.115 * Y, unit(-hr + 0.25 * hf), unit(-Y - 0.35 * hf))
+        if name.startswith("nape"):
+            bk = unit(R["bip01 neck"][:3, :3] @ (self.rider.body.base["bip01 neck"][:3, :3].T @ -Z))
+            p = 0.5 * (R["bip01 neck"][:3, 3] + head) + 0.045 * bk + 0.09 * right - (0.045 if "low" in name else 0.0) * Y
+            return ("world", p, unit(-right + 0.25 * bk), unit(-bk))
+        if name == "thigh":
+            hip, knee = R["bip01 r thigh"][:3, 3], R["bip01 r calf"][:3, 3]
+            along = unit(knee - hip)
+            out = unit(Y - (Y @ along) * along)
+            return ("world", hip + 0.55 * (knee - hip) + 0.11 * out, unit(along + 0.25 * -right), -out)
+        if name == "cock":
+            return ("world", sh + 0.13 * right + 0.20 * fwd + 0.02 * Y, unit(Y + 0.2 * fwd), -right)
+        lift = {"up": 0.52, "pump": 0.40}[name]
+        return ("world", sh + 0.15 * right + (0.10 if name == "up" else 0.15) * fwd + lift * Y, unit(Y + 0.15 * fwd), unit(fwd - 0.4 * right))
+
+    @staticmethod
+    def _between(keys, u):
+        """(the key before, the key after, the eased share between them) at the share `u` of a clip."""
+        for a, b in zip(keys, keys[1:]):
+            if u <= b[0]:
+                return a, b, smooth((u - a[0]) / max(b[0] - a[0], 1e-9))
+        return keys[-1], keys[-1], 1.0
+
+    def act_body(self, R, act, u):
+        """His chest in a bored or cheering clip (ACT_BODY): turned and leaned from the pose `R`."""
+        a, b, w = self._between(ACT_BODY[act], u)
+        turn, back = ((1 - w) * a[k] + w * b[k] for k in (3, 4))
+        right, _up, _fwd = self.body_axes(R)
+        R = self.rider.turn(R, "bip01 spine", Y, turn)
+        return self.rider.turn(R, "bip01 spine", right, -back)
+
+    def act_goal(self, R, act, u, rest):
+        """His right hand's goal in it (ACT_KEYS), from and back to `rest` ("world", palm, finger, normal);
+        on its way up or down it swings out in front of him and to his right."""
+        a, b, w = self._between(ACT_KEYS[act], u)
+        ga, gb = self.gesture(a[1], R, rest), self.gesture(b[1], R, rest)
+        if w <= 0.0 or a[1] == b[1]:
+            return ga if w < 1.0 else gb
+        right, _up, fwd = self.body_axes(R)
+        arc = (0.10 * right + 0.06 * fwd) * math.sin(math.pi * w) if "rest" in (a[1], b[1]) else 0.0
+        return ("world", (1 - w) * ga[1] + w * gb[1] + arc, unit((1 - w) * ga[2] + w * gb[2] + 1e-6 * right),
+                unit((1 - w) * ga[3] + w * gb[3] + 1e-6 * right))
+
+    def act_look(self, R, act, u, target):
+        """Where he looks in it: `target` turned by ACT_BODY's gaze about his own sides."""
+        a, b, w = self._between(ACT_BODY[act], u)
+        yaw, pitch = ((1 - w) * a[k] + w * b[k] for k in (1, 2))
+        head = R["bip01 head"][:3, 3]
+        d = unit(np.asarray(target, np.float64) - head)
+        d = axis_matrix(Y, yaw) @ d
+        side = unit(np.cross(Y, d))
+        return head + 12.0 * unit(axis_matrix(side, -pitch) @ d)
+
     def reins(self, R, attach, s):
         """A fist on the reins above the pommel, in front of the rider's pelvis, in the frame of the
         bone he sits on: ("world", palm, finger, normal)."""
@@ -2487,13 +3216,27 @@ class Unit:
         palm = R["bip01 pelvis"][:3, 3] + A @ np.array([side, 0.05, 0.27])
         return ("world", palm, A @ np.array([-3.0 * side, -0.3, 1.0]), A @ np.array([0.0, -1.0, 0.25]))
 
+    # own (the gun 13 cm nearer to him in the saddle than A's): he sits leaning back this much (degrees)
+    OWN_SEAT_LEAN = 9.0
+    TILT_SHARE = 0.6           # and as the camel lies down or gets up he leans against its tilt, this share of it
+
+    def seat(self, base, t, attach, tilt=False):
+        """The rider in the saddle at `t` of his clip `base`; with `tilt`, his back held toward upright."""
+        R = self.rider.seated(base, t, attach)
+        back = self.OWN_SEAT_LEAN if self.own and self.style == "B" else 0.0
+        if tilt:
+            back += self.TILT_SHARE * -math.degrees(math.asin(max(-1.0, min(1.0, float((attach[:3, :3] @ Z)[1])))))
+        if back:
+            R = self.rider.turn(R, "bip01 spine", self.body_axes(R)[0], -back)
+        return R
+
     def rider_pose(self, clip, do, t, length, u, P, C, fr, base, attach, b):
         rider = self.rider
         if do == "fall":
             return rider.seated(rider.idle, 0.0, attach)
         if do in (None, "fire", "reload") and self.style == "A" or do is None:
             tb = t * base.duration / length if do is None and clip.get("rider") else 0.0
-            R = rider.seated(base, tb, attach)
+            R = self.seat(base, tb, attach)
             if clip.get("gait"):
                 # upright, shoulders square: only a small nod of the trunk with each of the two
                 # steps, the chest turned a little toward the gun his left hand rests on
@@ -2547,10 +3290,17 @@ class Unit:
                 want["l"] = self.reload_hand(u, fr)
             if want.get("r") == "thigh":
                 want["r"] = self.thigh_rest(R)
+            act = clip.get("act")
+            if act:
+                R = self.act_body(R, act, u)
             for side in ("l", "r"):
                 if want.get(side) == "reins":
                     want[side] = self.reins(R, attach, side)
+            if act:
+                want["r"] = self.act_goal(R, act, u, ("world",) + tuple(self.world_goal(want["r"], R, C, fr, attach, "r")))
             R = self.hands(R, C, fr, want, b)
+            if act:
+                return rider.look(R, self.act_look(R, act, u, self.gaze(do, clip, R, C, fr, attach)))
             if plan_at is not None and plan_at[0]["look"][plan_at[1]] is not None:
                 return rider.look(R, plan_at[0]["look"][plan_at[1]])       # at what his left hand works
             return rider.look(R, self.gaze(do, clip, R, C, fr, attach))
@@ -2570,18 +3320,33 @@ class Unit:
             elif abs(yaw) > 0.5:
                 stand = self.step_around(stand, C, fr, yaw)
             R = self.at_gun(stand, C, fr, do, u, b, trunk=(0.1 if do == "reload" else 0.35, 22.0)
-                            if getattr(self, "_stand_at", None) is not None else None, t=t)
+                            if getattr(self, "_stand_at", None) is not None else None, t=t, act=clip.get("act"),
+                            sways=max(1, int(round(length / STAND_CYCLE))))
             plan_at = getattr(self, "_plan_at", None) if do == "reload" else None
             if plan_at is not None:
                 return rider.look(R, plan_at[0]["look"][plan_at[1]])
-            return rider.look(R, self.gaze(do, clip, R, C, fr, attach))
+            if clip.get("foot_cheer"):
+                still = rider.look(self.at_gun(stand, C, fr, do, 0.0, b), self.gaze(do, clip, R, C, fr, attach))
+                if t <= 1e-9 or t >= length - 1e-9:
+                    return still
+                R = self.plant(rider.foot_cheer(self.foot, still, t), stand)
+                return self.hands(R, C, fr, {"l": self.grips["l"]}, b)       # the left one stays on the gun
+            if clip.get("act"):
+                return rider.look(R, self.act_look(R, clip["act"], u, self.gaze(do, clip, R, C, fr, attach)))
+            target = self.gaze(do, clip, R, C, fr, attach)
+            w = watching(t, clip.get("watch"))
+            if w > 0.0:                             # at his camel's head for a while
+                target = R["bip01 head"][:3, 3] + turned_to(target - R["bip01 head"][:3, 3], self.neck_turned(
+                    P, self.neck_share(clip, t, length, b))["hs bone head"][:3, 3] - R["bip01 head"][:3, 3], w)
+                return rider.look(R, target, max_yaw=62.0)
+            return rider.look(R, target)
         if do == "foot_death":
             anim = rider.anim(FOOT_DEATH_BACK if self.home else FOOT_DEATH)
             return self.at_station(rider.standing(self.foot, anim, min(t, anim.duration), 90.0, self.stand_info["at"]))
         # dismount / mount: seated while the camel moves, the climb (keys) while it is held down
         t0, t1 = getattr(b, "window", (0.0, length))
         if t < t0 - 1e-9 or t > t1 + 1e-9:
-            seat = rider.seated(rider.idle, 0.0, attach)
+            seat = self.seat(rider.idle, 0.0, attach, tilt=True)
             seat = self.hands(seat, C, fr, {"l": self.reins(seat, attach, "l"), "r": self.reins(seat, attach, "r")}, b)
             return rider.look(seat, self.gaze(None, {}, seat, C, fr, attach))
         k = (t - t0) / max(t1 - t0, 1e-9)
@@ -2589,6 +3354,10 @@ class Unit:
 
     def steps_in(self):
         """B on foot with the v5 handles: he reloads from a spot nearer the hopper (Traverse.reload_spot)."""
+        return self.behind() and not self.own        # with the gun's own crank he stands by the hopper already
+
+    def behind(self):
+        """B on foot behind the turret, stepping round the post with it (Traverse)."""
         return (self.style == "B" and getattr(self, "long", False) and self.handle_set != "v4"
                 and getattr(self, "traverse", None) is not None)
 
@@ -2608,11 +3377,11 @@ class Unit:
         return ("world", pa + w * (pb - pa) + np.array([0.0, 0.06 * math.sin(math.pi * w), 0.0]),
                 unit((1 - w) * fa + w * fb), unit((1 - w) * na + w * nb))
 
-    def at_gun(self, stand, C, fr, do, u, b, trunk=None, t=None):
+    def at_gun(self, stand, C, fr, do, u, b, trunk=None, t=None, act=None, sways=1):
         """The gunner on foot at the gun (B): leaning toward it, his chest turned partly toward
         where it fires, the right hand on the crank and the left on the casing or the magazine."""
         rider = self.rider
-        lean = {"stand": -1.5 * math.sin(2 * math.pi * u), "fire": -3.0 - 0.8 * math.sin(2 * math.pi * SHOTS * u),
+        lean = {"stand": -1.5 * math.sin(2 * math.pi * sways * u), "fire": -3.0 - 0.8 * math.sin(2 * math.pi * SHOTS * u),
                 "reload": -6.0 * math.sin(math.pi * min(1.0, max(0.0, (u - 0.2) / 0.6)))}[do]
         fwd = unit(stand["bip01 pelvis"][:3, :3] @ (self.rider.body.base["bip01 pelvis"][:3, :3].T @ Z))
         fwd[1] = 0.0
@@ -2640,11 +3409,16 @@ class Unit:
             left = plan["hand"][i]
         else:
             left = self.reload_hand(u, fr) if do == "reload" else self.b_left_grip(fr)
+        if act:
+            R = self.act_body(R, act, u)
         R = self.plant(R, stand)
         if self.long:
             if plan_at is None and do != "reload":
-                left = "dropcrank"
-            right = self.right_reload_goal(C, fr, t) if do == "reload" and t is not None and self.steps_in() else "bar"
+                left = self.grips["l"]
+            right = (self.right_reload_goal(C, fr, t) if do == "reload" and t is not None and self.steps_in()
+                     else self.grips["r"])
+            if act:
+                right = self.act_goal(R, act, u, ("world",) + tuple(self.world_goal(right, R, C, fr, None, "r")))
             return self.hands(R, C, fr, {"r": right, "l": left}, b)
         return self.hands(R, C, fr, {"r": "crank", "l": left}, b)
 
@@ -2778,7 +3552,7 @@ class Unit:
         left = -right
         seat_at = attach[:3, 3]
         way = rider.face(rider.seated(rider.idle, 0.0, attach))
-        k0 = rider.seated(rider.idle, 0.0, attach)
+        k0 = self.seat(rider.idle, 0.0, rigid(attach))
         k0 = self.hands(k0, C, fr, {"l": self.reins(k0, attach, "l"), "r": self.reins(k0, attach, "r")})
         # 1. up off the seat on the hands, leaning over the pommel
         k1 = translate(rider.seated(rider.idle, 0.0, attach), rig, root, 0.07 * up + 0.05 * left)
@@ -2927,7 +3701,7 @@ class Unit:
         from aoe3game.gr2_pose import blend
         keys = self.climb_keys(P, C, fr)
         share = min(max(share, 0.0), 1.0)
-        if self.steps_in() and share > keys[4][0]:
+        if self.behind() and share > keys[4][0]:
             return self.to_station(keys, share, C, fr)
         i = max(j for j, (k, _p) in enumerate(keys) if k <= share + 1e-9)
         i = min(i, len(keys) - 2)
@@ -3469,6 +4243,8 @@ class Traverse:
         point -> (x, y, z) arrays at every candidate)."""
         cost = 0.0
         for bone, need, below in self.CLEAR_PARTS:
+            if getattr(self.u, "own", False) and bone in ("bip01 pelvis", "bip01 spine1"):
+                need = need - 0.03               # with the gun's own crank he stands against the flank
             x, y, z = place(self.stand[bone][:3, 3])
             cost = cost + weight * np.maximum(0.0, need - self.clear(x, z, float(np.mean(y)) - below))
         for s in ("l", "r"):
@@ -3499,7 +4275,7 @@ class Traverse:
         or with the long handles the traverse bar and the drop crank."""
         u = self.u
         if getattr(u, "long", False):
-            return point(self.C, u.target("bar", fr)[0]), point(self.C, u.target("dropcrank", fr)[0])
+            return point(self.C, u.target(u.grips["r"], fr)[0]), point(self.C, u.target(u.grips["l"], fr)[0])
         left = u.b_left_grip(fr)
         left = u.target(left, fr) if isinstance(left, str) else left
         return point(self.C, u.target("crank", fr)[0]), point(self.C, left[0])
@@ -3511,7 +4287,7 @@ class Traverse:
         from aoe3game.gr2_pose import basis_of
         u, body = self.u, self.u.rider.body
         out = {}
-        for s, name in (("r", "bar"), ("l", "dropcrank")):
+        for s, name in u.grips.items():
             palm_d, fin, nor = u.target(name, fr)
             palm = point(self.C, palm_d)
             rot = basis_of(u.world_dir(self.C, fin), u.world_dir(self.C, nor)) @ \
@@ -3545,6 +4321,13 @@ class Traverse:
         n = len(S)
         hr, hl = self.hand_goals(fr)
         wrists = self.wrist_goals(fr) if getattr(u, "long", False) else None
+        own = getattr(u, "own", False)
+        if own:                     # the crank at every eighth of its turn: he must reach it all round
+            turns = [u.gun.frames({"yaw": yaw, "crank": -45.0 * k}) for k in range(8)]
+            goals = {s: [(self.hand_goals(q)[0 if s == "r" else 1], self.wrist_goals(q)[s])
+                         for q in (turns if s == "r" else turns[:1])] for s in ("r", "l")}
+            # and the magazine in the hopper within his left arm (OWN_LEAN: what his lean adds to it)
+            hopper = point(self.C, u.target("magazine", fr)[0])
         g = 0.5 * (hr + hl)
         # headings: facing the grips' middle (as at rest), then turned -30..30 degrees from it
         base = np.degrees(np.arctan2(g[0] - (S[:, 0]), g[2] - (S[:, 1]))) + self.hoff
@@ -3558,7 +4341,7 @@ class Traverse:
         seg = np.array([p1[0] - p0[0], p1[2] - p0[2]])
         L2 = max(seg @ seg, 1e-9)
         hard = 8000.0 if getattr(u, "long", False) and u.handle_set != "v4" else 400.0   # v5: clearances first
-        camel = hard * np.maximum(0.0, self.body_r - body_clear)
+        camel = hard * np.maximum(0.0, self.body_r - body_clear) if not own else np.zeros(n)
         wide = 42.0 if getattr(u, "long", False) and u.handle_set != "v4" else 30.0
         for dh in np.arange(-wide, wide + 0.1, 6.0):
             h = base + dh
@@ -3574,6 +4357,22 @@ class Traverse:
             for s, goal in (("r", hr), ("l", hl)):
                 x, y, z = place(self.stand[f"bip01 {s} upperarm"][:3, 3])
                 d = np.sqrt((goal[0] - x) ** 2 + (goal[1] - y) ** 2 + (goal[2] - z) ** 2)
+                if own:
+                    La, Lb = self.arm_len[s]
+                    lo, hi = OWN_BEND[s]
+                    hr_ = np.radians(h)
+                    for palm, wr in goals[s]:
+                        d = np.sqrt((wr[0] - x) ** 2 + (wr[1] - y) ** 2 + (wr[2] - z) ** 2)
+                        bend = np.degrees(np.arccos(np.clip((d * d - La * La - Lb * Lb) / (2 * La * Lb), -1.0, 1.0)))
+                        ahead = (palm[0] - x) * np.sin(hr_) + (palm[2] - z) * np.cos(hr_)
+                        cost += (2.0 * np.maximum(0.0, lo - bend) ** 2 + 2.0 * np.maximum(0.0, bend - hi) ** 2
+                                 + 1e3 * (d > La + Lb) + 400.0 * np.maximum(0.0, OWN_AHEAD - ahead)
+                                 + 0.0005 * (bend - 0.5 * (lo + hi)) ** 2) / len(goals[s])
+                        reach = np.maximum(reach, d - (La + Lb))
+                    if s == "l":
+                        far_ = np.sqrt((hopper[0] - x) ** 2 + (hopper[1] - y) ** 2 + (hopper[2] - z) ** 2)
+                        cost += 4000.0 * np.maximum(0.0, far_ - (La + Lb + OWN_LEAN)) ** 2
+                    continue
                 if ahead_v5:
                     # v5: the palm in front of his chest (PALM_AHEAD along his facing), the elbow bent
                     # ELBOW_BEND (the middle preferred): hard limits, then the preference
@@ -3593,6 +4392,9 @@ class Traverse:
                 # as far from the grip as at rest; farther (a straighter arm) costs much more
                 cost += 40.0 * (d - self._arm0[s]) ** 2 + 800.0 * np.maximum(0.0, d - self._arm0[s]) ** 2
                 reach = np.maximum(reach, d - self._arm0[s])
+            if own:                                  # square behind the gun
+                mx_, _my, mz_ = place(self.sh0)
+                cost += 6.0 * ((mx_ - p0[0]) * seg[1] / math.sqrt(L2) - (mz_ - p0[2]) * seg[0] / math.sqrt(L2)) ** 2
             if ahead_v5:
                 # facing the barrels, and behind the turret (on the side away from the muzzle) as far
                 # as the camel lets him
@@ -4504,12 +5306,18 @@ def aim_table(unit, built, traverse=None):
     stairs = {y: traverse.stair(y) for y in yaws_t} if foot else {}
     settled = {d: {y: traverse.stair(traverse.settle_yaw(y, d)) for y in yaws_t} for d in (1, -1)} if foot else {}
 
+    def shown_of(b):
+        """The seconds of the clip its table holds: all of it, or one cycle of the gunner's idle, which repeats
+        under the camel's (a game reads the table by the clip's time over this length's remainder)."""
+        return min(b.length, STAND_CYCLE) if b.clip.get("do") == "stand" else b.length
+
     def table(b, stand_of):
         clip = b.clip
         do = clip.get("do")
         length = b.length
-        count = max(2, int(round(length * AIM_TABLE_FPS)) + 1)     # evenly over the clip, both ends
-        idx = [int(round(k * (len(b.times) - 1) / (count - 1))) for k in range(count)]
+        shown = shown_of(b)
+        count = max(2, int(round(shown * AIM_TABLE_FPS)) + 1)     # evenly over the clip, both ends
+        idx = [int(round(k * shown / length * (len(b.times) - 1) / (count - 1))) for k in range(count)]
         base = rider.anim(clip["rider"]) if clip.get("rider") else rider.idle
         plan = getattr(b, "plan", None)
         keys = unit.magazine_keys(unit.bag_point(b.camel[0])) if do == "reload" and plan is None else None
@@ -4547,7 +5355,7 @@ def aim_table(unit, built, traverse=None):
         name = unit.clip_name("rider", b)
         frames, count = table(b, stairs)
         tables.append((name, frames, count))
-        length_of[name] = float(length_of.get(name, b.length))
+        length_of[name] = float(length_of.get(name, shown_of(b)))
         if foot and clip["name"] in AIM_TABLE_SETTLE:
             settles.append((name, [table(b, settled[d])[0] for d in (1, -1)], count))
     # the bones that move with the yaw (or settle)
@@ -4666,19 +5474,25 @@ def anim_blocks(recipe, unit, built):
              f"\t\t<attach a=\"gun\" frombone=\"bone_{gun_model}\" tobone=\"{cam.get('hang_tag', cam['mount_bone'])}\" "
              "syncanims=\"1\"/>",
              "\t\t<attach a=\"rider\" frombone=\"hotspot\" tobone=\"ATTACHPOINT\" syncanims=\"1\"/>"]
+    # clips of one name go in one <anim>, in the same order in the three files: of two <anim> of one name the game
+    # keeps the last alone (read in its memory, 2026-12-24), and the attached files follow the pick
+    names = {}
     for b in built.values():
-        c = b.clip
-        cfile = f"{folder}\\{unit.clip_name('camel', b)}" if b.camel_bytes else c["camel"]
-        lines.append(f"\t<anim>{c['anim']}\n\t\t<assetreference type=\"GrannyAnim\">\n\t\t\t<file>{cfile}</file>\n"
-                     f"{_tags(c, b.length)}\t\t</assetreference>\n\t\t<component>ModelComp</component>\n\t</anim>")
+        names.setdefault(b.clip["anim"], []).append(b)
+
+    def block(anim, refs):
+        return (f"\t<anim>{anim}\n" + "".join(f"\t\t<assetreference type=\"GrannyAnim\">\n\t\t\t<file>{f}</file>\n{tags}"
+                                             "\t\t</assetreference>\n" for f, tags in refs)
+                + "\t\t<component>ModelComp</component>\n\t</anim>")
+    for anim, clips in names.items():
+        lines.append(block(anim, [(f"{folder}\\{unit.clip_name('camel', b)}" if b.camel_bytes else b.clip["camel"],
+                                   _tags(b.clip, b.length)) for b in clips]))
     for who in ("gun", "rider"):
         lines.append(f"<!-- 2. {name}_{who}_{unit.tag}.xml: its component"
                      + (f" ({folder}\\{gun_model})" if who == "gun" else " (the rider's model, his hat)")
                      + " and these anims -->")
-        for b in built.values():
-            lines.append(f"\t<anim>{b.clip['anim']}\n\t\t<assetreference type=\"GrannyAnim\">\n"
-                         f"\t\t\t<file>{folder}\\{unit.clip_name(who, b)}</file>\n\t\t</assetreference>\n"
-                         f"\t\t<component>ModelComp</component>\n\t</anim>")
+        for anim, clips in names.items():
+            lines.append(block(anim, [(f"{folder}\\{unit.clip_name(who, b)}", "") for b in clips]))
     return "\n".join(lines) + "\n"
 
 
@@ -4730,6 +5544,14 @@ def cut_camel(game, recipe):
 # seat (bone attachpoint) rises with the back under it (Camel.seat_rise).
 HUMP = {"height": 0.28, "z": 0.0, "length": 0.30, "width": 0.25, "from_y": 1.5, "to_y": 2.1,
         "bones": ("hs bone chest", "hs bone stomach", "hs bone pelvis")}
+
+
+# The tail (2026-12-24). The stock camel's skeleton has a tail bone and its clips move it, but the
+# tail's eight free vertices are skinned to the pelvis, so it never moved (nor did the sway and the
+# flick of `alive`), and the lying body was laid on its tip. They go to their bone: those of the
+# pelvis alone, on the midline, behind TAIL_BOX's z and under its y.
+TAIL = "hs bone tail_01"
+TAIL_BOX = {"z": -0.84, "y": 1.45, "x": 0.02}
 
 
 def hump_rise(spec, x, z, y=None):
@@ -4792,6 +5614,8 @@ def hump_camel(data, mesh_name, spec):
     else:
         bones, weights = gr2_mesh._skin_columns(src_vs)
     count = len(new)
+    tail = [i for i in range(count) if TAIL in names and names[part["vertex_bone"][i]] == "hs bone pelvis"
+            and pos[i, 2] < TAIL_BOX["z"] and pos[i, 1] < TAIL_BOX["y"] and abs(pos[i, 0]) < TAIL_BOX["x"]]
     out_raw = bytearray()
     for i in range(count):
         ws = [int(round(255 * float(w))) if b >= 0 else 0 for b, w in zip(bones[i], weights[i])]
@@ -4799,6 +5623,8 @@ def hump_camel(data, mesh_name, spec):
         if sum(ws) <= 0:
             ws, bs = [255, 0], [bs[0], 0]
         ws[0] += 255 - sum(ws)                       # they add up to 255
+        if i in tail:
+            ws, bs = [255, 0], [names.index(TAIL), 0]
         out_raw += struct.pack("<3f8B3f3f2f", *new[i], ws[0], ws[1], 0, 0, bs[0], bs[1], 0, 0,
                                *nrm[i], *tan[i][:3], *uvs[i])
     vspec = Spec("VertexPWNTT", [(REAL32, "Position", None, 3), (NORMAL_UINT8, "BoneWeights", None, 4),
@@ -4817,7 +5643,7 @@ def hump_camel(data, mesh_name, spec):
     got = next(p for p in check if p["name"] == mesh_name)["positions"]
     if np.abs(got - new).max() > 1e-4:
         raise ValueError("the hump's vertices do not read back")
-    return out, {"moved": int(len(moved)), "lift": float((new[:, 1] - pos[:, 1]).max())}
+    return out, {"moved": int(len(moved)), "tail": len(tail), "lift": float((new[:, 1] - pos[:, 1]).max())}
 
 
 def surface_y(pos, tris, x, z):
@@ -4865,14 +5691,14 @@ def leg_gap(camel, b):
     runtime draws our written clip (read back with its scales) and as it draws the stock clip, or
     None. The legs are never edited, so anything above float noise is a bug (a mirrored leg drawn
     lifted, seen in game 2026-11-23, came from a scale copied in the clip's own axes)."""
-    if "camel" not in b.clip or b.camel_bytes is None:
+    if "camel" not in b.clip or b.camel_bytes is None or b.clip.get("stand"):
         return None
     stock = camel.anim(b.clip["camel"])
     mine = camel.load(b.camel_bytes)
     bones = [n.lower() for n in camel.rig.names if any(w in n.lower() for w in LEG_WORDS)]
     worst = 0.0
     for t in b.times[::5]:
-        a, c = camel.pose(stock, t), camel.pose(mine, t)
+        a, c = camel.pose(stock, t * stock.duration / b.length), camel.pose(mine, t)
         worst = max(worst, max(float(np.abs(a[k][:3, 3] - c[k][:3, 3]).max()) for k in bones))
     return worst
 
@@ -4920,15 +5746,156 @@ def limit_rates(rig, poses, limit, fps=30.0, bones=()):
 
 # The kneeling camel kept alive (the user, 2026-11-26: "que no se sienta como una masa inerte"): sizes
 # in degrees (the zamburak's V2 and the gatling's B lying clips share them)
-ALIVE = {"breath": 0.8, "tail_sway": 14.0, "tail_flick": 35.0, "ears_pin": 40.0, "ear_flick": 25.0,
+ALIVE = {"breath": 0.8, "tail_sway": 14.0, "tail_flick": 24.0, "ears_pin": 40.0, "ear_flick": 25.0,
          "chew_open": 7.0, "chew_side": 4.0, "watch": 15.0}
 SHUDDER = 0.6             # the gatling's kneeling camel rocked this far (degrees) by each shot of a burst
 
 
-def alive(cam, P, t, length, kind, shots=(), shudder=0.0, edge=0.35, sizes=ALIVE):
+STAND_CYCLE = 2.0         # seconds: the gunner's idle at the gun repeats this often under the camel's longer one
+
+
+def watching(t, span, ease=0.45):
+    """How much the gunner looks at his camel at `t`: 1 between the ends of `span` (seconds), eased over `ease`."""
+    if not span:
+        return 0.0
+    return smooth(min(1.0, max(0.0, (t - span[0]) / ease))) * (1.0 - smooth(min(1.0, max(0.0, (t - span[1]) / ease))))
+
+
+def turned_to(d, e, w):
+    """The direction `d` turned the share `w` of the way to `e`, about the axis across them."""
+    d, e = unit(np.asarray(d, np.float64)), unit(np.asarray(e, np.float64))
+    axis = np.cross(d, e)
+    n = float(np.linalg.norm(axis))
+    return 12.0 * (axis_matrix(axis / n, w * math.degrees(math.atan2(n, float(d @ e)))) @ d if n > 1e-9 else d)
+
+
+def neck_axes(P):
+    """The level way the lying camel's neck points (base to head), and its right side."""
+    d = P["hs bone head"][:3, 3] - P["hs bone neck lower"][:3, 3]
+    d[1] = 0.0
+    f = unit(d)
+    return f, unit(np.cross(Y, f))
+
+
+def neck_moved(cam, P, yaw=0.0, down=0.0, head=(0.0, 0.0, 0.0)):
+    """The neck turned `yaw` degrees to its right and bent `down`, shared by its two bones, then the head
+    (yaw, down, roll) on it."""
+    from aoe3game.gr2_pose import rotate_about
+
+    def turn(P, bone, axis, deg):
+        return rotate_about(P, cam.rig, bone, bone, axis, deg) if abs(deg) > 1e-9 else P
+    for bone, w in (("hs bone neck lower", 0.62), ("hs bone neck upper", 0.38)):
+        P = turn(P, bone, Y, yaw * w)
+        P = turn(P, bone, neck_axes(P)[1], down * w)
+    P = turn(P, "hs bone head", Y, head[0])
+    hf = P["hs bone jaw"][:3, 3] - P["hs bone head"][:3, 3]
+    level = unit(np.array([hf[0], 0.0, hf[2]]))
+    P = turn(P, "hs bone head", unit(np.cross(Y, level)), head[1])
+    return turn(P, "hs bone head", level, -head[2])
+
+
+CHIN = ("hs bone head", "hs bone jaw")
+CHIN_PITCH = 8.0          # degrees its nose points down as its chin lies on the ground
+
+
+def chin_down(cam, P, yaw):
+    """(the neck's bend, the head's) that lay the lying camel's chin on the ground, its head stretched out level,
+    with the neck turned `yaw`; the lowest point 1 cm above it."""
+    def nose_down(Q):
+        """How far below level the head points (degrees): from its bone to the end of its nose."""
+        pts = cam.part_points(Q, CHIN)
+        d = pts - Q["hs bone head"][:3, 3]
+        tip = d[np.argsort(-np.linalg.norm(d, axis=1))[:6]].mean(axis=0)
+        return math.degrees(math.atan2(-tip[1], tip @ neck_axes(Q)[0]))      # past 90 when it is folded back
+    down, tilt = 0.0, 0.0
+    lo, hi = 0.0, 100.0
+    for _ in range(12):
+        down = 0.5 * (lo + hi)
+        tilt = 0.0
+        for _k in range(4):
+            tilt -= nose_down(neck_moved(cam, P, yaw, down, (0.0, tilt, 0.0))) - CHIN_PITCH
+        if float(cam.part_points(neck_moved(cam, P, yaw, down, (0.0, tilt, 0.0)), CHIN)[:, 1].min()) > 0.01:
+            lo = down
+        else:
+            hi = down
+    return down, tilt
+
+
+def life(cam, P, t, act):
+    """The lying camel's pose `P` at time `t` of the act `act` (LIFE): breathing, chewing, its neck, head,
+    ears and tail moving. Nothing at both ends, so the clips around it follow without a jump; the chest, which
+    carries the gun, never moves."""
+    from aoe3game.gr2_pose import rotate_about
+    A = LIFE[act]
+    L = A["length"]
+    if t <= 0.0 or t >= L:
+        return P
+    still = P
+
+    def at(keys):
+        for a, b in zip(keys, keys[1:]):
+            if t <= b[0]:
+                w = smooth((t - a[0]) / (b[0] - a[0]))
+                return [(1.0 - w) * p + w * q for p, q in zip(a[1:], b[1:])]
+        return list(keys[-1][1:])
+
+    def turn(P, bone, axis, deg):
+        return rotate_about(P, cam.rig, bone, bone, axis, deg) if abs(deg) > 1e-9 else P
+    side = cam.body_frame(P)[1]
+    breath = math.sin(math.pi * A["breaths"] * t / L) ** 2
+    yaw, down = at(A["neck"])
+    hy, hd, hr = at(A["head"])
+    if A.get("ground"):
+        a0, a1, b0, b1 = A["ground"]
+        w = smooth(min(1.0, max(0.0, (t - a0) / (a1 - a0)))) * (1.0 - smooth(min(1.0, max(0.0, (t - b0) / (b1 - b0)))))
+        kept = cam.__dict__.setdefault("_chin", {})
+        key = (act, tuple(np.round(P["hs bone head"][:3, 3], 4)))
+        if key not in kept:
+            kept[key] = chin_down(cam, P, next(k[1] for k in A["neck"] if k[0] >= a1 - 0.1))
+        down, hd = down + w * kept[key][0], hd + w * kept[key][1]
+        breath_neck = 1.0 - w
+    else:
+        breath_neck = 1.0
+    for a, secs, deg in A.get("shake", ()):
+        if a < t < a + secs:
+            u = t - a
+            env = math.sin(math.pi * u / secs) ** 0.8 * deg
+            hr += env * math.sin(2.0 * math.pi * SHAKE_RATE * u)
+            hy += 0.8 * env * math.sin(2.0 * math.pi * SHAKE_RATE * u + 0.6)
+    P = turn(P, "hs bone stomach", side, BREATH["rump"] * breath)
+    P = neck_moved(cam, P, yaw, down - BREATH["neck"] * breath * breath_neck, (hy, hd + 0.5 * BREATH["neck"] * breath * breath_neck, hr))
+    sway, up = at(A["tail"])
+    P = cam.tail_swung(P, sway, up)
+    hf = P["hs bone jaw"][:3, 3] - P["hs bone head"][:3, 3]
+    hs = unit(np.cross(Y, unit(np.array([hf[0], 0.0, hf[2]]))))
+    ears = {"left": 0.0, "right": 0.0}
+    for a, which, deg in A["ears"]:
+        secs = 0.34 if deg > 0 else 0.9             # a flick, or both laid back a while
+        if a < t < a + secs:
+            for k in ears if which == "both" else (which,):
+                ears[k] += deg * math.sin(math.pi * (t - a) / secs)
+    for a, secs, deg in A.get("shake", ()):
+        if a < t < a + secs:
+            u = t - a
+            flap = 1.6 * deg * math.sin(math.pi * u / secs) * math.sin(2.0 * math.pi * SHAKE_RATE * u - 1.0)
+            ears["left"] += flap
+            ears["right"] -= flap
+    for k, deg in ears.items():
+        P = turn(P, "hs bone ear " + k, hs, deg)
+    for a, n in A["chew"]:
+        u = (t - a) / (0.42 * n)
+        if 0.0 < u < 1.0:
+            s = math.sin(math.pi * n * u)
+            P = turn(P, "hs bone jaw", hs, 9.0 * s * s)
+            P = turn(P, "hs bone jaw", Y, 6.0 * math.sin(2.0 * math.pi * n * u))
+    return cam.planted(P, still)
+
+
+def alive(cam, P, t, length, kind, shots=(), shudder=0.0, edge=0.35, sizes=ALIVE, still=None):
     """The lying camel's pose `P` at time `t` of a clip `length` long with a layer of life that is
     nothing at the clip's first and last frames, so the idle, the shot and the reload follow each
-    other without a jump. The chest is turned only by `shudder`: the gun hangs on it.
+    other without a jump. The chest is turned only by `shudder`: the gun hangs on it. The feet stay on the
+    ground where they are in `still` (`P` itself, or the pose before a rock its caller gave it).
     - every clip: one breath (the belly about the stomach) and the tail swaying lazily;
     - "fire": the ears pinned back and the tail flicked up at the first of `shots` (one shot: settled
       0.55 s and 0.70 s after it; a burst: the ears held to its last shot); `shudder` degrees of a rock
@@ -4938,6 +5905,7 @@ def alive(cam, P, t, length, kind, shots=(), shudder=0.0, edge=0.35, sizes=ALIVE
     - "idle": two chews (0.60-1.40) and an ear flicked at 1.10."""
     from aoe3game.gr2_pose import about, rotate_about
     A = sizes
+    still = P if still is None else still
     if t <= 0.0 or t >= length:
         return P
 
@@ -4967,17 +5935,22 @@ def alive(cam, P, t, length, kind, shots=(), shudder=0.0, edge=0.35, sizes=ALIVE
     ears = {"hs bone ear left": 0.0, "hs bone ear right": 0.0}
     if kind == "fire" and shots:
         first, last = shots[0], shots[-1]
-        # the tail hangs down: a turn about the side axis the other way swings its tip back and up
         if len(shots) == 1:
-            flick = -A["tail_flick"] * bump(first, 0.10, 0.15, 0.45)
+            flick = A["tail_flick"] * bump(first, 0.10, 0.15, 0.45)
             pin = -A["ears_pin"] * bump(first - 0.02, 0.08, 0.20, 0.35)
         else:
-            flick = -A["tail_flick"] * bump(first, 0.08, 0.10, 0.30)
+            flick = A["tail_flick"] * bump(first, 0.08, 0.10, 0.30)
             pin = -A["ears_pin"] * bump(first - 0.02, 0.06, max(0.0, last - first - 0.04),
                                         max(0.03, length - 0.005 - last))
         ears = {k: pin for k in ears}
-    P = turn(P, "hs bone tail_01", f, sway)
-    P = turn(P, "hs bone tail_01", r, flick)
+    P = cam.tail_swung(P, sway, flick)
+    if kind == "fire" and shots:
+        # it starts: the neck ducked and the head tucked in, held to a burst's last shot, each shot felt in it
+        first, last = shots[0], shots[-1]
+        duck = (bump(first - 0.03, 0.10, 0.12, 0.42) if len(shots) == 1 else
+                bump(first - 0.03, 0.10, max(0.0, last - first - 0.07), max(0.03, length - 0.005 - last)))
+        jolt = 0.0 if len(shots) == 1 else sum(bump(s, 0.02, 0.0, 0.06) for s in shots)
+        P = neck_moved(cam, P, 0.0, STARTLE["neck"] * duck - STARTLE["jolt"] * jolt, (0.0, STARTLE["head"] * duck, 0.0))
     if kind == "reload":
         P = turn(P, "hs bone neck lower", Y, -A["watch"] * bump(0.45, 0.45, length - 1.60, 0.45))
     # the head's own axes (the neck is turned aside): its forward toward the jaw, its side level
@@ -5000,7 +5973,7 @@ def alive(cam, P, t, length, kind, shots=(), shudder=0.0, edge=0.35, sizes=ALIVE
             s = math.sin(math.pi * n * u)
             P = turn(P, "hs bone jaw", hs, A["chew_open"] * s * s)
             P = turn(P, "hs bone jaw", Y, A["chew_side"] * math.sin(2.0 * math.pi * n * u))
-    return P
+    return cam.planted(P, still)
 
 
 def camel_precomp(camel, template, length, pose_at, extra=()):
@@ -5040,6 +6013,29 @@ def camel_precomp(camel, template, length, pose_at, extra=()):
         pre.rotations[tr] = [st.pack("<4f", *matrix_quat(rigid(P[bone])[:3, :3])) for P in poses]
     pre.duration = float(length)
     return pre.encode()
+
+
+def stock_tail(data, mesh_name):
+    """The camel model `data` (hump_camel's) with its tail skinned to the pelvis again, as the game has it: for a
+    dead model that plays the game's own deaths, whose tail bone lashes about."""
+    from aoe3game import gr2_edit
+    from aoe3game.gr2_write import Flat, serialize
+    doc = gr2.load(data)
+    names = [str(n).lower() for n in next(p for p in gr2_parts.mesh_parts(data) if p["name"] == mesh_name)["skin_names"]]
+    if TAIL not in names:
+        return data
+    root = gr2_edit.copy_tree(doc)
+    mesh = next(m for m in root.values["Meshes"] if m is not None and m.values.get("Name") == mesh_name)
+    vertices = mesh.values["PrimaryVertexData"].values["Vertices"]
+    raw, size = bytearray(vertices.raw), len(vertices.raw) // vertices.count
+    a, b = names.index(TAIL), names.index("hs bone pelvis")
+    for i in range(vertices.count):
+        at = i * size + 16                       # after the position and the weights (hump_camel's layout)
+        for k in range(4):
+            if raw[at - 4 + k] and raw[at + k] == a:
+                raw[at + k] = b
+    mesh.values["PrimaryVertexData"].values["Vertices"] = Flat(vertices.spec, bytes(raw), vertices.count)
+    return serialize(root, type_tag=doc.c.type_tag)
 
 
 def dead_model(camel_bytes, gun_bytes, hang_bind, bone, mesh_bones=None):
@@ -5130,6 +6126,8 @@ def main(argv):
     ap.add_argument("--handles", choices=sorted(HANDLE_SETS), help="B's long handles (default %s)" % HANDLES)
     ap.add_argument("--stills", help="a folder for stills of B on foot: the five angles from three views, the "
                                      "reload's key poses")
+    ap.add_argument("--only-clips", help="these clips alone (names of CLIPS, a,b,...), without the aim table: a quick "
+                                         "pass, several of which can run at once")
     args = ap.parse_args(argv)
     try:
         for p in (args.out, args.sheet, args.gifs, args.aim_sheet, args.aim_gifs, args.reload_preview,
@@ -5194,9 +6192,12 @@ def main(argv):
                 # round 6 (B's gun at rest across the camel): the dead model's gun on bone_turret, which
                 # the deployed death clip turns with it; the stock deaths leave it ahead
                 files[f"{recipe['name']}_camel_dead_{unit.tag}"] = dead_model(
-                    camel.cut, model, camel.hang_bind, "bone_turret" if unit.home else recipe["camel"]["mount_bone"])
+                    stock_tail(camel.cut, recipe["camel"]["mesh"]), model, camel.hang_bind, "bone_turret" if unit.home else recipe["camel"]["mount_bone"])
                 built = {}
+                only = [c.strip() for c in (args.only_clips or "").split(",") if c.strip()]
                 for clip in unit.clips:
+                    if only and clip["name"] not in only:
+                        continue
                     b = unit.write(unit.build(clip))
                     built[clip["name"]] = b
                     files[unit.clip_name("gun", b)] = b.gun_bytes
@@ -5231,6 +6232,8 @@ def main(argv):
                 with open(os.path.join(args.out, f"{recipe['name']}-anims-{unit.tag}.xml"), "w", encoding="utf-8",
                           newline="\r\n") as f:
                     f.write(anim_blocks(recipe, unit, built))
+                if only:
+                    continue
                 # the gunner's pose at every yaw of the gun (B on foot: stepping round the post)
                 trav = Traverse(Aim(scene, unit, None)) if unit.style == "B" else None
                 pb.traverse = trav

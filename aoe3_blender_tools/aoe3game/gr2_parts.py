@@ -67,14 +67,7 @@ def _raw_uvs(vs, count):
 
 def _triangles(topo):
     """Triangle corners of a topology in the file's order and winding (N x 3)."""
-    for key in ("Indices16", "Indices"):
-        src = topo.get(key)
-        if src is None or not getattr(src, "count", 0):
-            continue
-        fmt = "<%dH" if key == "Indices16" else "<%di"
-        flat = struct.unpack(fmt % src.count, src.raw)
-        return np.array(flat, np.int64).reshape(-1, 3)
-    return np.zeros((0, 3), np.int64)
+    return gr2_mesh._indices(topo)
 
 
 def _groups(topo):
