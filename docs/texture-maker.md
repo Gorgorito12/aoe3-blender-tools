@@ -277,6 +277,12 @@ came out nearly the same with the LoRA trained on file names and with the one tr
 better). What made the subjects read was the prompt, not the training: SDXL knows "a red torii gate
 on green grass" and not "hackapell". So in `icon_maker.py --subjects`, say what the icon shows.
 
+**Irregular under the paint, never over it.** A roof or a wall drawn as an even grid stays an even grid after the
+LoRA: at a strength of 0.5 to 0.6 it paints the surface and keeps the layout. The original game's tiles lean, slip
+and change colour one by one, with channels that are nearly black. So draw that in the sheet first
+(`make_hc_monuments.py`, `pantiles`, `Carving`), then paint, then measure mean colour and contrast beside a texture
+of the original game of the same material.
+
 ## Sizes
 
 A swatch is a **material at a distance**, not a close-up. The game shows about 21 pixels per unit

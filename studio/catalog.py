@@ -110,6 +110,7 @@ DDT = (("DDT texture", "*.ddt"),)
 PNG = (("PNG image", "*.png"),)
 IMAGES = (("Images", "*.png *.jpg *.jpeg *.ddt"),)
 JSON = (("JSON", "*.json"),)
+TXT = (("Text file", "*.txt"),)
 XML = (("XML", "*.xml *.xmb"),)
 GR2 = (("Granny model", "*.gr2"),)
 TTF = (("TrueType font", "*.ttf"),)
@@ -938,6 +939,33 @@ TOOLS = [
                 "La textura original y cada color, ampliados, sobre hierba, tierra y oscuro."),
               filters=PNG, work="aura_rings.png")],
          outputs=("out",)),
+    Tool("make_filled_decals", "tools/make_filled_decals.py", "art",
+         L("Filled selection circles", "Círculos de selección rellenos"),
+         L("The filled version of the pictures under a selected unit (circle, oval, star...): <name>_filled.ddt in the "
+           "original's size and format, the same line with its holes filled in white, which the game multiplies by the "
+           "player's colour. Derived from the game's art: keep the result out of public places.",
+           "La versión rellena de los dibujos que salen bajo una unidad seleccionada (círculo, óvalo, estrella...): "
+           "<nombre>_filled.ddt con el tamaño y el formato del original, la misma línea con sus huecos rellenos de "
+           "blanco, que el juego multiplica por el color del jugador. Sale del arte del juego: no publiques el "
+           "resultado."),
+         [Arg("art", None, "folder", L("Art folder", "Carpeta art"),
+              L("The art folder of the game or of a mod, loose files or .bar archives. Only read.",
+                "La carpeta art del juego o de un mod, con archivos sueltos o .bar. Solo se lee."), required=True),
+          Arg("list", None, "file", L("List of pictures", "Lista de dibujos"),
+              L("A text file, one picture per line as <SelectedTexture> names it; after a tab, centre when only its "
+                "middle is to be filled.",
+                "Un archivo de texto con un dibujo por línea, como lo nombra <SelectedTexture>; tras un tabulador, "
+                "centre si solo se rellena su centro."), required=True, filters=TXT),
+          out_dir(),
+          Arg("level", "--level", "text", L("Opacity of the fill", "Opacidad del relleno"),
+              L("From 0 (clear) to 1 (solid).", "De 0 (transparente) a 1 (opaco)."), default="0.7"),
+          Arg("sheet", "--sheet", "save", L("Picture of every design", "Imagen de todos los diseños"),
+              L("Each one empty and filled, on grass and on snow.",
+                "Cada uno vacío y relleno, sobre hierba y sobre nieve."), filters=PNG, work="filled_decals.png"),
+          Arg("check", "--check", "bool", L("Only compare", "Solo comparar"),
+              L("Writes nothing: says whether the files in the folder are what would be written.",
+                "No escribe nada: dice si los archivos de la carpeta son lo que se escribiría."))],
+         outputs=("out", "sheet")),
     Tool("make_bar", "tools/make_bar.py", "art",
          L("Health bar texture", "Textura de barra de vida"),
          L("A health-bar texture in another colour, shaded like the game's own bars.",
@@ -1711,7 +1739,6 @@ TOOLS = [
           Arg("reload", "--reload", "choice", L("Reload", "Recarga"), choices=("keep", "toss")),
           Arg("reload_preview", "--reload-preview", "folder", L("Reload preview folder",
                                                                  "Carpeta de la vista previa de la recarga")),
-          Arg("only_clips", "--only-clips", "text", L("Only these clips", "Solo estas animaciones")),
           Arg("no_verify", "--no-verify", "bool", L("Skip the runtime checks", "Omitir las comprobaciones del runtime"))],
          needs=("game",), outputs=("out",)),
     Tool("make_zamburak", "tools/make_zamburak.py", "art",
@@ -1747,42 +1774,7 @@ TOOLS = [
           Arg("clips", "--clips", "folder", L("Clips and their checks (folder)", "Animaciones y sus comprobaciones (carpeta)")),
           Arg("textured", "--textured", "folder", L("Textured clip sheets (folder)",
                                                     "Hojas texturizadas de las animaciones (carpeta)")),
-          Arg("only_clips", "--only-clips", "text", L("Only these clips", "Solo estas animaciones")),
           Arg("no_verify", "--no-verify", "bool", L("Skip the runtime checks", "Omitir las comprobaciones del runtime"))],
-         needs=("game",), outputs=("out",)),
-    Tool("camel_turn", "tools/camel_turn.py", "art",
-         L("Deployed camel: its turn on the spot", "Camello desplegado: su giro en el sitio"),
-         L("The steps of a lying camel with a gun that has to turn to its target: it gets up, steps round, and lies "
-           "down again from any point of its step while its gunner walks round with it; and the turn on its feet, before it lies down. Written as the "
-           "TURN, RISE, DOWN and STND sections of the unit's aim file, which the turretArc key of the DLL plays, with the checks.",
-           "Los pasos de un camello echado con un arma que tiene que girar hacia su objetivo: se levanta, da la vuelta "
-           "paso a paso y se echa otra vez desde cualquier punto del paso mientras el artillero camina con él; y el giro de pie, antes de echarse. Se "
-           "escriben como las secciones TURN, RISE, DOWN y STND del archivo de puntería de la unidad, que reproduce la clave "
-           "turretArc de la DLL, con sus comprobaciones."),
-         [game_dir(),
-          Arg("pack", "--pack", "folder", L("Folder with the units' packs", "Carpeta con los paquetes de las unidades"), required=True),
-          out_dir(),
-          Arg("turns", "--turns", "text", L("Turns baked (degrees)", "Giros generados (grados)"), default="60,90,180"),
-          Arg("only", "--only", "choice", L("Only this camel", "Solo este camello"), choices=("", "gatling", "zamburak")),
-          Arg("stand", "--stand", "bool", L("Only the turn on its feet", "Solo el giro de pie")),
-          Arg("preview", "--preview", "bool", L("Also the preview", "También la vista previa")),
-          Arg("no_check", "--no-check", "bool", L("Skip the checks", "Omitir las comprobaciones"))],
-         needs=("game",), outputs=("out",)),
-    Tool("camel_walk", "tools/camel_walk.py", "art",
-         L("Deployed camel: its slow walk", "Camello desplegado: su paso lento"),
-         L("The slow walk of a lying camel with a gun that is moved without limbering: it gets up, walks by the side as the "
-           "game's camel does, with the gunner pushing at its flank, and lies down from any point of its step. Written as the "
-           "WALK and DOWN sections of the unit's aim file, after those of its turn, with the checks.",
-           "El paso lento de un camello echado con un arma que se mueve sin enganchar: se levanta, camina por lados como "
-           "el camello del juego, con el artillero empujándole el costado, y se echa desde cualquier punto del paso. Se escribe "
-           "como las secciones WALK y DOWN del archivo de puntería de la unidad, después de las de su giro, con sus "
-           "comprobaciones."),
-         [game_dir(),
-          Arg("pack", "--pack", "folder", L("Folder with the units' packs", "Carpeta con los paquetes de las unidades"), required=True),
-          out_dir(),
-          Arg("only", "--only", "choice", L("Only this camel", "Solo este camello"), choices=("", "gatling", "zamburak")),
-          Arg("preview", "--preview", "bool", L("Also the preview", "También la vista previa")),
-          Arg("no_check", "--no-check", "bool", L("Skip the checks", "Omitir las comprobaciones"))],
          needs=("game",), outputs=("out",)),
     Tool("recompress_models", "tools/recompress_models.py", "art",
          L("Compress models again", "Volver a comprimir modelos"),
@@ -2112,41 +2104,6 @@ TOOLS = [
           Arg("name", "--name", "text", L("File name start", "Inicio de los nombres"),
               L("The start of the written files' names and the weapon's model name. Empty: boomerang.",
                 "El inicio de los nombres de los archivos y el nombre del modelo del arma. Vacío: boomerang."))],
-         outputs=("out",), minutes=1),
-    Tool("shoulder_launcher_unit", "tools/shoulder_launcher_unit.py", "art",
-         L("Rocket launcher on the shoulder", "Lanzacohetes al hombro"),
-         L("For the Cohete and the Mussak, whose launcher stands on its tripod all the time: the gunner carries it on "
-           "his shoulder, rests with it upright beside him, sets its two front legs down to fire it from there, pointed "
-           "up 20 degrees, and loads a rocket at the muzzle. Writes, a folder a unit, the model, its clips (the stock "
-           "Abus gunner's put on his skeleton, and new ones), the anim file and the job of the animation checks.",
-           "Para el Cohete y el Mussak, cuyo lanzador está siempre sobre su trípode: el artillero lo lleva al hombro, "
-           "descansa con él de pie a su lado, apoya sus dos patas delanteras para disparar desde el hombro, con 20 grados "
-           "hacia arriba, y mete un cohete por la boca. Escribe, en una carpeta por unidad, el modelo, sus clips (los del "
-           "artillero del Abus original pasados a su esqueleto, y otros nuevos), el archivo de animación y el trabajo de "
-           "las comprobaciones de animación."),
-         [game_dir(),
-          out_dir(help=L("Where the files go, a folder a unit. Never a Steam library.",
-                         "Dónde van los archivos, una carpeta por unidad. Nunca una biblioteca de Steam.")),
-          Arg("unit", "--unit", "choice", L("Unit", "Unidad"),
-              L("Which of the two units to write.", "Cuál de las dos unidades escribir."),
-              choices=(("", L("Both", "Las dos")), ("cohete", L("Cohete", "Cohete")), ("mussak", L("Mussak", "Mussak")))),
-          Arg("only", "--only", "text", L("Only these clips", "Solo estos clips"),
-              L("Clip names separated by commas (walk, shot, reload...). Empty: all.",
-                "Nombres de clips separados por comas (walk, shot, reload...). Vacío: todos."))],
-         outputs=("out",), minutes=1),
-    Tool("armoured_cannon_unit", "tools/armoured_cannon_unit.py", "art",
-         L("Armoured cannon: recoil and a carriage that bends", "Cañón blindado: retroceso y carro que se dobla"),
-         L("For the Fahrpanzer, whose model is one welded mesh: the barrel and the turret get bones of their own. "
-           "The barrel goes back into the turret when it fires, the carriage bends at the front axle when the horse "
-           "turns, and to fire the horse steps aside and only the turret goes round. Writes the model, the clips of the "
-           "cannon and of the horse, their two anim files and the job of the animation checks.",
-           "Para el Fahrpanzer, cuyo modelo es una sola malla soldada: el tubo y la torre reciben huesos "
-           "propios. El tubo entra en la torre al disparar, el carro se dobla en el eje delantero cuando el caballo gira, "
-           "y para disparar el caballo se aparta y solo gira la torre. Escribe el modelo, los clips del cañón y del "
-           "caballo, sus dos archivos de animación y el trabajo de las comprobaciones de animación."),
-         [game_dir(),
-          out_dir(help=L("Where the model, the clips and the anim files go. Never a Steam library.",
-                         "Dónde van el modelo, los clips y los archivos de animación. Nunca una biblioteca de Steam."))],
          outputs=("out",), minutes=1),
     Tool("plasencia_wear", "tools/plasencia_wear.py", "art",
          L("Plasencia cannon: worn metal", "Cañón Plasencia: metal gastado"),

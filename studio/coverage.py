@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Where each function of the Blender add-on is in the studio: the rule that every function of
-this repository can be used from the studio (CLAUDE.md, "Every function reaches the studio").
+"""Where the functions of the Blender add-on are in the studio. A new one does not have to be here
+(CLAUDE.md, "the studio is optional").
 
-Each operator the add-on registers maps to its place: "screen:<route>" (a screen of the page:
+Each operator listed maps to its place: "screen:<route>" (a screen of the page:
 studio/web/js/app.js), "tool:<id>" (a form of studio/catalog.py), or "pending:<why>" while it is
-not there yet. tests/run_tests.py fails on an operator missing from this map, and
+not there yet. tests/run_tests.py fails on an operator the add-on no longer has, and
 tests/test_studio.py on a place that does not exist; docs/studio.md lists what is pending.
 
-The command-line tools need no entry: every script of tools/ and scripts/ has its form, which
-tests/test_studio.py checks, and every BuildingParams field its place in core/schema.py.
 Standard library only: Blender's tests import it.
 """
 

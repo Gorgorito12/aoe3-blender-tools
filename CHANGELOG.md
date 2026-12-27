@@ -6,6 +6,8 @@ three together).
 
 ## Unreleased
 
+- `tools/make_zamburak.py`: the reload takes 4.0 s (3.0 before). The script keeps its own times and a clock (`V2.CLOCK`) spreads
+  them, slowest where he moved fastest; he loads the ball alone, once, and it is the bore's size. Test: `tests/test_make_zamburak.py`.
 - `tools/camel_turn.py --stand`: the camels' turn on their feet before they lie down (the aim file's `STND` section, its
   last: `TURN`'s layout with a body and no gunner), checked at 45, 90, 135 and 180 degrees each way, and the whole arrival
   baked for the preview. Both camels lie down in 4.0 s (5.33 and 6.67 before): the way down takes 2.4 s, and the men's
@@ -25,6 +27,17 @@ three together).
   spine. Clips of one name go in one `<anim>`: the game keeps only the last of several, so the zamburak showed one of
   its three bored clips and one of its four cheers. Tests: `tests/test_gun_camel.py` (`LyingDown`),
   `tests/test_make_zamburak.py`.
+- `tools/hc_scene.py`: a home city of the game put together in Blender and seen from its own cameras (`aoe3game/cam.py`), with
+  the faces no camera sees. `tools/make_hc_monuments.py`: five buildings of Madrid for a home city (`core/monuments.py`),
+  three other looks of them, and what shines on each (`_sheen.png`).
+  Both are used from the command line.
+- The studio is optional: a new script or operator no longer needs its form there. What the studio has stays.
+- `aoe3game/gr2_scene.py`: static models of several materials with the light baked in their vertices, as the pieces of
+  the game's home cities are, the clip that rocks one of them, and the split of a scene into models the game can keep
+  in memory (`spread`, `drawers`; `docs/game-formats.md`, "The pieces of a home city"). `gr2_mesh` reads indices over
+  32,767. Test: `tests/test_gr2_scene.py`.
+- `tools/make_filled_decals.py` (a form in Art utilities): the filled version of the game's selection pictures
+  (circle, oval, star), in the original's size, format and line. Test: `tests/test_filled_decals.py`.
 - `check_anim`'s `stretch` (`aoe3game/skin_stretch.py`): a small piece of a human figure's skin torn away
   from the rest, as a vertex on the wrong bone is; its limit is measured on 8,311 of the original game's
   clips (`docs/animation-rules.md`, "Torn skin"). `tools/check_skin.py --poses [--sheet]` asks the same of a
@@ -49,12 +62,12 @@ three together).
 - `tools/boomerang_unit.py` and `tools/boomerang_catch.py` (forms in Art utilities): for a thrown weapon that
   comes back, the projectile's centred model and its spin, the clips that empty the hand from the release to
   the catch, and a reload clip in which the thrower steps out and catches it. Test: `tests/test_boomerang.py`.
-- `tools/shoulder_launcher_unit.py` (a form in Art utilities): for a rocket launcher that stood on its tripod all
+- `tools/shoulder_launcher_unit.py`: for a rocket launcher that stood on its tripod all
   the time, a gunner who carries it on his shoulder and fires it from there, its two front legs on the ground: the stock
   Abus gunner's clips put on his skeleton, with the hands and feet solved again, and a march, a rest with the tube
   upright beside him, a shot, a reload and a cheer of its own. He has one mode. Test:
   `tests/test_shoulder_launcher.py`.
-- `tools/armoured_cannon_unit.py` (a form in Art utilities): a cannon welded in one mesh gets a barrel that recoils
+- `tools/armoured_cannon_unit.py`: a cannon welded in one mesh gets a barrel that recoils
   into its turret, and a carriage cut at the front axle: the bed, the front wheels and two new shafts turn with the
   horse, and the rest follows. The horse never leaves it: to fire, it steps aside with the front axle (its own clips,
   hooves planted) and only the turret goes round. In the fall the shafts drop with the horse. Test:

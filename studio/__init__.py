@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""AoE3 Mod Studio: every tool of aoe3-blender-tools behind one window.
+"""AoE3 Mod Studio: the tools of aoe3-blender-tools behind one window.
 
     python -m studio [--port N] [--no-window] [--config <settings.json>]
 
