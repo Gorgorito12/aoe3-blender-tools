@@ -893,6 +893,32 @@ class Lying(unittest.TestCase):
         failed = {i for i, s in by["propped"] if s == ac.FAIL}
         self.assertEqual(failed, {"belly on the ground", "knees on the ground", "legs inside its sides"}, rep.text())
 
+    def test_the_hooves_of_a_lying_animal(self):
+        """2026-12-27: lying, a camel's right hind hoof had its sole up and rose with each breath; getting up, all
+        four left the ground at once."""
+        kush = self.pose(0.97, 0.05, 0.0)
+        breath, hop = dict(kush), dict(kush)
+        x, y, z = kush["HS Bone Hoof Back Rt"]
+        breath["HS Bone Hoof Back Rt"] = (x, y + 0.05, z)
+        for n in hop:
+            if "Hoof" in n:
+                hop[n] = tuple(np.array(kush[n]) + (0.0, 0.15, 0.0))
+        over = self.clip_of(kush)
+        flipped = {n: ((lambda t, v=v: v), (lambda t: (1.0, 0.0, 0.0, 0.0)) if n == "HS Bone Hoof Back Rt" else None)
+                   for n, v in kush.items()}
+        rep = self.checked({"still": {"anims": {"camel": over}}, "breath": {"anims": {"camel": self.clip_of(kush, breath)}},
+                            "hop": {"anims": {"camel": self.clip_of(kush, hop)}},
+                            "flipped": {"anims": {"camel": clip(1.0, flipped)}},
+                            "off": {"anims": {"camel": self.clip_of(kush, hop)}, "hooves": False}})
+        failed = {}
+        for r in results(rep, "hooves"):
+            failed.setdefault(r.clip, set())
+            if r.status == ac.FAIL:
+                failed[r.clip].add(r.item.split(": ")[1])
+        self.assertEqual(failed, {"still": set(), "breath": {"still while it lies"},
+                                  "hop": {"one on the ground", "still while it lies"},
+                                  "flipped": {"hind hooves on their soles"}}, rep.text())
+
     def test_judged_where_it_lies(self):
         stand = self.pose(0.0, 0.6, 0.0)
         for n in ("HS Bone Forearm Lt", "HS Bone Forearm Rt", "HS Bone Shin Lt", "HS Bone Shin Rt"):

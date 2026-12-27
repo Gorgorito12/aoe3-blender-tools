@@ -10,6 +10,7 @@ import unittest
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tools"))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "aoe3_blender_tools"))
 
@@ -115,15 +116,35 @@ class InTheAimFile(unittest.TestCase):
         body, gunner = parts(points=ct.STAND_POINTS)
         turn = ct.turn_section(30.0, 0.3, 0.3, 90.0, *parts()) + ct.rise_section(np.ones((2, 2, 3, 7)), np.ones((2, 2, 2, 7)))
         aim = ct.with_turn(aim_file(band=True), turn)
-        self.assertIsNone(ct.stand_at(aim))
+        self.assertEqual(ct.tail(aim), [])
         new = ct.with_stand(aim, ct.stand_section(body))
-        self.assertEqual((ct.stand_at(new), new[:len(aim)]), (len(aim), aim))
+        self.assertEqual(([t for t, _b in ct.tail(new)], new[:len(aim)]), (["STND"], aim))
         step, rise, settle, rate, got, end = ct.read_turn_section(new, len(aim), b"STND")
         self.assertEqual((step, rate, end), (ct.STAND_STEP, ct.STAND_RATE, len(new)))
         np.testing.assert_array_equal(got[0][1], body[1])
         self.assertEqual(got[1][0], [])
         self.assertEqual(ct.with_stand(new, ct.stand_section(body)), new)
         self.assertEqual(ct.with_turn(new, turn), new)
+
+    def test_the_ways_down_come_last_and_stay_with_their_section(self):
+        """DOWN (lying down from any point of the step): u32 1, whose it is, points, K, then the parts' poses; the
+        turn's goes with a new TURN, the walk's stays."""
+        import camel_walk as cw
+        from test_camel_walk import walk_parts
+        turn = ct.turn_section(30.0, 0.3, 0.3, 90.0, *parts()) + ct.rise_section(np.ones((2, 2, 3, 7)), np.ones((2, 2, 2, 7)))
+        mine = [np.arange(2 * 5 * 3 * nb * 7, dtype=np.float32).reshape(2, 5, 3, nb, 7) for nb in (3, 2)]
+        walks = [np.ones((6, 3, nb, 7), np.float32) for nb in (3, 2, 1)]
+        d0, d1 = ct.down_section(0, mine), ct.down_section(1, walks)
+        self.assertEqual((d0[:4], struct.unpack_from("<4I", d0, 4)), (b"DOWN", (1, 0, 5, 4)))
+        self.assertEqual(struct.unpack_from("<4I", d1, 4), (1, 1, 6, 4))
+        aim = cw.with_walk(ct.with_turn(aim_file(band=True), turn, d0), cw.walk_section(1.6, 0.6, 0.5, 120.0, ["x"], *walk_parts()), d1)
+        self.assertEqual([t for t, _b in ct.tail(aim)], ["WALK", "DOWN0", "DOWN1"])
+        which, got, end = ct.read_down_section(d0, 0, ([3, 2], [3, 2, 1]))
+        self.assertEqual((which, end), (0, len(d0)))
+        for a, b in zip(got, mine):
+            np.testing.assert_array_equal(a, b)
+        self.assertEqual([t for t, _b in ct.tail(ct.with_turn(aim, turn))], ["WALK", "DOWN1"])
+        self.assertEqual(ct.with_turn(aim, turn, d0), aim)
 
     def test_the_standing_turn_is_quick(self):
         """Its whole time, as the DLL counts it, for the three turns of the approved script."""

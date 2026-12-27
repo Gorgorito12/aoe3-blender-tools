@@ -1711,6 +1711,7 @@ TOOLS = [
           Arg("reload", "--reload", "choice", L("Reload", "Recarga"), choices=("keep", "toss")),
           Arg("reload_preview", "--reload-preview", "folder", L("Reload preview folder",
                                                                  "Carpeta de la vista previa de la recarga")),
+          Arg("only_clips", "--only-clips", "text", L("Only these clips", "Solo estas animaciones")),
           Arg("no_verify", "--no-verify", "bool", L("Skip the runtime checks", "Omitir las comprobaciones del runtime"))],
          needs=("game",), outputs=("out",)),
     Tool("make_zamburak", "tools/make_zamburak.py", "art",
@@ -1746,33 +1747,36 @@ TOOLS = [
           Arg("clips", "--clips", "folder", L("Clips and their checks (folder)", "Animaciones y sus comprobaciones (carpeta)")),
           Arg("textured", "--textured", "folder", L("Textured clip sheets (folder)",
                                                     "Hojas texturizadas de las animaciones (carpeta)")),
+          Arg("only_clips", "--only-clips", "text", L("Only these clips", "Solo estas animaciones")),
           Arg("no_verify", "--no-verify", "bool", L("Skip the runtime checks", "Omitir las comprobaciones del runtime"))],
          needs=("game",), outputs=("out",)),
     Tool("camel_turn", "tools/camel_turn.py", "art",
          L("Deployed camel: its turn on the spot", "Camello desplegado: su giro en el sitio"),
-         L("The steps of a lying camel with a gun that has to turn to its target: it rises rump-high, steps round, and lies "
-           "down again while its gunner walks round with it; and the turn on its feet, before it lies down. Written as the "
-           "TURN, RISE and STND sections of the unit's aim file, which the turretArc key of the DLL plays, with the checks.",
-           "Los pasos de un camello echado con un arma que tiene que girar hacia su objetivo: levanta la grupa, da la vuelta "
-           "paso a paso y se echa otra vez mientras el artillero camina con él; y el giro de pie, antes de echarse. Se "
-           "escriben como las secciones TURN, RISE y STND del archivo de puntería de la unidad, que reproduce la clave "
+         L("The steps of a lying camel with a gun that has to turn to its target: it gets up, steps round, and lies "
+           "down again from any point of its step while its gunner walks round with it; and the turn on its feet, before it lies down. Written as the "
+           "TURN, RISE, DOWN and STND sections of the unit's aim file, which the turretArc key of the DLL plays, with the checks.",
+           "Los pasos de un camello echado con un arma que tiene que girar hacia su objetivo: se levanta, da la vuelta "
+           "paso a paso y se echa otra vez desde cualquier punto del paso mientras el artillero camina con él; y el giro de pie, antes de echarse. Se "
+           "escriben como las secciones TURN, RISE, DOWN y STND del archivo de puntería de la unidad, que reproduce la clave "
            "turretArc de la DLL, con sus comprobaciones."),
          [game_dir(),
           Arg("pack", "--pack", "folder", L("Folder with the units' packs", "Carpeta con los paquetes de las unidades"), required=True),
           out_dir(),
           Arg("turns", "--turns", "text", L("Turns baked (degrees)", "Giros generados (grados)"), default="60,90,180"),
+          Arg("only", "--only", "choice", L("Only this camel", "Solo este camello"), choices=("", "gatling", "zamburak")),
           Arg("stand", "--stand", "bool", L("Only the turn on its feet", "Solo el giro de pie")),
           Arg("preview", "--preview", "bool", L("Also the preview", "También la vista previa")),
           Arg("no_check", "--no-check", "bool", L("Skip the checks", "Omitir las comprobaciones"))],
          needs=("game",), outputs=("out",)),
     Tool("camel_walk", "tools/camel_walk.py", "art",
          L("Deployed camel: its slow walk", "Camello desplegado: su paso lento"),
-         L("The slow walk of a lying camel with a gun that is moved without limbering: it rises rump-high and walks in big "
-           "unhurried steps with the gunner pushing at its flank. Written as the WALK section of the unit's aim file, after "
-           "those of its turn, with the checks.",
-           "El paso lento de un camello echado con un arma que se mueve sin enganchar: levanta la grupa y avanza a pasos "
-           "grandes y tranquilos con el artillero empujándole el costado. Se escribe como la sección WALK del archivo de "
-           "puntería de la unidad, después de las de su giro, con sus comprobaciones."),
+         L("The slow walk of a lying camel with a gun that is moved without limbering: it gets up, walks by the side as the "
+           "game's camel does, with the gunner pushing at its flank, and lies down from any point of its step. Written as the "
+           "WALK and DOWN sections of the unit's aim file, after those of its turn, with the checks.",
+           "El paso lento de un camello echado con un arma que se mueve sin enganchar: se levanta, camina por lados como "
+           "el camello del juego, con el artillero empujándole el costado, y se echa desde cualquier punto del paso. Se escribe "
+           "como las secciones WALK y DOWN del archivo de puntería de la unidad, después de las de su giro, con sus "
+           "comprobaciones."),
          [game_dir(),
           Arg("pack", "--pack", "folder", L("Folder with the units' packs", "Carpeta con los paquetes de las unidades"), required=True),
           out_dir(),

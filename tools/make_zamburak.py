@@ -2117,20 +2117,18 @@ class ZUnit:
             out.append(Q)
         return out, most
 
-    def build_all(self):
+    def build_all(self, only=()):
         """Round 2 (script v2, approved 2026-11-26): the limbered clips as before, the unlimbered unit
-        as the gatling camel's round 6 (V2)."""
-        out = self.build_v1_limbered()
+        as the gatling camel's round 6 (V2). `only`: these of the unlimbered ones alone."""
+        out = {} if only else self.build_v1_limbered()
         v2 = V2(self)
-        out["unlimber"] = v2.unlimber()
-        out["limber"] = v2.limber()
-        out["deployed"] = v2.deployed()
+        make = {"unlimber": v2.unlimber, "limber": v2.limber, "deployed": v2.deployed}
         for name in ("deployed_bored_a", "deployed_bored_b", "deployed_bored_c"):
-            out[name] = v2.deployed(clip=name)
-        out["deployed_cheer"] = v2.cheer()
-        out["fire"] = v2.fire()
-        out["reload"] = v2.reload()
-        out["death"] = v2.death()
+            make[name] = lambda name=name: v2.deployed(clip=name)
+        make.update(deployed_cheer=v2.cheer, fire=v2.fire, reload=v2.reload, death=v2.death)
+        for name, f in make.items():
+            if not only or name in only:
+                out[name] = f()
         return out
 
     def build_v1_limbered(self):
@@ -2973,7 +2971,7 @@ class V2:
         if act:
             return mgc.life(self.u.camel, P, t, act)
         L = {"fire": FIRE, "reload": RELOAD2}[clip]
-        return mgc.alive(self.u.camel, P, t, L, clip, shots=(SHOT,) if clip == "fire" else ())
+        return mgc.alive(self.u.camel, P, t, L, clip, shots=(SHOT,) if clip == "fire" else (), still=self.P)
 
     def stand(self, t=0.0, lean=0.0):
         u = self.u
@@ -4052,6 +4050,8 @@ def main(argv):
                                             "from above, the linstock's burning tip, the props' sizes)")
     ap.add_argument("--fire-stills", help="a folder for the shot's stills (the z-fuse script: the touch, the burning "
                                           "fuse, the kick, the camel's rock), textured, front and back")
+    ap.add_argument("--only-clips", help="with --clips: these unlimbered clips alone (unlimber, deployed, ...), without "
+                                         "the aim table and the check jobs: a quick pass, several of which can run at once")
     args = ap.parse_args(argv)
     try:
         for p in (args.out, args.sheet, args.barrel_sheet, args.limber_options, args.sizes, args.clips, args.textured,
@@ -4140,7 +4140,8 @@ def main(argv):
             rider = mgc.Rider(game, recipe["rider"])
             foot_rig = Rig.of(gr2.load(game.granny(mgc.FOOT_MODEL)).root())
             unit_ = ZUnit(game, recipe, camel, rider, design, foot_rig)
-            built = unit_.build_all()
+            only = [c.strip() for c in (args.only_clips or "").split(",") if c.strip()]
+            built = unit_.build_all(only)
             clip_files = {}
             for name, b in built.items():
                 unit_.write(b)
@@ -4157,6 +4158,20 @@ def main(argv):
                                else "") +
                               (f"; his chest turned right / leaned back up to {b.chest_back:.0f} deg to keep it off the "
                                f"breech" if getattr(b, "chest_back", 0.0) else ""))
+            if only:                                   # the clips and the camel's tag files, no more
+                template = game._g.raw(mgc.ZAMB + "zamburak_camel_idle00.gr2.precomp", "")
+                for b in built.values():
+                    frames = b.camel
+                    tag = mgc.camel_precomp(camel, template, b.length, lambda t: frames[min(len(frames) - 1, int(round(
+                        t / max(b.length, 1e-9) * (len(frames) - 1))))],
+                        extra=(("LAUNCHPOINT", "bone_launchpoint"),) if b.name == "fire" else ())
+                    clip_files[b.camel_name + ".precomp"] = tag
+                for fname, data in clip_files.items():
+                    path = fname.replace(".precomp", "") + ".gr2" + (".precomp" if fname.endswith(".precomp") else "")
+                    with open(os.path.join(folder, path), "wb") as f:
+                        f.write(data)
+                print("\n".join(report))
+                return 0
             # the limbered unit's dead model: the camel with the cannon (in its limber pose, the
             # linstock in its ring) built in, playing today's camel deaths
             lim_gun = posed_gun_bytes(design, f"{recipe['name']}_gun", src.data, dict(recipe["limber"]))

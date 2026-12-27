@@ -1088,7 +1088,7 @@ class Forms(unittest.TestCase):
         scripts = {t.script for t in catalog.TOOLS}
         for name in os.listdir(os.path.join(ROOT, "tools")) + ["../scripts/" + n for n in os.listdir(os.path.join(ROOT, "scripts"))]:
             if not name.endswith(".py") or name in (
-                    "bitfont.py", "build_app.py", "cartoon_icons.py", "plasencia_cord.py", "plasencia_figure.py",
+                    "bitfont.py", "build_app.py", "camel_gait.py", "cartoon_icons.py", "plasencia_cord.py", "plasencia_figure.py",
                     "plasencia_idle.py", "plasencia_moves.py", "plasencia_mule.py", "plasencia_tow.py"):
                 continue                   # a library, and the build of the studio itself
             rel = ("tools/" + name) if not name.startswith("..") else name[3:]

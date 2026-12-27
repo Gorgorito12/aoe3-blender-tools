@@ -1098,7 +1098,7 @@ class Camel:
         # the stifle low beside the belly, the hock where the point of its mesh touches the ground (with
         # the rump down, KUSH_RUMP; at 0.35, before, the thighs stood as struts under it)
         (("hs bone hip", "hs bone leg", "hs bone shin", "hs bone hoof back"),            # stifle, hock, fetlock
-         ((0.20, 0.335, 1.0), (0.105, 0.305, -1.0), (0.07, 0.255, 1.0))),
+         ((0.20, 0.335, 1.0), (0.105, 0.305, -1.0), (0.17, 0.255, 1.0))),   # the fetlock over its sole (KUSH_SOLES)
     )
     # The rump (2026-12-24). The belly of this camel rises 9 cm from its chest's pad to its flank, and
     # the torso was laid on its lowest vertex, which was the tail's tip (skinned to the pelvis, TAIL
@@ -1106,7 +1106,13 @@ class Camel:
     # degrees at the stomach, behind the gun's post, so the chest (and the gun) stays level while the
     # rump comes down to the ground; the stifle and the hock then lie on it too.
     KUSH_RUMP = 16.0
-    KUSH_HOOF_CLEAR = 0.015          # a foot turned about its fetlock until it is this far above the ground
+    # The hind feet (2026-12-27, the user: "the right hind leg looks bugged and sometimes floats"). Turned about its
+    # fetlock only until it cleared the ground, each hind foot lay back to front: its toe to the rear and its sole up,
+    # the two not even alike; lying down, it turned over in the air. A camel's hind feet stay on their soles, the toes
+    # ahead beside the belly, while the hocks come down behind them: they keep the turn they stand with.
+    KUSH_SOLES = ("hs bone hoof back lt", "hs bone hoof back rt")
+    KUSH_SOLE = 0.02                 # the lowest point of a foot on its sole (as standing)
+    KUSH_HOOF_CLEAR = 0.015          # a fore foot turned about its fetlock until it is this far above the ground
     KUSH_HOOVES = ("hs bone hoof frnt lt", "hs bone hoof frnt rt", "hs bone hoof back lt", "hs bone hoof back rt")
 
     def _dominated(self, bones):
@@ -1242,8 +1248,16 @@ class Camel:
             for chain, places in self.KUSH_LEGS:
                 for i, (h, la, sign) in enumerate(places):
                     P = turn_to(P, chain[i] + side, chain[i + 1] + side, h, sg * la, sign)
+        S = self.pose(self.base, 0.0)
+        turn = axis_matrix(Y, math.degrees(math.atan2(f[0], f[2])) - self.heading(S))
+        for hoof in self.KUSH_SOLES:
+            W = P[hoof].copy()
+            W[:3, :3] = turn @ S[hoof][:3, :3]
+            P = set_branch(P, self.rig, hoof, W)
+            W[1, 3] += self.KUSH_SOLE - float(self.part_points(P, [hoof])[:, 1].min())
+            P = set_branch(P, self.rig, hoof, W)
         for hoof in self.KUSH_HOOVES:
-            if self.part_points(P, [hoof])[:, 1].min() >= self.KUSH_HOOF_CLEAR:
+            if hoof in self.KUSH_SOLES or self.part_points(P, [hoof])[:, 1].min() >= self.KUSH_HOOF_CLEAR:
                 continue
             for deg in sorted(np.arange(-150.0, 151.0, 5.0), key=abs):
                 R = rotate_about(P, self.rig, hoof, hoof, s, float(deg))
@@ -1363,12 +1377,11 @@ class Camel:
         return P
 
     def _hind_leg(self, P, side, step, fold):
-        """One hind leg (_hind_solved), its foot lifted by what its hoof would go under the ground as it
-        turns over from its sole onto its side."""
+        """One hind leg (_hind_solved), its foot on its sole on the ground but for its step."""
         hoof, lift = self.HIND_LEG[3] + side, 0.0
         for _k in range(4):
             Q = self._hind_solved(P, side, step, fold, lift)
-            under = self._floor(fold) - float(self.part_points(Q, [hoof])[:, 1].min())
+            under = self.HOOF_FLOOR - float(self.part_points(Q, [hoof])[:, 1].min())
             if under <= 1e-4:
                 break
             lift += under
@@ -1413,6 +1426,22 @@ class Camel:
         W = P[hoof].copy()
         W[:3, :3] = frame_mix(S[hoof], K[hoof], fold)[:3, :3]
         return set_branch(P, self.rig, hoof, W)
+
+    def planted(self, P, K):
+        """The lying pose `P` with its four legs on the ground where the lying pose `K` has them: what lifts the
+        trunk (a breath, a shot's rock) bends the legs, it does not lift the feet off the ground."""
+        from aoe3game.gr2_pose import local_axis, two_bone_ik
+        lat = self.body_frame(P)[1]
+        for side in (" lt", " rt"):
+            for (up, mid, low, end) in (self.FRONT_LEG[1:], self.HIND_LEG):
+                up, mid, low, end = (b + side for b in (up, mid, low, end))
+                if np.linalg.norm(P[end] - K[end]) < 1e-6:
+                    continue
+                pole = unit(K[mid][:3, 3] - 0.5 * (K[up][:3, 3] + K[low][:3, 3]))
+                P = two_bone_ik(P, self.rig, up, mid, low, K[low][:3, 3], pole, local_axis(K[up][:3, :3], lat), None,
+                                end_frame=K[low][:3, :3])
+                P = set_branch(P, self.rig, end, K[end])
+        return P
 
     def lying(self, ch):
         """The pose of the channels `ch` (LIE, RISE: 0 standing, 1 lying)."""
@@ -5801,6 +5830,7 @@ def life(cam, P, t, act):
     L = A["length"]
     if t <= 0.0 or t >= L:
         return P
+    still = P
 
     def at(keys):
         for a, b in zip(keys, keys[1:]):
@@ -5858,13 +5888,14 @@ def life(cam, P, t, act):
             s = math.sin(math.pi * n * u)
             P = turn(P, "hs bone jaw", hs, 9.0 * s * s)
             P = turn(P, "hs bone jaw", Y, 6.0 * math.sin(2.0 * math.pi * n * u))
-    return P
+    return cam.planted(P, still)
 
 
-def alive(cam, P, t, length, kind, shots=(), shudder=0.0, edge=0.35, sizes=ALIVE):
+def alive(cam, P, t, length, kind, shots=(), shudder=0.0, edge=0.35, sizes=ALIVE, still=None):
     """The lying camel's pose `P` at time `t` of a clip `length` long with a layer of life that is
     nothing at the clip's first and last frames, so the idle, the shot and the reload follow each
-    other without a jump. The chest is turned only by `shudder`: the gun hangs on it.
+    other without a jump. The chest is turned only by `shudder`: the gun hangs on it. The feet stay on the
+    ground where they are in `still` (`P` itself, or the pose before a rock its caller gave it).
     - every clip: one breath (the belly about the stomach) and the tail swaying lazily;
     - "fire": the ears pinned back and the tail flicked up at the first of `shots` (one shot: settled
       0.55 s and 0.70 s after it; a burst: the ears held to its last shot); `shudder` degrees of a rock
@@ -5874,6 +5905,7 @@ def alive(cam, P, t, length, kind, shots=(), shudder=0.0, edge=0.35, sizes=ALIVE
     - "idle": two chews (0.60-1.40) and an ear flicked at 1.10."""
     from aoe3game.gr2_pose import about, rotate_about
     A = sizes
+    still = P if still is None else still
     if t <= 0.0 or t >= length:
         return P
 
@@ -5941,7 +5973,7 @@ def alive(cam, P, t, length, kind, shots=(), shudder=0.0, edge=0.35, sizes=ALIVE
             s = math.sin(math.pi * n * u)
             P = turn(P, "hs bone jaw", hs, A["chew_open"] * s * s)
             P = turn(P, "hs bone jaw", Y, A["chew_side"] * math.sin(2.0 * math.pi * n * u))
-    return P
+    return cam.planted(P, still)
 
 
 def camel_precomp(camel, template, length, pose_at, extra=()):
@@ -6094,6 +6126,8 @@ def main(argv):
     ap.add_argument("--handles", choices=sorted(HANDLE_SETS), help="B's long handles (default %s)" % HANDLES)
     ap.add_argument("--stills", help="a folder for stills of B on foot: the five angles from three views, the "
                                      "reload's key poses")
+    ap.add_argument("--only-clips", help="these clips alone (names of CLIPS, a,b,...), without the aim table: a quick "
+                                         "pass, several of which can run at once")
     args = ap.parse_args(argv)
     try:
         for p in (args.out, args.sheet, args.gifs, args.aim_sheet, args.aim_gifs, args.reload_preview,
@@ -6160,7 +6194,10 @@ def main(argv):
                 files[f"{recipe['name']}_camel_dead_{unit.tag}"] = dead_model(
                     stock_tail(camel.cut, recipe["camel"]["mesh"]), model, camel.hang_bind, "bone_turret" if unit.home else recipe["camel"]["mount_bone"])
                 built = {}
+                only = [c.strip() for c in (args.only_clips or "").split(",") if c.strip()]
                 for clip in unit.clips:
+                    if only and clip["name"] not in only:
+                        continue
                     b = unit.write(unit.build(clip))
                     built[clip["name"]] = b
                     files[unit.clip_name("gun", b)] = b.gun_bytes
@@ -6195,6 +6232,8 @@ def main(argv):
                 with open(os.path.join(args.out, f"{recipe['name']}-anims-{unit.tag}.xml"), "w", encoding="utf-8",
                           newline="\r\n") as f:
                     f.write(anim_blocks(recipe, unit, built))
+                if only:
+                    continue
                 # the gunner's pose at every yaw of the gun (B on foot: stepping round the post)
                 trav = Traverse(Aim(scene, unit, None)) if unit.style == "B" else None
                 pb.traverse = trav

@@ -14,6 +14,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tools"))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "aoe3_blender_tools"))
 
+import camel_gait as cg  # noqa: E402
 import camel_turn as ct  # noqa: E402
 import camel_walk as cw  # noqa: E402
 from test_camel_turn import aim_file, parts  # noqa: E402
@@ -94,26 +95,42 @@ class InTheAimFile(unittest.TestCase):
 
 
 class Cycle(unittest.TestCase):
+    """camel_gait.py's step, in a line."""
+
     def test_a_planted_hoof_runs_back_with_the_ground(self):
-        # planted, a hoof moves back by the stride's share of the cycle; both pairs swing once a cycle
-        for lead in (True, False):
+        for h in cg.HOOVES:
             for p in np.linspace(0.0, 0.99, 100):
-                d0, h0 = cw.foot_line(p, 1.0, lead)
-                d1, h1 = cw.foot_line(p + 0.005, 1.0, lead)
-                if h0 == 0.0 and h1 == 0.0:
-                    self.assertAlmostEqual(d1 - d0, -0.005, places=6)
-        self.assertEqual(cw.foot_line(0.0, 1.0, True), (0.0, 0.0))
-        self.assertEqual(cw.foot_line(0.0, 1.0, False), (0.0, 0.0))
+                (a, _u, _t, on), (b, up, _t2, on2) = cg.step(h, p), cg.step(h, p + 0.005)
+                if on and on2:
+                    self.assertAlmostEqual(b - a, -0.005, places=6)
+                    self.assertEqual(up, 0.0)
 
-    def test_the_step_shows_once_the_legs_unfold(self):
-        self.assertEqual(cw.offset_weight(cw.OFFSET_FROM - 0.01), 0.0)
-        self.assertEqual(cw.offset_weight(1.0), 1.0)
-        self.assertAlmostEqual(cw.offset_weight(0.5, settling=True), 0.5)
+    def test_as_far_ahead_as_behind_and_down_once_a_cycle(self):
+        """2026-12-27: a hoof stepped only behind its place, farther than the hind leg reaches, and hung in the air."""
+        for h in cg.HOOVES:
+            steps = [cg.step(h, p) for p in np.linspace(0.0, 1.0, 400, endpoint=False)]
+            on = [s[3] for s in steps]
+            self.assertAlmostEqual(np.mean(on), cg.DUTY, delta=0.01)
+            self.assertEqual(sum(b and not a for a, b in zip(on, on[1:] + on[:1])), 1)
+            where = [s[0] for s in steps if s[3]]
+            self.assertAlmostEqual(max(where), -min(where), delta=0.01)
 
-    def test_the_start_counts_the_way_from_the_unfolding(self):
+    def test_two_hooves_at_least_hold_it(self):
+        for p in np.linspace(0.0, 1.0, 200, endpoint=False):
+            self.assertGreaterEqual(sum(cg.step(h, p)[3] for h in cg.HOOVES), 2)
+        self.assertTrue(all(cg.step(h, 0.0)[3] for h in cg.HOOVES))
+
+    def test_one_side_pushes_while_the_other_steps(self):
+        """Getting up, the left hooves stay until the right hind one is all but down; lying down, the hind ones go
+        when the front ones are all but folded."""
+        (_t0, right), (left, last) = cg.UP_STEP["rt"], cg.UP_STEP["lt"]
+        self.assertGreater(cg.ramp(left, cg.UP_STEP["rt"][0], right), 0.85)
+        self.assertLessEqual(last + cg.UP_FRONT[1], 1.0)
+        self.assertGreater(cg.ramp(cg.HIND_DOWN[0], *cg.FRONT_DOWN), 0.85)
+
+    def test_the_way_counts_once_it_stands(self):
         frames = cw.timeline(2)
-        rising = [f for f in frames if 0.0 < f[1] < 1.0 and not f[3]]
-        self.assertTrue(all(ph == 0.0 for _t, lift, ph, _s in rising if lift < cw.OFFSET_FROM))
+        self.assertTrue(all(ph == 0.0 for _t, lift, ph, settling in frames if lift < 1.0 and not settling))
         self.assertTrue(any(ph > 0.0 for _t, _l, ph, _s in frames))
 
 
