@@ -13,8 +13,21 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "aoe3_blender_tools"))
 
 import add_attachpoints as ap  # noqa: E402
 import copy_rigid_part as crp  # noqa: E402
-from aoe3game import gr2_mesh, gr2_parts  # noqa: E402
+from aoe3game import gr2, gr2_edit, gr2_mesh, gr2_parts  # noqa: E402
+from aoe3game.gr2_types import Spec  # noqa: E402
 from test_gun_camel import quad_model  # noqa: E402
+
+
+def with_component_names(data):
+    """The model written as some files of the game declare it: a vertex data with VertexComponentNames."""
+    doc = gr2.load(data)
+    root = gr2_edit.copy_tree(doc)
+    for vd in root.values["VertexDatas"]:
+        a, b = vd.spec.members
+        if len(vd.spec.members) == 2:
+            text = Spec("ComponentName", [(gr2.STRING, "Name", None, 0)])
+            vd.spec.members[:] = [a, (gr2.REF_TO_ARRAY, "VertexComponentNames", text, 0), b]
+    return gr2_parts.gr2_write_serialize(root, doc)
 
 
 class CopyRigidPart(unittest.TestCase):
@@ -40,6 +53,13 @@ class CopyRigidPart(unittest.TestCase):
         self.assertTrue(np.allclose(crp.tip(p[:half]), (5, 1, 2)))
         self.assertAlmostEqual(p[half:, 0].max(), -5, places=5)
         self.assertTrue(np.allclose(ap.rest_worlds(out)["muzzle"][:3, 3], (5, 1, 2)))
+
+    def test_a_file_whose_types_have_more_members_is_read_back_whole(self):
+        data = with_component_names(quad_model())
+        out, _triangles = crp.copy_part(data, "part", "part", "guns", [(5, 1, 2, 0, None)])
+        root = gr2_edit.copy_tree(gr2.load(out))
+        self.assertEqual([[m[1] for m in v.spec.members] for v in root.values["VertexDatas"]],
+                         [["Vertices", "VertexComponentNames", "VertexAnnotationSets"]] * 2)
 
     def test_what_is_not_there_is_refused(self):
         data = quad_model()

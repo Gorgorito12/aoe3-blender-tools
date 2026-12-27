@@ -90,6 +90,16 @@ def copy_part(data, part_bone, bone, name, places, remove=()):
     if gr2_parts.face_normals_ok(P, N, F) < 0.9:
         raise Refused("the copies' faces do not look the way their normals do")
     data = without(data, remove)
+    return with_mesh(data, source, material, bone, name, (P, N, T, U, F),
+                     [(b, (x, y, z)) for x, y, z, _yaw, b in places if b is not None]), len(tris)
+
+
+def with_mesh(data, source, material, bone, name, mesh, points=()):
+    """`data` with one more mesh, bound whole to `bone`, of the material `material` of the mesh `source`.
+
+    mesh: positions, normals, tangents, texture coordinates and triangles, in the model's own axes.
+    points: [(bone, position)], the attach points to move, which keep their axes."""
+    P, N, T, U, F = mesh
     doc = gr2.load(data)
     root, S = gr2_edit.copy_tree(doc), schema()
     v = root.values
@@ -100,31 +110,42 @@ def copy_part(data, part_bone, bone, name, places, remove=()):
     names = [b.values.get("Name") for b in bones]
     world = {n: np.linalg.inv(np.asarray(b.values["InverseWorldTransform"], np.float64).reshape(4, 4).T)
              for n, b in zip(names, bones)}
-    for x, y, z, _yaw, b in places:
-        if b is None:
-            continue
+    for b in [bone] + [p[0] for p in points]:
         if b not in names:
             raise Refused(f"the skeleton has no bone {b!r}")
+    for b, at in points:
         w = world[b].copy()
-        w[:3, 3] = x, y, z
+        w[:3, 3] = at
         obj = bones[names.index(b)]
         obj.values["Transform"] = gr2_parts._transform(np.linalg.inv(world[names[obj.values["ParentIndex"]]]) @ w)
         obj.values["InverseWorldTransform"] = gr2_parts._iwt(w)
+
+    def like(sample, spec, **values):
+        """An object of the file's own type: its members can be more than the schema's (some files declare
+        VertexComponentNames), and one written with fewer is read past its end."""
+        return W(sample.spec if sample is not None else S[spec], **values)
+
     raw = np.hstack((P, N, T, U)).astype("<f4").tobytes()
-    vdata = W(S["VertexData"], Vertices=Flat(gr2_parts._pntt(), raw, len(P)), VertexAnnotationSets=[])
-    topo = W(S["TriTopology"], Groups=Flat(S["TriMaterialGroup"], struct.pack("<3i", 0, 0, len(F)), 1), Indices=[],
-             Indices16=Flat(S["Int16"], F.astype("<u2").tobytes(), F.size))
+    vdata = like(old.values["PrimaryVertexData"], "VertexData", Vertices=Flat(gr2_parts._pntt(), raw, len(P)),
+                 VertexAnnotationSets=[])
+    topo = like(old.values["PrimaryTopology"], "TriTopology",
+                Groups=Flat(S["TriMaterialGroup"], struct.pack("<3i", 0, 0, len(F)), 1), Indices=[],
+                Indices16=Flat(S["Int16"], F.astype("<u2").tobytes(), F.size))
     local = (np.c_[P, np.ones(len(P))] @ np.linalg.inv(world[bone]).T)[:, :3]
-    mesh = W(S["Mesh"], Name=name, PrimaryVertexData=vdata, MorphTargets=[], PrimaryTopology=topo,
-             MaterialBindings=[W(S["MaterialBinding"], Material=old.values["MaterialBindings"][material].values["Material"])],
-             BoneBindings=[W(S["BoneBinding"], BoneName=bone, OBBMin=tuple(local.min(0)), OBBMax=tuple(local.max(0)),
-                             TriangleIndices=[])],
-             ExtendedData=old.values.get("ExtendedData"))
-    v["Meshes"].append(mesh)
+    made = like(old, "Mesh", Name=name, PrimaryVertexData=vdata, MorphTargets=[], PrimaryTopology=topo,
+                MaterialBindings=[like(old.values["MaterialBindings"][material], "MaterialBinding",
+                                       Material=old.values["MaterialBindings"][material].values["Material"])],
+                BoneBindings=[like(old.values["BoneBindings"][0], "BoneBinding", BoneName=bone,
+                                   OBBMin=tuple(local.min(0)), OBBMax=tuple(local.max(0)), TriangleIndices=[])],
+                ExtendedData=old.values.get("ExtendedData"))
+    v["Meshes"].append(made)
     v["VertexDatas"].append(vdata)
     v["TriTopologies"].append(topo)
-    v["Models"][0].values["MeshBindings"].append(W(S["ModelMeshBinding"], Mesh=mesh))
-    return gr2_parts.gr2_write_serialize(root, doc), len(tris)
+    sample = (v["Models"][0].values["MeshBindings"] or [None])[0]
+    v["Models"][0].values["MeshBindings"].append(like(sample, "ModelMeshBinding", Mesh=made))
+    out = gr2_parts.gr2_write_serialize(root, doc)
+    gr2_edit.copy_tree(gr2.load(out))             # every object of the new file is read back
+    return out
 
 
 def parse_places(text):
