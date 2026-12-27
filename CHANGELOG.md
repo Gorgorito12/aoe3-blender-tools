@@ -7,7 +7,8 @@ three together).
 ## Unreleased
 
 - `tools/hc_scene.py`: a home city of the game put together in Blender and seen from its own cameras (`aoe3game/cam.py`), with
-  the faces no camera sees. `tools/make_hc_monuments.py`: five buildings of Madrid for a home city (`core/monuments.py`).
+  the faces no camera sees. `tools/make_hc_monuments.py`: five buildings of Madrid for a home city (`core/monuments.py`),
+  three other looks of them, and what shines on each (`_sheen.png`).
   Both are used from the command line.
 - The studio is optional: a new script or operator no longer needs its form there. What the studio has stays.
 - `aoe3game/gr2_scene.py`: static models of several materials with the light baked in their vertices, as the pieces of
