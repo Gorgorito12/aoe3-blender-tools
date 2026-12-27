@@ -1,23 +1,24 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Draws command button icons (the square buttons of the unit command panel) in the style of Wars of Liberty's
-own on / off buttons: 64x64 uncompressed BGRA, one level, a mottled blue frame with a light inner edge and a black
-line inside it, the picture, and a mark: a green tick at the top right for the "on" button, a red tint and a red
-cross at the bottom left for the "off" one.
+"""Draws command button icons (the buttons of the unit command panel): uncompressed BGRA, one level.
 
-    venv\\Scripts\\python -I tools/make_command_icon.py --glyph autoscout --all <folder> [--png <sheet.png>] [--check]
-    venv\\Scripts\\python -I tools/make_command_icon.py --glyph autoscout --state on --out <file.ddt>
+    venv\\Scripts\\python -I tools/make_command_icon.py --glyph autoscout --button <command_repair.ddt> --all <folder>
+        [--png <sheet.png>] [--check]
+    venv\\Scripts\\python -I tools/make_command_icon.py --glyph fattened --out <file.ddt>
 
 Glyphs (the file names `--all` gives the states):
-- `autoscout` (`uhc_autoscout_start.ddt`, `uhc_autoscout_stop.ddt`): a unit that explores on its own: a parchment
-  map, half of it still blank, a dotted route that loops into the blank part, and a brass spyglass across it.
-- `fattened` (`uhc_select_fattened.ddt`, one state, no mark): select the livestock that has reached its maximum
+- `autoscout` (`uhc_autoscout_start.ddt`, `uhc_autoscout_stop.ddt`): a unit that explores on its own: a brass compass
+  seen from above that stands out over the border, 64x32 as the game's own command row, so that it is as sharp. The "off" button has
+  the panel tinted red and a red "no" sign, as the game's own "stop repairing" button. The border and the panel are
+  those of the game's buttons: they are read from `--button`, the game's `art\\ui\\command\\command_repair.ddt`
+  (64x32; `tools/bar.py` extracts it from the Art archives), whose hammer is painted over with the panel beside it.
+- `fattened` (`uhc_select_fattened.ddt`, 64x64, one state): select the livestock that has reached its maximum
   food: a fat sheep over a food bar filled to the end. Its default frame is `wood` (a dark tile with a gold edge and
-  corners, as the resource panel's rows), for a button beside that panel; `--frame blue` gives it the command
-  buttons' frame.
+  corners, as the resource panel's rows), for a button beside that panel; `--frame blue` gives it a mottled blue one
+  with a light inner edge.
 
-Every pixel is computed here (no image is read): shapes are sampled 4x4 per texel and averaged, the frame's
-mottling comes from a fixed pseudo-random sequence, so the output is the same on every run. `--check` exits with
-code 1 if a file on disk differs from what would be written. Test: `tests/test_command_icons.py`.
+The pictures are computed (no pixel of them comes from a game): shapes are sampled 4x4 per texel (8x8 for the compass) and averaged, the blue
+frame's mottling comes from a fixed pseudo-random sequence, so the output is the same on every run. `--check` exits
+with code 1 if a file on disk differs from what would be written. Test: `tests/test_command_icons.py`.
 """
 import argparse
 import math
@@ -40,17 +41,18 @@ MID = np.array([94, 113, 156], float)
 LIGHT = np.array([189, 215, 255], float)
 BLACK = np.array([8, 8, 8], float)
 
-PARCHMENT = np.array([206, 176, 118], float)
-PARCHMENT_DARK = np.array([150, 116, 66], float)
-BLANK = np.array([228, 218, 192], float)
-INK = np.array([96, 62, 30], float)
-ROUTE = np.array([170, 30, 26], float)
-BRASS = np.array([214, 168, 64], float)
-BRASS_DARK = np.array([130, 92, 30], float)
-LENS = np.array([150, 200, 230], float)
+BRASS = np.array([206, 156, 58], float)
+BRASS_LIGHT = np.array([255, 226, 140], float)
+BRASS_DARK = np.array([84, 54, 14], float)
+DIAL = np.array([240, 226, 194], float)
+DIAL_DARK = np.array([188, 164, 122], float)
+INK = np.array([92, 68, 42], float)
+INK_LIGHT = np.array([150, 118, 78], float)
 OUTLINE = np.array([20, 14, 8], float)
-GREEN = np.array([30, 170, 40], float)
-RED = np.array([220, 24, 24], float)
+RED = np.array([226, 20, 16], float)
+RED_DARK = np.array([150, 10, 10], float)
+STEEL = np.array([250, 250, 244], float)
+STEEL_DARK = np.array([150, 152, 158], float)
 
 WOOL = np.array([238, 232, 216], float)
 WOOL_SHADE = np.array([176, 164, 140], float)
@@ -66,9 +68,9 @@ GOLD_DARK = np.array([96, 70, 30], float)
 
 FILES = {("autoscout", "on"): "uhc_autoscout_start.ddt", ("autoscout", "off"): "uhc_autoscout_stop.ddt",
          ("fattened", "on"): "uhc_select_fattened.ddt"}
-# The frame each glyph gets by default: "blue" (the command panel's buttons) or "wood" (a dark tile with a gold
-# edge, as the resource panel's rows and corners).
-FRAMES = {"autoscout": "blue", "fattened": "wood"}
+# The drawn frame a square glyph gets by default: "blue" or "wood" (a dark tile with a gold edge, as the resource
+# panel's rows and corners). `autoscout` has none: its border is the game's own (`blank_button`).
+FRAMES = {"fattened": "wood"}
 
 
 def samples():
@@ -104,40 +106,81 @@ class Canvas:
         return self.rgb.reshape(SIZE, SS, SIZE, SS, 3).mean(axis=(1, 3))
 
 
-def picture_autoscout(c, u, v):
-    inside = (u >= FRAME) & (u < SIZE - FRAME) & (v >= FRAME) & (v < SIZE - FRAME)
-    # the map: parchment, darker towards the edges; the right part still blank (unexplored)
-    r = np.hypot(u - SIZE / 2, v - SIZE / 2) / (SIZE / 2)
-    shade = np.clip((r - 0.55) / 0.6, 0.0, 1.0)[..., None]
-    c.rgb[inside] = (PARCHMENT * (1 - shade) + PARCHMENT_DARK * shade)[inside]
-    edge = 34 + 6 * np.sin(v / 5.0)  # a ragged border between the mapped and the blank part
-    blank = inside & (u > edge)
-    c.rgb[blank] = BLANK
-    # coast lines and a river on the mapped part
-    coast = inside & (u <= edge) & (np.abs(np.hypot(u - 14, v - 46) - 11) < 0.7)
-    river = inside & (u <= edge) & (np.abs(v - (22 + 5 * np.sin(u / 4.0))) < 0.6)
-    c.paint(coast | river, INK)
-    # the dotted route: a loop from the mapped part into the blank part
-    t = np.arctan2(v - 30, u - 34)
-    loop = np.abs(np.hypot((u - 34) / 1.25, v - 30) - 13) < 1.1
-    dots = (np.mod(t * 13 / math.pi, 2.0) < 1.0)
-    c.paint(inside & loop & dots, ROUTE)
-    # the spyglass, from lower left to upper right: three tubes, eyepiece to lens
-    ax, ay, bx, by = 11, 54, 40, 25
-    d = seg_dist(u, v, ax, ay, bx, by)
-    t = np.clip(((u - ax) * (bx - ax) + (v - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1)
-    radius = np.where(t < 0.3, 3.0, np.where(t < 0.65, 3.8, 4.6))
-    body = inside & (d < radius)
-    outline = inside & (d < radius + 1.1) & ~body
-    c.paint(outline, OUTLINE)
-    c.paint(body, BRASS)
-    rings = body & (np.abs(t - 0.3) < 0.025) | body & (np.abs(t - 0.65) < 0.025)
-    c.paint(rings, BRASS_DARK)
-    shine = body & (np.abs(d - radius * 0.45) < 0.6) & (((u - ax) * (by - ay) - (v - ay) * (bx - ax)) > 0)
-    c.paint(shine, np.minimum(BRASS + 40, 255))
-    lens = inside & (np.hypot(u - bx, v - by) < 3.6)
-    c.paint(inside & (np.hypot(u - bx, v - by) < 4.6) & ~lens, OUTLINE)
-    c.paint(lens, LENS)
+def blank_button(data):
+    """The game's empty command button (32, 64, 3), from its repair button (.ddt bytes, 64x32): the panel's shading
+    does not change along a row, so the columns under the hammer take the clean ones to its right."""
+    img = np.asarray(ddt.decode(data))[..., :3].astype(float)
+    if img.shape != (32, 64, 3):
+        raise ValueError(f"--button: a 64x32 command button is needed, not {img.shape[1]}x{img.shape[0]}")
+    img[3:29, 10:50] = img[3:29, 51:52]
+    return img
+
+
+def picture_compass(rgb, u, v):
+    """A brass compass seen from straight above, over the middle of the button and part of its border. It is drawn for
+    a disc 29 texels wide: few and bold shapes, or they blur into each other."""
+    x, y = u - 32.0, v - 16.0
+    r = np.hypot(x, y)
+
+    def mix(a, b, t):
+        t = np.clip(t, 0.0, 1.0)[..., None]
+        return a * (1 - t) + b * t
+
+    def paint(mask, colour):
+        rgb[mask] = colour[mask] if np.ndim(colour) > 1 else colour
+
+    rgb *= (0.4 + 0.6 * np.clip((np.hypot(x - 1, y - 1) - 13.5) / 3.0, 0.0, 1.0))[..., None]  # its shadow
+    paint(r < 14.6, OUTLINE)
+    light = -(x + y) / np.maximum(r, 1e-6) / math.sqrt(2)  # lit from the top left
+    paint(r < 13.8, np.where(light[..., None] > 0, mix(BRASS, BRASS_LIGHT, light), mix(BRASS, BRASS_DARK, -light * 0.7)))
+    paint(r < 11.2, OUTLINE)
+    paint(r < 10.4, mix(DIAL, DIAL_DARK, (x + y + 6) / 24))
+
+    def kite(turn, length, width):
+        """Inside a point from the centre towards `turn` (0 up, clockwise), and which half of it."""
+        along = x * math.sin(turn) - y * math.cos(turn)
+        across = x * math.cos(turn) + y * math.sin(turn)
+        return (along > 0) & (np.abs(across) < width * (1 - along / length)), across < 0
+
+    # a mark at each of the eight winds, and the four points of the rose
+    angle = np.arctan2(x, -y)
+    off = np.abs(np.mod(angle + math.pi / 8, math.pi / 4) - math.pi / 8) * r
+    paint((r > 8.0) & (r < 10.4) & (off < 0.5), INK)
+    for i in range(4):
+        paint(kite(i * math.pi / 2, 7.5, 1.9)[0], INK_LIGHT)
+    # the needle: red to the north, steel to the south
+    north = math.radians(38)
+    paint(kite(north, 12.0, 3.9)[0] | kite(north + math.pi, 12.0, 3.9)[0], OUTLINE)
+    for turn, bright, dark in ((north, RED, RED_DARK), (north + math.pi, STEEL_DARK, STEEL)):
+        inside, left = kite(turn, 9.8, 2.8)
+        paint(inside, dark)
+        paint(inside & left, bright)
+    paint(r < 2.0, OUTLINE)
+    paint(r < 1.3, BRASS_LIGHT)
+
+
+def no_sign(rgb, u, v):
+    """The red ring with a bar across, as on the game's own "stop" buttons."""
+    d = np.hypot(u - 32, v - 16)
+    along = np.abs((u - 32) - (v - 16)) / math.sqrt(2)
+    rgb[(np.abs(d - 12.6) < 2.3) | ((along < 2.2) & (d < 13))] = OUTLINE
+    rgb[(np.abs(d - 12.6) < 1.6) | ((along < 1.5) & (d < 13))] = RED
+
+
+def draw_autoscout(state, button):
+    rgb = blank_button(button)
+    if state == "off":
+        panel = rgb[4:28, 5:59]
+        grey = panel.mean(axis=2, keepdims=True)
+        rgb[4:28, 5:59] = grey * np.array([1.5, 0.45, 0.45]) + np.array([30, 0, 0]) * np.clip(grey / 24, 0, 1)
+    h, w = rgb.shape[:2]
+    ss = 8
+    rgb = np.repeat(np.repeat(rgb, ss, axis=0), ss, axis=1)
+    u, v = np.meshgrid((np.arange(w * ss) + 0.5) / ss, (np.arange(h * ss) + 0.5) / ss)
+    picture_compass(rgb, u, v)
+    if state == "off":
+        no_sign(rgb, u, v)
+    return rgb.reshape(h, ss, w, ss, 3).mean(axis=(1, 3))
 
 
 def picture_fattened(c, u, v):
@@ -212,48 +255,29 @@ def frame(c, u, v):
     c.paint(ring == 4, BLACK)
 
 
-def tick(c, u, v):
-    d = np.minimum(seg_dist(u, v, 38, 15, 44, 22), seg_dist(u, v, 44, 22, 56, 8))
-    c.paint(d < 4.2, OUTLINE)
-    c.paint(d < 2.8, GREEN)
-
-
-def cross(c, u, v):
-    d = np.minimum(seg_dist(u, v, 9, 42, 25, 58), seg_dist(u, v, 25, 42, 9, 58))
-    d = np.where((u > FRAME) & (v < SIZE - FRAME), d, 99)
-    c.paint(d < 4.0, OUTLINE)
-    c.paint(d < 2.6, RED)
-
-
-def draw(glyph, state, frame_style=None):
-    if glyph not in FRAMES or (glyph, state) not in FILES:
+def draw(glyph, state, frame_style=None, button=None):
+    if (glyph, state) not in FILES:
         raise ValueError((glyph, state))
-    frame_style = frame_style or FRAMES[glyph]
-    u, v = samples()
-    c = Canvas()
-    if glyph == "fattened":  # one state: a button with no on / off mark
-        picture_fattened(c, u, v)
-        (frame_wood if frame_style == "wood" else frame)(c, u, v)
-        return np.clip(np.rint(c.texels()), 0, 255).astype(np.uint8)
-    picture_autoscout(c, u, v)
-    if state == "off":  # the picture tinted red, as the game's "off" buttons are
-        inside = (u >= FRAME) & (u < SIZE - FRAME) & (v >= FRAME) & (v < SIZE - FRAME)
-        grey = c.rgb[inside].mean(axis=1, keepdims=True)
-        c.rgb[inside] = grey * np.array([0.78, 0.20, 0.17]) + np.array([24, 0, 0])
-        cross(c, u, v)
+    if glyph == "autoscout":
+        if button is None:
+            raise ValueError("autoscout needs the game's repair button")
+        img = draw_autoscout(state, button)
     else:
-        tick(c, u, v)
-    (frame_wood if frame_style == "wood" else frame)(c, u, v)
-    return np.clip(np.rint(c.texels()), 0, 255).astype(np.uint8)
+        u, v = samples()
+        c = Canvas()
+        picture_fattened(c, u, v)
+        (frame_wood if (frame_style or FRAMES[glyph]) == "wood" else frame)(c, u, v)
+        img = c.texels()
+    return np.clip(np.rint(img), 0, 255).astype(np.uint8)
 
 
-def encode(glyph, state, frame_style=None):
-    return ddt.write_bgra(draw(glyph, state, frame_style), alpha=0, usage=0, mips=False)
+def encode(glyph, state, frame_style=None, button=None):
+    return ddt.write_bgra(draw(glyph, state, frame_style, button), alpha=0, usage=0, mips=False)
 
 
 def preview(images):
     big = [np.repeat(np.repeat(i, 4, axis=0), 4, axis=1) for i in images]
-    gap = np.full((SIZE * 4, 8, 3), 60, np.uint8)
+    gap = np.full((big[0].shape[0], 8, 3), 60, np.uint8)
     row = [big[0]]
     for b in big[1:]:
         row += [gap, b]
@@ -264,12 +288,16 @@ def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--glyph", default="autoscout", choices=sorted({g for g, _ in FILES}))
     ap.add_argument("--state", choices=("on", "off"), default="on")
-    ap.add_argument("--frame", choices=("blue", "wood"), help="the frame (default: the glyph's own)")
+    ap.add_argument("--frame", choices=("blue", "wood"), help="fattened: the frame (default: wood)")
+    ap.add_argument("--button", metavar="DDT", help="autoscout: the game's command_repair.ddt, for the border and panel")
     ap.add_argument("--out")
     ap.add_argument("--all", metavar="FOLDER", help="write every state of the glyph into this folder")
     ap.add_argument("--png", help="also write a 4x enlarged preview of what is written")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args(argv)
+    if a.glyph == "autoscout" and not a.button:
+        ap.error("--glyph autoscout needs --button, the game's command_repair.ddt")
+    button = pathlib.Path(a.button).read_bytes() if a.button else None
     if a.all:
         jobs = [(s, pathlib.Path(a.all) / FILES[(a.glyph, s)]) for s in ("on", "off") if (a.glyph, s) in FILES]
     elif a.out:
@@ -279,8 +307,8 @@ def main(argv):
     status = 0
     images = []
     for state, out in jobs:
-        data = encode(a.glyph, state, a.frame)
-        images.append(draw(a.glyph, state, a.frame))
+        data = encode(a.glyph, state, a.frame, button)
+        images.append(draw(a.glyph, state, a.frame, button))
         if a.check:
             same = out.exists() and out.read_bytes() == data
             print(f"{out}: {'same' if same else 'differs'}")

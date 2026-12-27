@@ -1323,18 +1323,22 @@ TOOLS = [
          outputs=("out", "preview")),
     Tool("make_command_icon", "tools/make_command_icon.py", "art",
          L("Command button icons", "Iconos de botones de comando"),
-         L("Draws a command button's two icons, on and off, in the style of Wars of Liberty's own buttons: 64x64 "
-           "BGRA .ddt files, a blue frame, a green tick for on, a red tint and cross for off. No pixel comes from "
-           "the game.",
-           "Dibuja los dos iconos de un botón de comando, activado y desactivado, en el estilo de los botones de "
-           "Wars of Liberty: archivos .ddt BGRA de 64x64, un marco azul, una marca verde para activado, un tinte y "
-           "una cruz rojos para desactivado. Ningún píxel sale del juego."),
+         L("Draws a command button's two icons, on and off, on the game's own empty button: 64x32 BGRA .ddt "
+           "files, a red tint and a red 'no' sign for off.",
+           "Dibuja los dos iconos de un botón de comando, activado y desactivado, sobre el botón "
+           "vacío del propio juego: archivos .ddt BGRA de 64x32, un tinte y una señal de prohibido rojos para "
+           "desactivado."),
          [Arg("glyph", "--glyph", "choice", L("Glyph", "Dibujo"),
-              L("autoscout: a map half explored with a dotted route and a spyglass (uhc_autoscout_start.ddt, "
+              L("autoscout: a brass compass over the button's border (uhc_autoscout_start.ddt, "
                 "uhc_autoscout_stop.ddt).",
-                "autoscout: un mapa medio explorado con una ruta punteada y un catalejo (uhc_autoscout_start.ddt, "
+                "autoscout: una brújula de latón sobre el borde del botón (uhc_autoscout_start.ddt, "
                 "uhc_autoscout_stop.ddt)."),
               choices=("autoscout",), default="autoscout"),
+          Arg("button", "--button", "file", L("The game's repair button", "El botón de reparar del juego"),
+              L("art\\ui\\command\\command_repair.ddt, extracted from the game's Art archives: the border and the "
+                "panel are read from it.",
+                "art\\ui\\command\\command_repair.ddt, extraído de los archivos Art del juego: de él se leen el "
+                "borde y el panel."), required=True),
           out_dir(required=False, key="all", flag="--all",
                   help=L("Both icons are written there under their game file names. Empty: a folder of its own in "
                          "the work folder.",

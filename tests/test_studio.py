@@ -1203,7 +1203,7 @@ class Forms(unittest.TestCase):
             self.assertEqual(cmd[cmd.index("--aspect") + 1], "0.65")
             with self.assertRaises(catalog.ToolError):
                 catalog.command(st, "import_icon", {})              # the drawn icon is needed
-            cmd, *_ = catalog.command(st, "make_command_icon", {"glyph": "autoscout"})
+            cmd, *_ = catalog.command(st, "make_command_icon", {"glyph": "autoscout", "button": "repair.ddt"})
             self.assertEqual(cmd[cmd.index("--all") + 1], os.path.join(tmp, "make_command_icon"))
             # damage templates' bones: the game first, fixes only into a folder that is asked for
             cmd, *_ = catalog.command(st, "dmg_bones", {"game": "copy", "only": "cavalry"})
