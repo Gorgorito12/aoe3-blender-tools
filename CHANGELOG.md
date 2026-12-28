@@ -71,6 +71,9 @@ three together).
 - A LoRA's captions say what the piece itself is like, from its pixels: rough or smooth, vivid or muted
   colours (`lora_dataset.state`), and for an icon what is behind the drawing (`lora_dataset.ground`);
   `lora_eval.py` asks for the same words the original would be captioned with.
+- `tools/make_command_icon.py`: the `autoscout` glyph is a brass compass seen from above on the game's own command button (64x32,
+  border and panel read from `--button`, the game's `command_repair.ddt`), instead of a map in a square blue frame that
+  matched none of the buttons beside it; the "off" one has a red panel and a "no" sign.
 - `tools/make_leather_cannon.py` and `tools/leather_cannon_unit.py` (forms in Art utilities): a leather
   cannon (wooden bore wrapped in rawhide strips, makeshift flat wooden board wheels with a protruding wooden
   axle, lashed light carriage and rear handspike) as look-dev previews and as a complete game unit adapted
