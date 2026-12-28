@@ -6,6 +6,10 @@ three together).
 
 ## Unreleased
 
+- `tools/reduce_mesh.py`: a mesh of a model down to a number of triangles by closing edges, so that its vertices, texture
+  coordinates, weights and materials stay as they are; a figure can be judged in several poses at once. From the command line.
+  Test: `tests/test_reduce_mesh.py`.
+- `docs/game-formats.md`: how a moving unit breaks (its damaged model, the impact points, the pieces of a death with no attacker).
 - `tools/copy_rigid_part.py`: a rigid piece of a model (a wagon's gun) copied to other places of it, with the muzzle points moved
   to the new tips (`--aim` turns them along the piece) and the old piece taken out, in a mesh of their own or in the piece's
   (`gr2_parts.add_to_mesh`). From the command line. Test: `tests/test_copy_rigid_part.py`.
