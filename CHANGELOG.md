@@ -6,6 +6,14 @@ three together).
 
 ## Unreleased
 
+- `tools/make_cuban_tents.py` (`tools/cuban_tents/`): the Cuban tent buildings (stable, barracks, a house in three looks) made
+  again from nothing out of a game copy: pictures, grounds, building stage, damaged and collapsing models, `.dmg`, anim files and
+  collision boxes. `--check` says whether they are the published ones. From the command line.
+  Test: `tests/test_make_cuban_tents.py`.
+- `tools/cart_horse_turn.py`: the gait of a harnessed horse while the cart behind it turns, from the game's own canter. From the
+  command line. Test: `tests/test_cart_horse_turn.py`.
+- `tools/hc_scene.py`: several programs can open models at once. The game's runtime keeps one temporary file with a fixed name,
+  so two at a time broke each other's models.
 - `tools/reduce_mesh.py`: a mesh of a model down to a number of triangles by closing edges, so that its vertices, texture
   coordinates, weights and materials stay as they are; a figure can be judged in several poses at once. From the command line.
   Test: `tests/test_reduce_mesh.py`.
