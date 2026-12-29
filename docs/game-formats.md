@@ -819,6 +819,16 @@ stock fort; a test building made this way worked in game.
   (`debris_1a` to `bone_debris_1a`), its vertices in the model's coordinates, plus `boneimpactNN` bones.
 - A hit near an impact point throws its parts off for good, so the building loses pieces under fire.
   Hand attacks and torches did not show it on the houses tried.
+- On a moving unit (**in game**, 2026-12-28, a cart, with 3 points of one part and with 6 of several): the damaged model shows from the first hit
+  point lost and goes at full health, with every part back. One part falls per loss of (half the hit points / impact
+  points); the point is drawn at random. `mode="linked"` drops all the parts of a point at once;
+  `disableafterdestruction="1"` leaves a point out once it is empty, even after a full heal; with `"0"` a healed unit loses
+  its parts again, but an empty point may be drawn and then nothing falls. Where the anim turns part of the model with a
+  `<linksection>`, the debris meshes must be listed in it, and a death model must not reuse a listed mesh name.
+- A part flies with the direction and force of the shot. When the unit dies with no attacker there is none: the parts hang where
+  they were for about 1.3 s, then `motionstopfadedelay` and `motionstopfadetime` run. No data changed that. In an empty scene at
+  over 1,000 fps a part may also stop in mid air: judge it at an ordinary frame rate.
+- A part thrown off lies face up in the sun: a gloss that is right on a wall can blaze white on the ground.
 
 Cost: the stock fort goes from 1,589 triangles to 4,179. Our test cut a palace with boxes (faces clipped
 with their UVs, 22 parts) and went from 1,610 to 3,214. It was dropped for that cost. Two things to solve

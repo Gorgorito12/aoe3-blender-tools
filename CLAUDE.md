@@ -94,6 +94,8 @@ venv/bin/python -I tests/test_plasencia_tow.py     # plasencia_tow, plasencia_we
 venv/bin/python -I tools/plasencia_wear.py --src <clean textures> --out <dir> [--shine 0.5] [--rust 1] [--grime 1] [--damage 1]
 venv/bin/python -I tests/test_swap_rigid_part.py    # swap_rigid_part: the mesh takes the part, the rest stays, skin of one bone, tangents, refusals
 venv/bin/python -I tools/swap_rigid_part.py --model <model.gr2> --mesh <name> --part <part.gr2> --out <out.gr2> [--scale 0.01] [--move x y z]   # a rigid mesh (a hat, a prop) replaced by another
+venv/bin/python -I tests/test_reduce_mesh.py       # reduce_mesh: a flat grid keeps its outline, a seam its two sides, a bend of another pose
+venv/bin/python -I tools/reduce_mesh.py --model <model.gr2> --mesh <name> --triangles <n> --out <out.gr2>   # fewer triangles, same vertices and texture
 venv/bin/python -I tests/test_boomerang.py         # boomerang_unit: the centred flat model, the spin that only turns, the hand's clips; boomerang_catch: the catch on a plain rig
 venv/bin/python -I tools/boomerang_unit.py --src <the unit's uncompressed files> --out <dir> --release <s> --catch <s> [--stop0]
 venv/bin/python -I tools/boomerang_catch.py --src <the same> --out <dir> [--catch <s>] [--length <s>]   # the thrower's reload: he catches it; then boomerang_unit with it as --reload-clip
