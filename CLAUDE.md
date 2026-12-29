@@ -96,6 +96,10 @@ venv/bin/python -I tests/test_swap_rigid_part.py    # swap_rigid_part: the mesh 
 venv/bin/python -I tools/swap_rigid_part.py --model <model.gr2> --mesh <name> --part <part.gr2> --out <out.gr2> [--scale 0.01] [--move x y z]   # a rigid mesh (a hat, a prop) replaced by another
 venv/bin/python -I tests/test_reduce_mesh.py       # reduce_mesh: a flat grid keeps its outline, a seam its two sides, a bend of another pose
 venv/bin/python -I tools/reduce_mesh.py --model <model.gr2> --mesh <name> --triangles <n> --out <out.gr2>   # fewer triangles, same vertices and texture
+venv/bin/python -I tests/test_make_cuban_tents.py  # make_cuban_tents: the order of its steps, refusals, the building steps of the anim file
+venv/bin/python -I tools/make_cuban_tents.py --game <copy> --out <dir> [--only big|houses] [--check]   # the Cuban tents from nothing (about 90 s); --check: the same as the published ones
+venv/bin/python -I tests/test_cart_horse_turn.py   # cart_horse_turn: hooves on the turning ground, both sides mirrored, the clip goes round
+venv/bin/python -I tools/cart_horse_turn.py --game <copy> --out <dir> [--crab 28] [--ahead 1.748]   # the horse's canter while its cart turns
 venv/bin/python -I tests/test_boomerang.py         # boomerang_unit: the centred flat model, the spin that only turns, the hand's clips; boomerang_catch: the catch on a plain rig
 venv/bin/python -I tools/boomerang_unit.py --src <the unit's uncompressed files> --out <dir> --release <s> --catch <s> [--stop0]
 venv/bin/python -I tools/boomerang_catch.py --src <the same> --out <dir> [--catch <s>] [--length <s>]   # the thrower's reload: he catches it; then boomerang_unit with it as --reload-clip

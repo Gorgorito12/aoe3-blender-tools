@@ -21,8 +21,8 @@ import hashlib
 import math
 import os
 import re
-import subprocess
 import sys
+import tempfile
 import xml.etree.ElementTree as ET
 
 import numpy as np
@@ -62,19 +62,22 @@ class Copy:
         out = os.path.join(folder, hashlib.md5(data).hexdigest() + ".gr2")
         if not os.path.exists(out):
             os.makedirs(folder, exist_ok=True)
-            src = out + ".src"
-            with open(src, "wb") as fh:
-                fh.write(data)
-            r = subprocess.run([self.helper, os.path.join(self.game, "granny2.dll"), "recompress",
-                                src, out + ".tmp", "0", "0", "0"], capture_output=True, timeout=120)
-            os.remove(src)
-            if r.returncode:
-                raise OSError(f"{key}: the Granny runtime refused it: {r.stderr.decode('utf-8', 'replace').strip()}")
-            with open(out + ".tmp", "rb") as fh:              # the runtime writes the root type as 0:0
-                done = rm.put_root_type(fh.read(), data[0x34:0x3C])
-            with open(out + ".tmp", "wb") as fh:
-                fh.write(done)
-            os.replace(out + ".tmp", out)
+            # its own folder: the runtime's temporary file has one fixed name, so two at once in one folder break each other
+            with tempfile.TemporaryDirectory(dir=folder) as own:
+                try:
+                    flat = rm.Runtime(self.helper, os.path.join(self.game, "granny2.dll"), own).recompress(data, 0, 0)
+                except rm.Refused as exc:
+                    raise OSError(f"{key}: the Granny runtime refused it: {exc}") from exc
+                flat = rm.put_root_type(flat, data[0x34:0x3C])        # the runtime writes the root type as 0:0
+                done = os.path.join(own, "done.gr2")
+                with open(done, "wb") as fh:
+                    fh.write(flat)
+                try:
+                    os.rename(done, out)
+                except (FileExistsError, PermissionError):    # another program has just written the same one
+                    if not os.path.exists(out):
+                        raise
+            return flat
         with open(out, "rb") as fh:
             return fh.read()
 
