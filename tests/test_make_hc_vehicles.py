@@ -15,7 +15,7 @@ sys.path[:0] = [os.path.join(ROOT, "tools"), os.path.join(ROOT, "aoe3_blender_to
 import hc_vehicle_models as M  # noqa: E402
 import hc_vehicle_paint as P  # noqa: E402
 import make_hc_vehicles as V  # noqa: E402
-from aoe3game import gr2, gr2_anim as ga, gr2_scene  # noqa: E402
+from aoe3game import ddt, gr2, gr2_anim as ga, gr2_scene  # noqa: E402
 
 
 UPRIGHT = ("side", "side_low", "side_high", "end", "dash", "ves_low", "ves_high", "front_low", "front_high", "clear_side", "gable", "back", "front", "panel", "glass", "rail", "lamp")
@@ -185,6 +185,7 @@ def people(game):
         copy = hc_scene.Copy(game, cache)
         files = M.coachman(copy)
         horse = copy.expanded(M.STOCK_HORSE + ".gr2")
+        shine = ddt.decode(copy.art.read("units\\trade\\stagecoach_horse_b.ddt"))
     man = files[M.COACHMAN + ".gr2"]
     rig = ga.Rig.of(gr2.load(man).root())
     assert count(man, "whip") <= 92 and [b for b in rig.names if "whip" in b] == [b for b, _along in M.WHIP_BONES]
@@ -202,6 +203,10 @@ def people(game):
             starts = M.CRACKS["standing" if "standing" in name else "seated"]
             inside = np.array([any(c < t < c + M.CRACK for c in starts) for t in np.linspace(0, long, len(off))])
             assert all(off[4 * c:4 * c + 9].any() for c in starts) and not (off & ~inside).any(), name
+    dull = M.dull_shine(shine)                              # a coat without shine, buckles with a little, the same relief
+    assert np.median(dull[..., 0]) == 0 and 20 < dull[..., 0].max() <= M.DULL[2] and np.array_equal(dull[..., 1:], np.asarray(shine)[..., 1:])
+    paths = [t.get("FromFileName") for t in gr2.load(M.with_bump(horse, "own_b.ddt")).root().get("Textures")]
+    assert "own_b.ddt" in paths and not any(p.lower().endswith("horse_b.ddt") for p in paths), paths
     reined = M.horse_with_reins(horse)
     a, b = (ga.Rig.of(gr2.load(d).root()) for d in (horse, reined))
     assert count(reined, "reins") <= 16 and a.names == b.names and np.array_equal(a.rest_worlds(), b.rest_worlds())

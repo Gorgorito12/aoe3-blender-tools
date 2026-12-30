@@ -245,7 +245,9 @@ drive and folders before it are ignored).
 - **A saved city keeps the props it had on.** They come back even when the building's list no longer offers them, and hang from
   the bones of the same names in the new model. Name new bones apart, and keep the old names far below the ground.
 - **The shine of a roof is the red channel of its bump map** (`specpower16`, any `bumpspec_mask` effect). On a flat roof that
-  faces the sun about 70 is already white: slate wants near 20, a metal dome near 60, gold 120.
+  faces the sun about 70 is already white: slate wants near 20, a metal dome near 60, gold 120. A unit's own map is made for
+  the light of a match: the stagecoach's horse (coat 24, buckles 140) has a white stripe down its neck in a city, and none with
+  the coat at 0 and the buckles at 45 (`make_hc_vehicles.py`).
 - **A person can stand guard:** an anim file with a unit's model, its hat and its weapon as attachments and one idle clip
   works as a prop. A city shows no player colour, so the uniform needs a texture without that alpha.
 - **The cards cover the bottom of the picture during a match**, and the Customize screen its bottom half: a

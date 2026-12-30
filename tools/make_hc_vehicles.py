@@ -201,8 +201,8 @@ def tram_horse():
         v.quad("bench", (s * .74, -3.4 * s, Z + .2), (s * .74, 3.4 * s, Z + .2), (s * .8, 3.4 * s, Z + .82), (s * .8, -3.4 * s, Z + .82), v=(.3, .75))
     # the passengers are the game's own townspeople, sitting as its old man on a barrel does: his soles are .68 over his feet's bone
     # each as far from the back of the bench as his coat or her skirt needs, or a corner of it comes out at the other side
-    for i, (x, y) in enumerate(((.42, -2.6), (.53, -.9), (.54, 1.7), (-.48, -1.9), (-.42, .2), (-.62, 2.5))):
-        v.bone(f"bone_attach_passenger_{i + 1}", (x, y, Z + .2 - .68), 90 if x > 0 else -90)
+    for i, (x, y) in {1: (.42, -2.6), 2: (.53, -.9), 4: (-.48, -1.9), 6: (-.62, 2.5)}.items():
+        v.bone(f"bone_attach_passenger_{i}", (x, y, Z + .2 - .68), 90 if x > 0 else -90)
     v.bone("bone_attach_driver", (0, -4.2, F))
     v.bone("bone_attach_horse_a", (-.95, -8.1, 0))
     v.bone("bone_attach_horse_b", (.95, -8.1, 0))

@@ -32,7 +32,7 @@ REINED, COACHMAN = "western_horse_reins", "western_coachman"
 _TOWN = "homecity\\homecity_units\\"
 SEATED = {"drive": "units\\trade\\trade_stagecoach_driver_idle", **{k: "animation_library\\igc\\old_coot\\sitting_" + k for k in ("idle", "talka", "talkb", "talkc")}}
 # the townspeople on the tram's upper deck, by bone: (model, the clip they sit with)
-PASSENGERS = [("upper_class_male", "talka"), ("upper_class_female", "idle"), ("middle_class_male", "talkc"), ("middle_class_female", "talkb"), ("upper_class_male", "idle"), ("middle_class_male", "talkb")]
+PASSENGERS = {1: ("upper_class_male", "talka"), 2: ("upper_class_female", "idle"), 4: ("middle_class_female", "talkb"), 6: ("middle_class_male", "talkb")}
 # those inside the electric tram, by bone; only what shows at the windows is left of them, in this many triangles at most
 RIDERS = [("upper_class_male", "talka"), ("middle_class_female", "talkb"), ("middle_class_male", "talkc"), ("upper_class_female", "idle"), ("upper_class_female", "idle"), ("middle_class_male", "talkb")]
 RIDER, MOTORMAN, SHOWN = "western_rider_", "western_motorman", 160
@@ -690,6 +690,9 @@ def drives(clip, rests, cracks):
 STRAP, FACES = .09, 25                                      # metres wide; degrees that they look up
 LEATHER = ((.566, .746), (.1143, .1436))                    # a strap of the harness in the horse's texture: along it and across it
 STOCK_HORSE = "units\\trade\\trade_stagecoach_horse"
+# The horse's own shine (the red of its bump map) is made for the light of a match. Under a city's sun its coat, 24 of 255, looks like
+# metal: here the coat has none, the leather hardly any and the buckles a third.
+HORSE_BUMP, DULL = "western_horse_b", (35, .45, 45)         # taken off, what is left of the rest, and the most there is
 # (right of the middle, up, ahead) in the file's units; the bones beside it, whose shares make 255; how much it looks up there; and whether
 # the piece from there on has its inner side too: along the neck, which hides it, it has not
 HORSE_REIN = [((.155, 2.141, 1.345), (("Head", 255),), 7, False), ((.203, 2.116, 1.156), (("Head", 219), ("Neck Upper", 36)), 7, False),
@@ -733,6 +736,27 @@ def _straps(paths, width, up=None, inner=None):
     if gr2_parts.face_normals_ok(P, N, T) < .99:
         raise RuntimeError("a strap is inside out")
     return P, N, D, uv, T, at
+
+
+def dull_shine(bump):
+    """The horse's bump map (H x W x 4, as the game packs it) with the shine of a real coat."""
+    off, share, most = DULL
+    out = np.array(bump)
+    out[..., 0] = np.clip((out[..., 0].astype(float) - off) * share, 0, most).round()
+    return out
+
+
+def with_bump(model, path):
+    """A model with every bump map changed for that one."""
+    from aoe3game import gr2_edit
+    doc = gr2.load(model)
+    root = gr2_edit.copy_tree(doc)
+    found = [t for t in root.values["Textures"] if t.values["FromFileName"].lower().endswith("_b.ddt")]
+    if not found:
+        raise ValueError("the horse's model has no bump map")
+    for t in found:
+        t.values["FromFileName"] = path
+    return gr2_parts.gr2_write_serialize(root, doc)
 
 
 def horse_with_reins(model):
@@ -804,7 +828,7 @@ def write(sheets, out, art, game):
     import hc_scene
     with tempfile.TemporaryDirectory(prefix="hcv_") as cache:
         copy = hc_scene.Copy(game, cache)
-        for who, how in dict.fromkeys(PASSENGERS):
+        for who, how in dict.fromkeys(PASSENGERS.values()):
             name = f"western_{who}_{how}"
             save(name + ".gr2", bound_clip(name, copy.expanded(f"{_TOWN}{who}\\{who}.gr2"), copy.expanded(SEATED[how] + ".gr2")))
         driving = coachman(copy)
@@ -817,13 +841,15 @@ def write(sheets, out, art, game):
         stands = [driving[COACHMAN + k] for k in ("_standing.gr2", "_standing_whip.gr2")]
         people = [("tram_electric", f"{RIDER}{i + 1}", *seat(*q), f"bone_attach_rider_{i + 1}", SHOWN, None) for i, q in enumerate(RIDERS)]
         people += [("tram_electric", MOTORMAN, man, stands[:1], "bone_attach_motorman", SHOWN, None)]
-        people += [("tram_horse", f"western_passenger_{i + 1}", *seat(*q), f"bone_attach_passenger_{i + 1}", ABOARD, None) for i, q in enumerate(PASSENGERS)]
+        people += [("tram_horse", f"western_passenger_{i}", *seat(*q), f"bone_attach_passenger_{i}", ABOARD, None) for i, q in PASSENGERS.items()]
         people += [("tram_horse", TRAM_COACHMAN, man, stands, "bone_attach_driver", ABOARD, driving[COACHMAN + ".gr2"])]
         for tram, f, key, clips, bone, count, into in people:
             data, before, left = rider(copy, key, clips, tram, bone, holes[tram], count, into, [(0, 1), (CRACKS["standing"][0], CRACK)] if into else None)
             save(f + ".gr2", data)
             print(f"{f}: {left} triangles of {before}")
-        horse = copy.expanded(STOCK_HORSE + ".gr2")
+        shine = dull_shine(ddt.decode(copy.art.read("units\\trade\\stagecoach_horse_b.ddt")))
+        save(HORSE_BUMP + ".ddt", ddt.write_normal_map(shine, mips=True))
+        horse = with_bump(copy.expanded(STOCK_HORSE + ".gr2"), f"{art}\\{HORSE_BUMP}.ddt")
         save(REINED + ".gr2", horse_with_reins(horse))
     for name in V.VEHICLES:
         v = name
@@ -842,8 +868,8 @@ def write(sheets, out, art, game):
     he = f"{art}\\{COACHMAN}"
     for name, body, rests, cracks in ((COACHMAN, he, "_drive", "_whip"), (COACHMAN + "_standing", f"{art}\\{TRAM_COACHMAN}", "_standing", "_standing_whip")):
         save(name + ".xml", attached(name, body, [(k, drives(k, he + rests, he + cracks)) for k, _c in always("")]))
-    for i, (who, how) in enumerate(PASSENGERS):
-        f = f"western_passenger_{i + 1}"
+    for i, (who, how) in PASSENGERS.items():
+        f = f"western_passenger_{i}"
         save(f + ".xml", attached(f, f"{art}\\{f}", always(f"{art}\\western_{who}_{how}")))
     for i, (who, how) in enumerate(RIDERS):
         save(f"{RIDER}{i + 1}.xml", attached(f"{RIDER}{i + 1}", f"{art}\\{RIDER}{i + 1}", always(f"{art}\\western_{who}_{how}")))
