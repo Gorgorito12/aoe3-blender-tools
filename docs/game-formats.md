@@ -251,6 +251,55 @@ drive and folders before it are ignored).
 - **The cards cover the bottom of the picture during a match**, and the Customize screen its bottom half: a
   building's camera has to look below it.
 
+### Units of a home city that a script moves (`tools/make_hc_vehicles.py`)
+
+**In game** (2026-12-29, trams and carriages in a mod's home city):
+
+- **A city has one script, and it can command any unit.** `<xsai>` in `data\homecity<civ>.xml` names it, and a loose
+  `data\homecity\<name>.xs` is read. It commands the units it makes with `hcUnitCreateUsingPos` from then on.
+- **Moved by orders, a vehicle looks wrong.** `hcUnitMoveToPos` goes straight to its point and turns at once: along a bend that is
+  a row of straight lines, and two units that follow each other slide sideways. What looks right is a clip that carries the
+  vehicle along the street, bend, pole and wheels included (`travel` in `tools/hc_vehicle_models.py`). The unit is made at 0, 0, 0
+  looking to 0, 0, 1 and never moves. It is drawn wherever its clip has it, also with 0, 0, 0 out of the picture.
+- **`hcUnitPlayAnim` plays any name that the unit's anim file has** (`Go1`, `Stand1`), and a clip may be a minute long.
+- **What hangs from the unit follows its clips only with `syncanims="1"` in the `<attach>`.** It then plays the clip of the same
+  name in its own file, at its own length: a horse with the trot in `Go1` and a gesture in `Stand1` trots and stands with the
+  vehicle. Without the flag it stays still in its first pose, and nothing says so.
+- **`xsGetTime` stands still in a home city, and `hcUnitSetVisible` empties the unit's queue** (its last argument is `queue`): the
+  unit goes on with the clip it has. So a timetable in the queue is lost as soon as a prop shows or hides its unit. What keeps the
+  time is a unit that only waits: after `hcUnitWait(unit, seconds, false)`, `hcUnitGetActionType(unit)` is 13 until the time is up.
+  A `highFrequency` rule looks at it and starts the next clip (`queue` = false). Each step loses a frame or two, so every vehicle
+  begins its round again by a second such unit, at a moment when it is out of sight.
+- **A clip can take its vehicle out of sight**, under the ground, and bring it back somewhere else: the change of clip is a
+  crossfade of a quarter of a second, so both ends have to be under the ground.
+- **What the scripts' language refuses here:** any `xsArray*` call closes the game; `return(a == b)` with a call or a constant in
+  it does not compile; `cActionIdle` exists only in the units' own scripts. A script that does not compile leaves the city with
+  nobody in it and says nothing on the screen. Lists have to be functions full of `if`, and variables.
+- **A clip plays only on a model whose root has the name of the clip's track group**, without an error. The townspeople's root is
+  `bone_master`; the seated and riding clips are for `Bip01`. Renaming the group makes the figure disappear; writing the clip
+  again on the townsperson's skeleton works (`bound_clip` in `tools/hc_vehicle_models.py`).
+- **Hang a townsperson by its root: `<attach a="..." frombone="" tobone="...">`.** It then sits where the bone is and looks where the
+  bone looks. By `frombone="Bip01"` a model that this repo wrote sits a quarter of a turn to the side, because the turn that `Bip01`
+  has in its own skeleton is not taken off; the game's own `upper_class_male`, with the same skeleton, does not (seen in the game;
+  the reason is not known).
+- **A `Unit` prop** (`<type>Unit</type>` in `homecityprops.xml`, and the unit `<locked/>` in `homecityprotounits.xml`) makes its unit
+  when the player turns it on. `hcGetNumberUnitsWithAI("<its script>")` tells the city's script.
+- **An `<anim>` with several clips and their weights** (`<assetreference type="GrannyAnim">` with `<file>` and `<weight>`, one after
+  another) plays one of them. In what hangs from a unit by `syncanims="1"` it is drawn **once, when the unit's own clip begins**, and
+  repeated until that one ends (seen with two clips of the same weight: in a stretch of street the second never came). So a gesture
+  that has to be seen now and then goes inside the clip, at a second of its own (`ROUND` and `CRACKS` in `tools/hc_vehicle_models.py`).
+- **An anim file needs Windows line endings.** With `\n` alone, the name that a line break follows (`<component>name`, `<anim>Go1`)
+  takes the break in: the figure is not drawn, and nothing says so. A horse of the trams was lost that way.
+- **Units of a home city do not avoid each other:** what must not collide needs a timetable. The townspeople cross the vehicles
+  unless the city's script moves them. It can: `hcGetNumberUnitsWithAI("citizen")`, `hcGetUnitWithAI("citizen", i)` and
+  `hcUnitGetPosition` give who is where, and `hcUnitMoveToPos` sends them to a side of the lane, after which their own script goes on.
+  Where a vehicle is, the script has to know by the clock, because a unit moved by its clip never leaves 0, 0, 0. Leave alone the
+  units whose queue ends in a flag or in a freed place (performers, `vendor`, `preacher`, `thug`, `nicelady`): an order with `queue`
+  = false throws that away. Move their places instead: the bones of the ground's model that `<waypoint>` marks `<performancearea>`
+  or `<vendorarea>`.
+- **`hcUnitMoveToPos` keeps its unit on the walkable mesh:** one made below the ground comes up to it, and it goes round what is in
+  the way. So a unit that walks cannot serve as a clock; one that waits can.
+
 ### Moving a home city's models (`tools/hc_move.py`)
 
 **In game** (2026-11-17, a mod's home city of 32 models and the one that shares four of them,
