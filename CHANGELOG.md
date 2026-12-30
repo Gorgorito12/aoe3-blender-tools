@@ -11,6 +11,8 @@ three together).
   the game's own people, 246 to 282 triangles each. The head is cut inside the hat and the hat's ring goes round it, so that no
   hat floats or shows its inside. `--check` says whether they are the published ones. From the command line.
   Test: `tests/test_make_townspeople.py`.
+- `tools/make_hc_vehicles.py`: the trams' passengers and drivers are those figures, with a driver in a uniform and a cap with a
+  peak (his texture is the man's, recoloured). `--townspeople` names the folder of their textures.
 - `tools/make_cuban_tents.py` (`tools/cuban_tents/`): the Cuban tent buildings (stable, barracks, a house in three looks) made
   again from nothing out of a game copy: pictures, grounds, building stage, damaged and collapsing models, `.dmg`, anim files and
   collision boxes. `--check` says whether they are the published ones. From the command line.

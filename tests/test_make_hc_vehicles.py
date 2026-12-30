@@ -15,6 +15,7 @@ sys.path[:0] = [os.path.join(ROOT, "tools"), os.path.join(ROOT, "aoe3_blender_to
 import hc_vehicle_models as M  # noqa: E402
 import hc_vehicle_paint as P  # noqa: E402
 import make_hc_vehicles as V  # noqa: E402
+import make_townspeople as T  # noqa: E402
 from aoe3game import ddt, gr2, gr2_anim as ga, gr2_scene  # noqa: E402
 
 
@@ -183,7 +184,10 @@ def people(game):
     count = lambda data, name: next(len(np.reshape(m["triangles"], (-1, 3))) for m in gr2_mesh.read(data)["meshes"] if m["name"] == name)  # noqa: E731
     with tempfile.TemporaryDirectory() as cache:
         copy = hc_scene.Copy(game, cache)
-        files = M.coachman(copy)
+        files, armed = M.coachman(copy)
+        driver = T.model_file(copy, T.P.figure(copy, "driver")[0], "driver", "homecity\\western", alone=True)
+        child = T.model_file(copy, T.P.figure(copy, T.FILES["sailor_kid"][0])[0], "sailor_kid", "homecity\\western", alone=True)
+        sits = M.bound_clip("child", child, copy.expanded(M.SEATED["talkb"] + ".gr2"), kneels=.42)
         horse = copy.expanded(M.STOCK_HORSE + ".gr2")
         shine = ddt.decode(copy.art.read("units\\trade\\stagecoach_horse_b.ddt"))
     man = files[M.COACHMAN + ".gr2"]
@@ -203,6 +207,13 @@ def people(game):
             starts = M.CRACKS["standing" if "standing" in name else "seated"]
             inside = np.array([any(c < t < c + M.CRACK for c in starts) for t in np.linspace(0, long, len(off))])
             assert all(off[4 * c:4 * c + 9].any() for c in starts) and not (off & ~inside).any(), name
+    dressed = armed(driver)                                 # the tram's driver has the same whip in the same hand
+    whip = lambda data: next(m for m in gr2_mesh.read(data)["meshes"] if m["name"] == "whip")  # noqa: E731
+    assert np.allclose(whip(dressed)["positions"], whip(man)["positions"], atol=1e-3) and len(gr2_mesh.read(dressed)["meshes"]) == 2
+    small = ga.Rig.of(gr2.load(child).root())               # a child sits with the bones of a child
+    long = lambda q: [np.linalg.norm(q[k][:3, 3] - q[p][:3, 3]) for k, p in enumerate(small.parents) if p > 0]  # noqa: E731
+    clip = ga.Animation.load(sits)
+    assert all(np.allclose(long(small.pose(clip, t)), long(small.rest_worlds()), atol=1e-2) for t in (0, clip.duration / 2))
     dull = M.dull_shine(shine)                              # a coat without shine, buckles with a little, the same relief
     assert np.median(dull[..., 0]) == 0 and 20 < dull[..., 0].max() <= M.DULL[2] and np.array_equal(dull[..., 1:], np.asarray(shine)[..., 1:])
     paths = [t.get("FromFileName") for t in gr2.load(M.with_bump(horse, "own_b.ddt")).root().get("Textures")]

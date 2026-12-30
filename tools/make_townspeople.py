@@ -38,6 +38,8 @@ FILES = {"gentleman": ("man", P.UPPER_MAN, "upper class Male"), "coldstream": ("
          "scholar": ("scholar", P.TECH_MAN, "middle class Male"), "sailor_kid": ("kid", P.CHILD, "peasant class Child Male"),
          "lady": ("lady", P.LADY, "middle class Female"), "workman": ("worker", P.PREACHER, "middle_class_preacher"),
          **{"carry_" + k: ("worker", CARRIER + f"peasant_class_male_{k}.gr2", "peasant class Male") for k in LOADS}}
+# those who are only seen aboard a vehicle (hc_vehicle_models.py): they have no anim file of their own
+ABOARD = {"lady_green": FILES["lady"], "gentleman_seated": FILES["gentleman"], "driver": ("driver", P.UPPER_MAN, "upper class Male")}
 
 TWO = "animation_library\\homecity\\2_leg_"
 BOY = "animation_library\\homecity\\peasant_class_child_male\\peasant_class_child_male_"
@@ -128,9 +130,10 @@ def drop(root, mesh):
     model.values["MeshBindings"] = [x for x in model.values["MeshBindings"] if x.values["Mesh"] is not mesh]
 
 
-def model_file(copy, f, name, art):
-    """The .gr2: the base model with the figure in the place of its body. What else the base has (a load, the books) stays."""
-    _figure, key, old = FILES[name]
+def model_file(copy, f, name, art, alone=False):
+    """The .gr2: the base model with the figure in the place of its body. What else the base has (a load, the books) stays. alone:
+    for one who sits in a vehicle, with nothing else."""
+    _figure, key, old = {**FILES, **ABOARD}[name]
     data = copy.expanded(key)
     rest = {b["name"]: np.asarray(b["world"]) for b in gr2_skin.skeletons(gr2.load(data).root())[0]["bones"]}
     # a copy of the base whose first mesh is the body, with the new texture and the game's own map without shine
@@ -149,9 +152,43 @@ def model_file(copy, f, name, art):
     doc = gr2.load(out)
     r = gr2_edit.copy_tree(doc)
     for m in list(r.values["Meshes"]):
-        if m.values["Name"] == old or (name == "workman" and "book" in m.values["Name"]):     # the preacher's book
+        if m.values["Name"] == old or (alone or name == "workman") and m.values["Name"] != f"western_{name}":      # the preacher's book
             drop(r, m)
     return gr2_parts.gr2_write_serialize(r, doc)
+
+
+def mended(sheet):
+    """The man's texture for when he sits with an arm raised: the black hole that is painted under his arm, which the arm covers on
+    foot, filled in each row with the cloth beside it. RGB, 128 x 128."""
+    a = np.asarray(sheet, float).copy()
+    for row in range(6, 33):
+        dark = np.flatnonzero(a[row, 94:110].max(-1) < 66) + 94
+        if len(dark):
+            fine = np.setdiff1d(np.arange(92, 112), np.r_[dark, dark - 1, dark + 1])
+            for c in range(3):
+                a[row, dark[0] - 1:dark[-1] + 2, c] = np.interp(np.arange(dark[0] - 1, dark[-1] + 2), fine, a[row, fine, c])
+    return a
+
+
+def livery(sheet):
+    """The driver's texture, from the man's: the same cloth and folds in the dark blue of a uniform, with brass buttons. RGB, 128 x 128."""
+    a = np.asarray(sheet, float).copy()
+    y, x = np.mgrid[0:128, 0:128]
+    light, grey = a @ (.3, .59, .11), np.ptp(a, axis=-1) < 30
+    face = (x < 48) & (y >= 8) & (y < 44) & ~grey
+    skin = face | (x >= 100) & (y >= 104)
+    shoes = (x < 22) & (y >= 94)
+    front = (x >= 68) & (x < 88) & (y >= 14) & (y < 56)
+    cloth = ~skin & ~shoes & ~((y < 9) & (x >= 72) & (x < 88) & (light > 150) & grey)                   # the white of a collar, no more
+    trousers = (x >= 42) & (x < 88) & (y >= 69)
+    for part, dye in ((~front & ~trousers, (44, 50, 70)), (front, (40, 45, 62)), (trousers, (38, 41, 52))):
+        part = part & cloth
+        level = np.clip(light / np.median(light[part & (light > 40)]), .3, 1.5) ** .8                  # each cloth by its own light
+        a[part] = (level[..., None] * dye)[part]
+    for row in range(26, 56, 7):
+        a[row:row + 2, 81:83] = (206, 164, 74)
+        a[row + 2, 81:83] = (96, 70, 30)
+    return np.clip(a, 0, 255)
 
 
 def make(copy, out, art, textures=None):

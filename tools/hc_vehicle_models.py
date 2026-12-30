@@ -4,8 +4,8 @@
 A vehicle is one unit. What the horses pull bends: the tram's pole (`bone_team`) and the brougham's front carriage (`bone_front`)
 turn about their own bone, with the horses on them. A home city's script can only send a unit straight from point to point, which
 shows, so the vehicles go along a street in clips of their own, written by `travel` from the place of the vehicle at each
-moment, which belongs to each city. The horses, the coachmen and the passengers are the game's own models with its own clips, named by
-the anim files; the horses get reins and the coachman a whip."""
+moment, which belongs to each city. The horses and the carriages' coachman are the game's own models with its own clips, named by the
+anim files; the horses get reins and the coachman a whip. The trams' drivers and passengers are the figures of make_townspeople.py."""
 import math
 import os
 import sys
@@ -19,7 +19,7 @@ sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "aoe3_blender_tools")]
 import hc_hidden
 import make_hc_vehicles as V
 import reduce_mesh
-from aoe3game import ddt, gr2, gr2_anim as ga, gr2_parts, gr2_scene, gr2_skin
+from aoe3game import ddt, gr2, gr2_anim as ga, gr2_mesh, gr2_parts, gr2_scene, gr2_skin
 from aoe3game.gr2_types import schema
 from aoe3game.gr2_write import STOCK_BASIS, W
 
@@ -31,10 +31,11 @@ RELIEF = 3.5                                                # how deep the bump 
 REINED, COACHMAN = "western_horse_reins", "western_coachman"
 _TOWN = "homecity\\homecity_units\\"
 SEATED = {"drive": "units\\trade\\trade_stagecoach_driver_idle", **{k: "animation_library\\igc\\old_coot\\sitting_" + k for k in ("idle", "talka", "talkb", "talkc")}}
-# the townspeople on the tram's upper deck, by bone: (model, the clip they sit with)
-PASSENGERS = {1: ("upper_class_male", "talka"), 2: ("upper_class_female", "idle"), 4: ("middle_class_female", "talkb"), 6: ("middle_class_male", "talkb")}
+# the townspeople of make_townspeople.py on the tram's upper deck, by bone: (figure, the clip they sit with)
+PASSENGERS = {1: ("gentleman_seated", "talka"), 2: ("lady", "idle"), 4: ("workman", "talkb"), 6: ("lady_green", "talkb")}
 # those inside the electric tram, by bone; only what shows at the windows is left of them, in this many triangles at most
-RIDERS = [("upper_class_male", "talka"), ("middle_class_female", "talkb"), ("middle_class_male", "talkc"), ("upper_class_female", "idle"), ("upper_class_female", "idle"), ("middle_class_male", "talkb")]
+RIDERS = [("gentleman_seated", "talka"), ("lady_green", "talkb"), ("workman", "talkc"), ("lady", "idle"), ("scholar", "idle"), ("sailor_kid", "talkb")]
+SAME_BONES = {"lady_green": "lady", "gentleman_seated": "gentleman"}                         # who sits with whose clips
 RIDER, MOTORMAN, SHOWN = "western_rider_", "western_motorman", 160
 # the people of the horse tram, seen whole from every side: at 185 their sleeves and hands begin to look wrong
 ABOARD, TRAM_COACHMAN = 200, COACHMAN + "_tram"
@@ -281,12 +282,25 @@ def anim_file(name, art, data, swap=None, clips=None):
     return out + "</animfile>\n"
 
 
-def bound_clip(name, model, data):
+def bound_clip(name, model, data, kneels=None):
     """A clip put on another model's skeleton. The game plays only the track group named after the model, and the seated clips are
-    for figures named Bip01 while the townspeople are named bone_master (aoe3game/gr2_retarget.py)."""
+    for figures named Bip01 while the townspeople are named bone_master (aoe3game/gr2_retarget.py). kneels: metres that a child
+    is over the seat, to look out of the window; he keeps the length of his bones and only turns them as the clip does."""
     rig, anim = ga.Rig.of(gr2.load(model).root()), ga.Animation.load(data)
     times = np.linspace(0, anim.duration, max(2, round(anim.duration * FPS) + 1))
     poses = [rig.pose(anim, t) for t in times]
+    if kneels is not None:
+        axes, metre = gr2_skin.basis_matrix(*gr2_mesh.read(model)["basis"])
+        for p in poses:
+            turns = _locals(rig.parents, p)
+            up = np.linalg.solve(p[0][:3, :3], axes.T @ (0, 0, kneels / metre))
+            for k, parent in enumerate(rig.parents):
+                if parent > 0:
+                    turns[k] = np.vstack([np.c_[turns[k][:3, :3], ga.frame(*rig.rest[k])[:3, 3]], (0, 0, 0, 1)])
+                elif parent == 0:
+                    turns[k] = turns[k].copy()
+                    turns[k][:3, 3] += up
+                p[k] = turns[k] if parent < 0 else p[parent] @ turns[k]
     tracks = []
     for k, (b, parent) in enumerate(zip(rig.names, rig.parents)):
         pq = [ga.split(p[k] if parent < 0 else np.linalg.inv(p[parent]) @ p[k]) for p in poses]
@@ -629,29 +643,32 @@ class Coachman:
 
 
 def coachman(copy):
-    """{file: bytes}: the coachman with his whip and his clips, two seated and two on his feet, from the game's files. *_whip: with the cracks."""
+    """{file: bytes}: the coachman with his whip and his clips, two seated and two on his feet, from the game's files (*_whip: with the
+    cracks); and what gives another figure with his bones the same whip."""
     cav, riders = "animation_library\\cavalry\\", "units\\cavalry\\oprichnik\\oprichnik_1age_rider.gr2"
     stroke = copy.expanded(cav + "rider_attack_whip_a.gr2")
     rider = ga.Rig.of(gr2.load(copy.expanded(riders)).root())
     held = rider.by_name(rider.pose(ga.Animation.load(stroke), 0))
     man, whip = copy.expanded(_TOWN + "upper_class_male\\upper_class_male.gr2"), copy.expanded(_TOWN + "russian_cops\\russian_cop_1_whip.gr2")
-    model = with_whip(man, whip, np.linalg.inv(held["bip01 r hand"]) @ held["bip01 prop1"])
+    grip = np.linalg.inv(held["bip01 r hand"]) @ held["bip01 prop1"]
+    model = with_whip(man, whip, grip)
     out = {COACHMAN + ".gr2": model}
     for name, stands in ((COACHMAN + "_drive", None), (COACHMAN + "_standing", copy.expanded("animation_library\\homecity\\2_leg_idle\\human_idle_homecity_male_a.gr2"))):
         he = Coachman(model, copy.expanded(SEATED["drive"] + ".gr2"), stroke, stands)
         crack = COACHMAN + ("_standing_whip" if stands else "_whip")
         out.update({name + ".gr2": he.clip(name), crack + ".gr2": he.clip(crack, True)})
-    return out
+    return out, lambda other: with_whip(other, whip, grip)
 
 
-def rider(copy, key, clips, name, bone, holes, count, into=None, spans=None, moments=16):
-    """The game's figure `key` as it rides at a bone of a vehicle: without the triangles that nobody sees there in any moment of its
-    clips, or that would come through the wall, and the rest made fewer, its head and its hands left as they are. holes: the alpha of
-    the vehicle's texture. into: the file to cut, when the figure has got something more there, as the coachman his whip. spans: (first second, seconds) to look at in each clip, all of it if not given. (bytes, triangles before, triangles after)"""
+def rider(data, clips, name, bone, holes, count, spans=None, moments=16):
+    """A figure (its file) as it rides at a bone of a vehicle: without the triangles that nobody sees there in any moment of its
+    clips, or that would come through the wall, and the rest made fewer, its head, its hat and its hands left as they are. holes: the alpha
+    of the vehicle's texture. spans: (first second, seconds) to look at in each clip, all of it if not given. The whip of a coachman is
+    left as it is. (bytes, triangles before, triangles after)"""
     v = V.VEHICLES[name]()
     p, uv, tri, _bone, _part = v.mesh()
-    model, data = copy.model(key), into or copy.expanded(key)
-    q, root = model["meshes"][0], gr2.load(copy.expanded(key)).root()
+    model, root = gr2_mesh.read(data), gr2.load(data).root()
+    q = next(m for m in model["meshes"] if m["name"] != "whip")
     rig, anims, skeleton = ga.Rig.of(root), [ga.Animation.load(c) for c in clips], gr2_skin.skeletons(root)[0]
     axes, metre = gr2_skin.basis_matrix(*model["basis"])
     a = math.radians(v.turns.get(bone, 0.0))
@@ -666,7 +683,7 @@ def rider(copy, key, clips, name, bone, holes, count, into=None, spans=None, mom
     if loose.sum() < 12:
         mask &= ~loose
     weights, bones = np.asarray(q["vertex_weights4"], float), np.asarray(q["vertex_bones4"])
-    fine = [i for i, b in enumerate(q["skin_names"]) if any(k in b.lower() for k in ("head", "hand", "finger"))]
+    fine = [i for i, b in enumerate(q["skin_names"]) if any(k in b.lower() for k in ("head", "hand", "finger", "ponytail"))]
     share = (weights * np.isin(bones, fine)).sum(1) > .5 * weights.sum(1)
     if name == "tram_electric":                             # a skirt that hardly comes over the floor is a loose rag; a hand is not
         top = corners[..., 2].max((0, 2))
@@ -805,8 +822,8 @@ def with_reins(name, data, horse):
     return with_mesh(data, "reins", P, N, D, uv, T, on, dict(zip(rig.names, rig.rest_worlds())), horse), len(T)
 
 
-def write(sheets, out, art, game):
-    """All the files, into out (which stands for the folder art below the game's art)."""
+def write(sheets, out, art, game, textures=None):
+    """All the files, into out (which stands for the folder art below the game's art). textures: a folder with the townspeople's."""
     os.makedirs(out, exist_ok=True)
 
     def save(f, data):
@@ -826,25 +843,38 @@ def write(sheets, out, art, game):
     import tempfile
 
     import hc_scene
+    import make_townspeople as town
+    if textures:
+        for who in dict.fromkeys(who for who, _how in [*PASSENGERS.values(), *RIDERS] if who != "gentleman_seated"):
+            with open(os.path.join(textures, f"western_{who}.ddt"), "rb") as fh:
+                save(f"western_{who}.ddt", fh.read())
+        with open(os.path.join(textures, "western_gentleman.ddt"), "rb") as fh:
+            man = town.mended(np.asarray(ddt.decode(fh.read()))[..., :3])
+        for who, sheet in (("gentleman_seated", man), ("driver", town.livery(man))):
+            save(f"western_{who}.ddt", ddt.write_dxt(np.dstack([sheet.round(), np.full((128, 128), 255)]).astype(np.uint8), ddt.DXT1, refine=True))
     with tempfile.TemporaryDirectory(prefix="hcv_") as cache:
         copy = hc_scene.Copy(game, cache)
-        for who, how in dict.fromkeys(PASSENGERS.values()):
+        every = [*PASSENGERS.values(), *RIDERS]
+        figures = {who: town.model_file(copy, town.P.figure(copy, town.ABOARD.get(who, town.FILES.get(who))[0])[0], who, art, alone=True)
+                   for who in dict.fromkeys(["driver", *(SAME_BONES.get(who, who) for who, _how in every), *(who for who, _how in every)])}
+        sitting = {}
+        for who, how in dict.fromkeys((SAME_BONES.get(who, who), how) for who, how in every):
             name = f"western_{who}_{how}"
-            save(name + ".gr2", bound_clip(name, copy.expanded(f"{_TOWN}{who}\\{who}.gr2"), copy.expanded(SEATED[how] + ".gr2")))
-        driving = coachman(copy)
+            sitting[who, how] = bound_clip(name, figures[who], copy.expanded(SEATED[how] + ".gr2"), kneels=.42 if who == "sailor_kid" else None)
+            save(name + ".gr2", sitting[who, how])
+        driving, armed = coachman(copy)
         for f, data in driving.items():
             save(f, data)
-        man = f"{_TOWN}upper_class_male\\upper_class_male.gr2"
-        save(MOTORMAN + "_drive.gr2", bound_clip(MOTORMAN + "_drive", copy.expanded(man), driving[COACHMAN + "_standing.gr2"]))
+        save(MOTORMAN + "_drive.gr2", bound_clip(MOTORMAN + "_drive", figures["driver"], driving[COACHMAN + "_standing.gr2"]))
         holes = {t: np.asarray(Image.open(os.path.join(sheets, t + ".png")).convert("RGBA"))[..., 3] for t in ("tram_electric", "tram_horse")}
-        seat = lambda who, how: (f"{_TOWN}{who}\\{who}.gr2", [copy.expanded(SEATED[how] + ".gr2")])
+        seat = lambda who, how: (figures[who], [sitting[SAME_BONES.get(who, who), how]])
         stands = [driving[COACHMAN + k] for k in ("_standing.gr2", "_standing_whip.gr2")]
-        people = [("tram_electric", f"{RIDER}{i + 1}", *seat(*q), f"bone_attach_rider_{i + 1}", SHOWN, None) for i, q in enumerate(RIDERS)]
-        people += [("tram_electric", MOTORMAN, man, stands[:1], "bone_attach_motorman", SHOWN, None)]
-        people += [("tram_horse", f"western_passenger_{i}", *seat(*q), f"bone_attach_passenger_{i}", ABOARD, None) for i, q in PASSENGERS.items()]
-        people += [("tram_horse", TRAM_COACHMAN, man, stands, "bone_attach_driver", ABOARD, driving[COACHMAN + ".gr2"])]
-        for tram, f, key, clips, bone, count, into in people:
-            data, before, left = rider(copy, key, clips, tram, bone, holes[tram], count, into, [(0, 1), (CRACKS["standing"][0], CRACK)] if into else None)
+        people = [("tram_electric", f"{RIDER}{i + 1}", *seat(*q), f"bone_attach_rider_{i + 1}", SHOWN) for i, q in enumerate(RIDERS)]
+        people += [("tram_electric", MOTORMAN, figures["driver"], stands[:1], "bone_attach_motorman", SHOWN)]
+        people += [("tram_horse", f"western_passenger_{i}", *seat(*q), f"bone_attach_passenger_{i}", ABOARD) for i, q in PASSENGERS.items()]
+        people += [("tram_horse", TRAM_COACHMAN, armed(figures["driver"]), stands, "bone_attach_driver", ABOARD)]
+        for tram, f, body, clips, bone, count in people:
+            data, before, left = rider(body, clips, tram, bone, holes[tram], count, [(0, 1), (CRACKS["standing"][0], CRACK)] if f == TRAM_COACHMAN else None)
             save(f + ".gr2", data)
             print(f"{f}: {left} triangles of {before}")
         shine = dull_shine(ddt.decode(copy.art.read("units\\trade\\stagecoach_horse_b.ddt")))
@@ -870,7 +900,7 @@ def write(sheets, out, art, game):
         save(name + ".xml", attached(name, body, [(k, drives(k, he + rests, he + cracks)) for k, _c in always("")]))
     for i, (who, how) in PASSENGERS.items():
         f = f"western_passenger_{i}"
-        save(f + ".xml", attached(f, f"{art}\\{f}", always(f"{art}\\western_{who}_{how}")))
+        save(f + ".xml", attached(f, f"{art}\\{f}", always(f"{art}\\western_{SAME_BONES.get(who, who)}_{how}")))
     for i, (who, how) in enumerate(RIDERS):
-        save(f"{RIDER}{i + 1}.xml", attached(f"{RIDER}{i + 1}", f"{art}\\{RIDER}{i + 1}", always(f"{art}\\western_{who}_{how}")))
+        save(f"{RIDER}{i + 1}.xml", attached(f"{RIDER}{i + 1}", f"{art}\\{RIDER}{i + 1}", always(f"{art}\\western_{SAME_BONES.get(who, who)}_{how}")))
     save(MOTORMAN + ".xml", attached(MOTORMAN, f"{art}\\{MOTORMAN}", always(f"{art}\\{MOTORMAN}_drive")))

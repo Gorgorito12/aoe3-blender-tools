@@ -239,8 +239,8 @@ def mortarboard(f, c=(0, .03), n=6):
     return on_head(f, S, U, np.r_[turned_out(S, T, np.array([c[0], c[1], 3.3])), flat, tassel])
 
 
-def flat_cap(f, top, middle, n=6):
-    """top: the height of the head's top; middle: the head's middle (x, y)."""
+def flat_cap(f, top, middle, n=6, cloth=(.40, .50)):
+    """top: the height of the head's top; middle: the head's middle (x, y); cloth: the middle of its cloth in the texture."""
     a = np.arange(n) * 2 * np.pi / n
     A = oval((0, .03), a, .205, .26, 3.24 - .10 * np.sin(a))
     B = oval((0, .05), a, .27, .31, 3.36 - .12 * np.sin(a))
@@ -254,7 +254,7 @@ def flat_cap(f, top, middle, n=6):
     T = np.r_[turned_out(S, T, np.array([middle[0], middle[1], 3.2])), [(m, m + 1, m + 2), (m, m + 2, m + 3), (m, m + 2, m + 1), (m, m + 3, m + 2)]]
     rim = [(.40 + .055 * np.cos(x), .50 + .05 * np.sin(x)) for x in a]
     U = [*rim, *[((u - .4) * .8 + .4, (v - .50) * .8 + .50) for u, v in rim], (.40, .50), (.36, .47), (.44, .47), (.44, .53), (.36, .53)]
-    return on_head(f, S, U, T)
+    return on_head(f, S, np.array(U) + cloth - (.40, .50), T)
 
 
 # ---- the figures
@@ -273,8 +273,8 @@ def under_hat(f, base, c, crown, tilt, gap):
     return keep(f, np.flatnonzero(~hidden[f["T"]].all(1)))
 
 
-def man(copy):
-    """The upper class man without the tails of his coat and with the policeman's head; a homburg."""
+def man_bare(copy):
+    """The upper class man without the tails of his coat and with the policeman's head."""
     f = load(copy, UPPER_MAN)
     S, T = to_scene(f), f["T"]
     u = f["U"][T].mean(1)
@@ -293,8 +293,25 @@ def man(copy):
     T[top] = np.arange(n, n + len(corners)).reshape(-1, 3)
     f = dict(f, P=np.r_[f["P"], f["P"][corners]], U=np.r_[f["U"], np.tile([(.765, .35), (.80, .35), (.78, .42)], (len(top), 1))],
              B=np.r_[f["B"], f["B"][corners]], W=np.r_[f["W"], f["W"][corners]], T=T)
-    f = join(f, policeman_head(copy, f))
+    return join(f, policeman_head(copy, f))
+
+
+def man(copy):
+    """In a homburg."""
+    f = man_bare(copy)
     return join(f, brimmed_hat(f, (0, .035), (.212, .272), (.325, .40), .235, .06, .025, tilt=.19, base=3.245, taper=.80))
+
+
+def driver(copy):
+    """The man in a cap with a peak: he drives a tram."""
+    f = man_bare(copy)
+    head = to_scene(f)[policeman_corners(f)]
+    return join(f, flat_cap(f, head[:, 2].max(), (head.min(0) + head.max(0))[:2] / 2, cloth=(.39, .60)))
+
+
+def policeman_corners(f):
+    S = to_scene(f)
+    return np.unique(f["T"][of_size([c for c in pieces(S, f["T"]) if S[f["T"][c]][..., 2].max() > S[:, 2].max() - .1], 29)])
 
 
 def guard(copy):
@@ -443,6 +460,7 @@ class Hat:
 
 
 HATS = {"man": Hat(man, "brim", 7, 29, "policeman", 18.2, .19, (.46, .60)),
+        "driver": Hat(driver, "cap", 6, 29, "policeman", 17.4, .19, (.39, .60)),
         "guard": Hat(guard, "bearskin", 7, 24, "musketeer", None, .10, (.50, .80)),
         "scholar": Hat(scholar, "board", 6, 29, "policeman", 17.0, .13, (.42, .52), True),
         "kid": Hat(kid, "brim", 6, 34, "boy", 16.2, .17, (.44, .35)),

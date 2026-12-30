@@ -2,10 +2,11 @@
 """Street vehicles for the home cities: a horse tram, an electric tram, a brougham and a hansom cab.
 
     python -I tools/make_hc_vehicles.py --game <game copy> --out <folder> [--art homecity\\western] [--sign "WoL Trams Co."]
+        [--townspeople <folder of their textures>]
 
 Their shapes are here; hc_vehicle_paint.py puts their textures together from pieces of the original game's own, read from the
-copy, and hc_vehicle_models.py writes the files of the game. --out gets sheets\\ (the PNGs) and art\\. The horses, the drivers and
-the passengers are the game's own models, hung from the bones `bone_attach_*`, and are not counted. Metres (a man is 3.4 tall),
+copy, and hc_vehicle_models.py writes the files of the game. --out gets sheets\\ (the PNGs) and art\\. The horses are the game's own
+models and the people aboard the figures of make_townspeople.py, hung from the bones `bone_attach_*`; they are not counted. Metres (a man is 3.4 tall),
 Z up, the front towards -Y, as the game's stagecoach."""
 import argparse
 import math
@@ -199,7 +200,7 @@ def tram_horse():
     for s in (1, -1):
         v.quad("bench", (s * .8, -3.4 * s, Z + .82), (s * .8, 3.4 * s, Z + .82), (0, 3.4 * s, Z + .82), (0, -3.4 * s, Z + .82), v=(.75, 1))
         v.quad("bench", (s * .74, -3.4 * s, Z + .2), (s * .74, 3.4 * s, Z + .2), (s * .8, 3.4 * s, Z + .82), (s * .8, -3.4 * s, Z + .82), v=(.3, .75))
-    # the passengers are the game's own townspeople, sitting as its old man on a barrel does: his soles are .68 over his feet's bone
+    # the passengers sit as its old man on a barrel does: his soles are .68 over his feet's bone
     # each as far from the back of the bench as his coat or her skirt needs, or a corner of it comes out at the other side
     for i, (x, y) in {1: (.42, -2.6), 2: (.53, -.9), 4: (-.48, -1.9), 6: (-.62, 2.5)}.items():
         v.bone(f"bone_attach_passenger_{i}", (x, y, Z + .2 - .68), 90 if x > 0 else -90)
@@ -280,7 +281,7 @@ def tram_electric():
         v.quad("truck", (s * 1.33, -2.75 * s, .28), (s * 1.33, 2.75 * s, .28), (s * 1.33, 2.75 * s, F + .02), (s * 1.33, -2.75 * s, F + .02), both=False)
     for i, (a, b) in enumerate(((1, -1.6), (-1, -1.6), (1, 1.6), (-1, 1.6))):
         v.wheel("wheel", "iron", (a * 1.18, b, .7), .7, f"bone_wheel_0{i + 1}", sides=0, out=a, card_both=False)
-    # the passengers sit half a metre higher than on a seat, to show at the windows, and the driver's top hat has to clear the ceiling
+    # the passengers sit half a metre higher than on a seat, to show at the windows, and the driver's hat has to clear the ceiling
     for i, (x, y) in enumerate(((1.0, -2.95), (-1.0, -1.90), (1.0, -1.01), (-1.0, .04), (1.0, .93), (-1.0, 1.98))):
         v.bone(f"bone_attach_rider_{i + 1}", (x, y + .15, F + .05 - .68 + .5))
     v.bone("bone_attach_motorman", (0, -4.2, F + .05 - .3))
@@ -382,6 +383,7 @@ def main(argv=None):
     ap.add_argument("--game", required=True, help="a copy of the game: its textures are the paint")
     ap.add_argument("--out", required=True)
     ap.add_argument("--art", default="homecity\\western", help="the folder below art that the files name")
+    ap.add_argument("--townspeople", help="a folder with the textures of the people aboard, western_<figure>.ddt (make_townspeople.py)")
     ap.add_argument("--sign", default="WoL Trams Co.", help="the words on the trams' sides")
     a = ap.parse_args(argv)
     if "/steamapps/" in os.path.realpath(a.out).lower().replace("\\", "/") + "/":
@@ -396,7 +398,7 @@ def main(argv=None):
     import hc_vehicle_paint
     sheets = os.path.join(a.out, "sheets")
     hc_vehicle_paint.paint(a.game, sheets, a.sign)
-    hc_vehicle_models.write(sheets, os.path.join(a.out, "art"), a.art, a.game)
+    hc_vehicle_models.write(sheets, os.path.join(a.out, "art"), a.art, a.game, a.townspeople)
 
 
 if __name__ == "__main__":
