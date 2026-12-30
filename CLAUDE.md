@@ -95,6 +95,8 @@ venv/bin/python -I tools/plasencia_wear.py --src <clean textures> --out <dir> [-
 venv/bin/python -I tests/test_swap_rigid_part.py    # swap_rigid_part: the mesh takes the part, the rest stays, skin of one bone, tangents, refusals
 venv/bin/python -I tools/swap_rigid_part.py --model <model.gr2> --mesh <name> --part <part.gr2> --out <out.gr2> [--scale 0.01] [--move x y z]   # a rigid mesh (a hat, a prop) replaced by another
 venv/bin/python -I tests/test_make_hc_vehicles.py [<game copy>]   # the trams and carriages of a home city: size, triangles, units, clips; with a copy, their sheets
+venv/bin/python -I tests/test_make_townspeople.py [<game copy>]   # townspeople: the ring round a head, the cut, the anim files, the comparison; with a copy, every figure
+venv/bin/python -I tools/make_townspeople.py --game <copy> --out <dir> [--textures <dir>] [--check]   # the townspeople of the western home cities (about 30 s); --check: the same as the published ones
 venv/bin/python -I tests/test_hc_hidden.py         # hc_hidden: which triangles of a rider nobody sees
 venv/bin/python -I tests/test_reduce_mesh.py       # reduce_mesh: a flat grid keeps its outline, a seam its two sides, a bend of another pose
 venv/bin/python -I tools/reduce_mesh.py --model <model.gr2> --mesh <name> --triangles <n> --out <out.gr2>   # fewer triangles, same vertices and texture

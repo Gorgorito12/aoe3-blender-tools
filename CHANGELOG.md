@@ -6,6 +6,11 @@ three together).
 
 ## Unreleased
 
+- `tools/make_townspeople.py` (`tools/townspeople_models.py`): six figures for the western home cities (a man, a lady, a scholar, a
+  worker, a child in a sailor suit, a Coldstream guard) and the worker as the three men who carry a shipment, put together from
+  the game's own people, 246 to 282 triangles each. The head is cut inside the hat and the hat's ring goes round it, so that no
+  hat floats or shows its inside. `--check` says whether they are the published ones. From the command line.
+  Test: `tests/test_make_townspeople.py`.
 - `tools/make_cuban_tents.py` (`tools/cuban_tents/`): the Cuban tent buildings (stable, barracks, a house in three looks) made
   again from nothing out of a game copy: pictures, grounds, building stage, damaged and collapsing models, `.dmg`, anim files and
   collision boxes. `--check` says whether they are the published ones. From the command line.
