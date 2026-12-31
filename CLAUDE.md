@@ -92,6 +92,8 @@ venv/bin/python -I tests/test_plasencia.py         # plasencia_unit: the flat ri
 venv/bin/python -I tools/plasencia_unit.py --game <copy> --src <the unit's uncompressed files> --out <dir> [--only pm_die,...] [--moves] [--mule] [--sheet] [--stop0]
 venv/bin/python -I tests/test_plasencia_tow.py     # plasencia_tow, plasencia_wear: planted feet, the sections' meshes, the metal's shine
 venv/bin/python -I tools/plasencia_wear.py --src <clean textures> --out <dir> [--shine 0.5] [--rust 1] [--grime 1] [--damage 1]
+venv/bin/python -I tests/test_muzzle_fx.py         # muzzle_fx: the set read, the tag out, the systems attached in that anim only
+venv/bin/python -I tools/muzzle_fx.py --game <mod> --anim <gun.xml> --shot <anim> --clip <shot.gr2> --folder <art path> --out <folder>   # a shot's flame and smoke attached on the muzzle, so that they follow the barrel
 venv/bin/python -I tests/test_swap_rigid_part.py    # swap_rigid_part: the mesh takes the part, the rest stays, skin of one bone, tangents, refusals
 venv/bin/python -I tools/swap_rigid_part.py --model <model.gr2> --mesh <name> --part <part.gr2> --out <out.gr2> [--scale 0.01] [--move x y z]   # a rigid mesh (a hat, a prop) replaced by another
 venv/bin/python -I tests/test_make_hc_vehicles.py [<game copy>]   # the trams and carriages of a home city: size, triangles, units, clips; with a copy, their sheets
