@@ -4,8 +4,8 @@
 A vehicle is one unit. What the horses pull bends: the tram's pole (`bone_team`) and the brougham's front carriage (`bone_front`)
 turn about their own bone, with the horses on them. A home city's script can only send a unit straight from point to point, which
 shows, so the vehicles go along a street in clips of their own, written by `travel` from the place of the vehicle at each
-moment, which belongs to each city. The horses and the carriages' coachman are the game's own models with its own clips, named by the
-anim files; the horses get reins and the coachman a whip. The trams' drivers and passengers are the figures of make_townspeople.py."""
+moment, which belongs to each city. The horses are the game's own models with its own clips, named by the
+anim files, with reins. The coachmen, the trams' drivers and the passengers are the figures of make_townspeople.py; who drives horses has a whip."""
 import math
 import os
 import sys
@@ -39,6 +39,7 @@ SAME_BONES = {"lady_green": "lady", "gentleman_seated": "gentleman"}            
 RIDER, MOTORMAN, SHOWN = "western_rider_", "western_motorman", 160
 # the people of the horse tram, seen whole from every side: at 185 their sleeves and hands begin to look wrong
 ABOARD, TRAM_COACHMAN = 200, COACHMAN + "_tram"
+ON_BOX = 260                                                # the triangles of a carriage's coachman, all of him in sight
 # what turns: (bone, where it is along the vehicle, the parts it carries)
 HINGE = {"tram_horse": ("bone_team", -4.9, ("traces",)), "brougham": ("bone_front", -1.65, ("front",))}
 GO, STAND = [f"Go{i}" for i in range(1, 25)], [f"Stand{i}" for i in range(1, 25)]        # the names of a street's clips
@@ -663,21 +664,24 @@ def coachman(copy):
 def rider(data, clips, name, bone, holes, count, spans=None, moments=16):
     """A figure (its file) as it rides at a bone of a vehicle: without the triangles that nobody sees there in any moment of its
     clips, or that would come through the wall, and the rest made fewer, its head, its hat and its hands left as they are. holes: the alpha
-    of the vehicle's texture. spans: (first second, seconds) to look at in each clip, all of it if not given. The whip of a coachman is
+    of the vehicle's texture. name, holes: also several, for one who drives any of them. spans: (first second, seconds) to look at in each clip, all of it if not given. The whip of a coachman is
     left as it is. (bytes, triangles before, triangles after)"""
-    v = V.VEHICLES[name]()
-    p, uv, tri, _bone, _part = v.mesh()
+    vehicles = {name: holes} if isinstance(name, str) else dict(zip(name, holes))
     model, root = gr2_mesh.read(data), gr2.load(data).root()
     q = next(m for m in model["meshes"] if m["name"] != "whip")
     rig, anims, skeleton = ga.Rig.of(root), [ga.Animation.load(c) for c in clips], gr2_skin.skeletons(root)[0]
     axes, metre = gr2_skin.basis_matrix(*model["basis"])
-    a = math.radians(v.turns.get(bone, 0.0))
-    turn = np.array([[math.cos(a), math.sin(a), 0], [-math.sin(a), math.cos(a), 0], [0, 0, 1]])
     worlds = [dict(zip(rig.names, rig.pose(anim, t))) for anim, (first, long) in zip(anims, spans or [(0, a.duration) for a in anims])
               for t in first + np.arange(moments) / moments * long]
-    poses = np.array([gr2_skin.deform(q["file_positions"], q["vertex_bones4"], q["vertex_weights4"], q["skin_names"], skeleton, w) @ axes.T * metre @ turn + v.bones[bone] for w in worlds])
-    corners = poses[:, np.asarray(q["triangles"]).reshape(-1, 3)]
-    mask = hc_hidden.seen(corners, p[tri], uv[tri], holes)
+    mask = False
+    for vehicle, clear in vehicles.items():                 # seen on any of them
+        v = V.VEHICLES[vehicle]()
+        p, uv, tri, _bone, _part = v.mesh()
+        a = math.radians(v.turns.get(bone, 0.0))
+        turn = np.array([[math.cos(a), math.sin(a), 0], [-math.sin(a), math.cos(a), 0], [0, 0, 1]])
+        poses = np.array([gr2_skin.deform(q["file_positions"], q["vertex_bones4"], q["vertex_weights4"], q["skin_names"], skeleton, w) @ axes.T * metre @ turn + v.bones[bone] for w in worlds])
+        corners = poses[:, np.asarray(q["triangles"]).reshape(-1, 3)]
+        mask = mask | hc_hidden.seen(corners, p[tri], uv[tri], clear)
     low = corners[..., 2].min((0, 2))
     loose = low < np.sort(low)[12] - .3                     # the maid's skirt has corners bound to the root: seated, a spike hangs from it
     if loose.sum() < 12:
@@ -850,13 +854,13 @@ def write(sheets, out, art, game, textures=None):
                 save(f"western_{who}.ddt", fh.read())
         with open(os.path.join(textures, "western_gentleman.ddt"), "rb") as fh:
             man = town.mended(np.asarray(ddt.decode(fh.read()))[..., :3])
-        for who, sheet in (("gentleman_seated", man), ("driver", town.livery(man))):
+        for who, sheet in (("gentleman_seated", man), ("driver", town.livery(man)), ("coachman", town.coachman(man))):
             save(f"western_{who}.ddt", ddt.write_dxt(np.dstack([sheet.round(), np.full((128, 128), 255)]).astype(np.uint8), ddt.DXT1, refine=True))
     with tempfile.TemporaryDirectory(prefix="hcv_") as cache:
         copy = hc_scene.Copy(game, cache)
         every = [*PASSENGERS.values(), *RIDERS]
         figures = {who: town.model_file(copy, town.P.figure(copy, town.ABOARD.get(who, town.FILES.get(who))[0])[0], who, art, alone=True)
-                   for who in dict.fromkeys(["driver", *(SAME_BONES.get(who, who) for who, _how in every), *(who for who, _how in every)])}
+                   for who in dict.fromkeys(["driver", "coachman", *(SAME_BONES.get(who, who) for who, _how in every), *(who for who, _how in every)])}
         sitting = {}
         for who, how in dict.fromkeys((SAME_BONES.get(who, who), how) for who, how in every):
             name = f"western_{who}_{how}"
@@ -866,15 +870,19 @@ def write(sheets, out, art, game, textures=None):
         for f, data in driving.items():
             save(f, data)
         save(MOTORMAN + "_drive.gr2", bound_clip(MOTORMAN + "_drive", figures["driver"], driving[COACHMAN + "_standing.gr2"]))
-        holes = {t: np.asarray(Image.open(os.path.join(sheets, t + ".png")).convert("RGBA"))[..., 3] for t in ("tram_electric", "tram_horse")}
+        holes = {t: np.asarray(Image.open(os.path.join(sheets, t + ".png")).convert("RGBA"))[..., 3] for t in ("tram_electric", "tram_horse", first["brougham"], "hansom")}
         seat = lambda who, how: (figures[who], [sitting[SAME_BONES.get(who, who), how]])
         stands = [driving[COACHMAN + k] for k in ("_standing.gr2", "_standing_whip.gr2")]
         people = [("tram_electric", f"{RIDER}{i + 1}", *seat(*q), f"bone_attach_rider_{i + 1}", SHOWN) for i, q in enumerate(RIDERS)]
         people += [("tram_electric", MOTORMAN, figures["driver"], stands[:1], "bone_attach_motorman", SHOWN)]
         people += [("tram_horse", f"western_passenger_{i}", *seat(*q), f"bone_attach_passenger_{i}", ABOARD) for i, q in PASSENGERS.items()]
         people += [("tram_horse", TRAM_COACHMAN, armed(figures["driver"]), stands, "bone_attach_driver", ABOARD)]
+        carriages = ("brougham", "hansom")
+        people += [(carriages, COACHMAN, armed(figures["coachman"]), [driving[COACHMAN + k] for k in ("_drive.gr2", "_whip.gr2")], "bone_attach_driver", ON_BOX)]
         for tram, f, body, clips, bone, count in people:
-            data, before, left = rider(body, clips, tram, bone, holes[tram], count, [(0, 1), (CRACKS["standing"][0], CRACK)] if f == TRAM_COACHMAN else None)
+            sheet = holes[tram] if isinstance(tram, str) else [holes[first[t]] for t in tram]
+            whip = {TRAM_COACHMAN: "standing", COACHMAN: "seated"}.get(f)
+            data, before, left = rider(body, clips, tram, bone, sheet, count, [(0, 1), (CRACKS[whip][0], CRACK)] if whip else None)
             save(f + ".gr2", data)
             print(f"{f}: {left} triangles of {before}")
         shine = dull_shine(ddt.decode(copy.art.read("units\\trade\\stagecoach_horse_b.ddt")))

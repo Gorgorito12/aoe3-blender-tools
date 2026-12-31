@@ -39,7 +39,8 @@ FILES = {"gentleman": ("man", P.UPPER_MAN, "upper class Male"), "coldstream": ("
          "lady": ("lady", P.LADY, "middle class Female"), "workman": ("worker", P.PREACHER, "middle_class_preacher"),
          **{"carry_" + k: ("worker", CARRIER + f"peasant_class_male_{k}.gr2", "peasant class Male") for k in LOADS}}
 # those who are only seen aboard a vehicle (hc_vehicle_models.py): they have no anim file of their own
-ABOARD = {"lady_green": FILES["lady"], "gentleman_seated": FILES["gentleman"], "driver": ("driver", P.UPPER_MAN, "upper class Male")}
+ABOARD = {"lady_green": FILES["lady"], "gentleman_seated": FILES["gentleman"], "driver": ("driver", P.UPPER_MAN, "upper class Male"),
+          "coachman": ("coachman", P.UPPER_MAN, "upper class Male")}
 
 TWO = "animation_library\\homecity\\2_leg_"
 BOY = "animation_library\\homecity\\peasant_class_child_male\\peasant_class_child_male_"
@@ -170,8 +171,9 @@ def mended(sheet):
     return a
 
 
-def livery(sheet):
-    """The driver's texture, from the man's: the same cloth and folds in the dark blue of a uniform, with brass buttons. RGB, 128 x 128."""
+def livery(sheet, dyes=((44, 50, 70), (40, 45, 62), (38, 41, 52)), buttons=((206, 164, 74), (96, 70, 30))):
+    """The driver's texture, from the man's: the same cloth and folds in the dark blue of a uniform, with brass buttons. RGB, 128 x 128.
+    dyes: of the coat, its front and the trousers."""
     a = np.asarray(sheet, float).copy()
     y, x = np.mgrid[0:128, 0:128]
     light, grey = a @ (.3, .59, .11), np.ptp(a, axis=-1) < 30
@@ -181,13 +183,30 @@ def livery(sheet):
     front = (x >= 68) & (x < 88) & (y >= 14) & (y < 56)
     cloth = ~skin & ~shoes & ~((y < 9) & (x >= 72) & (x < 88) & (light > 150) & grey)                   # the white of a collar, no more
     trousers = (x >= 42) & (x < 88) & (y >= 69)
-    for part, dye in ((~front & ~trousers, (44, 50, 70)), (front, (40, 45, 62)), (trousers, (38, 41, 52))):
+    for part, dye in zip((~front & ~trousers, front, trousers), dyes):
         part = part & cloth
         level = np.clip(light / np.median(light[part & (light > 40)]), .3, 1.5) ** .8                  # each cloth by its own light
         a[part] = (level[..., None] * dye)[part]
     for row in range(26, 56, 7):
-        a[row:row + 2, 81:83] = (206, 164, 74)
-        a[row + 2, 81:83] = (96, 70, 30)
+        a[row:row + 2, 81:83] = buttons[0]
+        a[row + 2, 81:83] = buttons[1]
+    return np.clip(a, 0, 255)
+
+
+def coachman(sheet):
+    """The coachman's texture: the same clothes in black, and the face of an older man, with grey hair and whiskers."""
+    a = livery(sheet, ((40, 40, 43), (34, 34, 37), (46, 45, 46)), ((150, 146, 138), (66, 64, 60)))
+    y, x = np.mgrid[0:128, 0:128]
+    old = np.asarray(sheet, float)
+    light, red, coloured = old @ (.3, .59, .11), old[..., 0] - old[..., 1], np.ptp(old, axis=-1) > 18
+    hair = (x >= 25) & (x < 49) & (y >= 8) & (y < 43) & coloured & (red < 42)           # the skin is redder
+    moustache = (x >= 3) & (x < 21) & (y >= 28) & (y < 34) & (old[..., 2] < 90) & (red < 75) & coloured
+    cheek = np.where(x < 5, 4 - x, x - 20)                                              # how far out on the cheek: narrow above, wider below
+    whiskers = (x < 25) & (y < 43) & ((cheek >= 0) & (y >= 29 - cheek + x % 2) | (y >= 37 + x % 2))
+    strokes = light[np.clip(y - 13, 11, 29), 30 + x % 14]                                # they are of the hair's own, but even
+    level = np.where(whiskers, 78 + .35 * (strokes - np.median(strokes[whiskers])), light)
+    for part, more in ((hair, 1.25), (moustache, 1.35), (whiskers, 1.45)):
+        a[part] = (np.clip(level * more, 40, 190)[..., None] * (1.02, 1., .95))[part]
     return np.clip(a, 0, 255)
 
 

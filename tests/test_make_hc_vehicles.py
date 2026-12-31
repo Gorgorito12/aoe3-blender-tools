@@ -185,7 +185,7 @@ def people(game):
     with tempfile.TemporaryDirectory() as cache:
         copy = hc_scene.Copy(game, cache)
         files, armed = M.coachman(copy)
-        driver = T.model_file(copy, T.P.figure(copy, "driver")[0], "driver", "homecity\\western", alone=True)
+        drivers = [T.model_file(copy, T.P.figure(copy, who)[0], who, "homecity\\western", alone=True) for who in ("driver", "coachman")]
         child = T.model_file(copy, T.P.figure(copy, T.FILES["sailor_kid"][0])[0], "sailor_kid", "homecity\\western", alone=True)
         sits = M.bound_clip("child", child, copy.expanded(M.SEATED["talkb"] + ".gr2"), kneels=.42)
         horse = copy.expanded(M.STOCK_HORSE + ".gr2")
@@ -207,9 +207,9 @@ def people(game):
             starts = M.CRACKS["standing" if "standing" in name else "seated"]
             inside = np.array([any(c < t < c + M.CRACK for c in starts) for t in np.linspace(0, long, len(off))])
             assert all(off[4 * c:4 * c + 9].any() for c in starts) and not (off & ~inside).any(), name
-    dressed = armed(driver)                                 # the tram's driver has the same whip in the same hand
     whip = lambda data: next(m for m in gr2_mesh.read(data)["meshes"] if m["name"] == "whip")  # noqa: E731
-    assert np.allclose(whip(dressed)["positions"], whip(man)["positions"], atol=1e-3) and len(gr2_mesh.read(dressed)["meshes"]) == 2
+    for dressed in map(armed, drivers):                     # who drives has the same whip in the same hand
+        assert np.allclose(whip(dressed)["positions"], whip(man)["positions"], atol=1e-3) and len(gr2_mesh.read(dressed)["meshes"]) == 2
     small = ga.Rig.of(gr2.load(child).root())               # a child sits with the bones of a child
     long = lambda q: [np.linalg.norm(q[k][:3, 3] - q[p][:3, 3]) for k, p in enumerate(small.parents) if p > 0]  # noqa: E731
     clip = ga.Animation.load(sits)

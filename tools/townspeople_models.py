@@ -309,6 +309,12 @@ def driver(copy):
     return join(f, flat_cap(f, head[:, 2].max(), (head.min(0) + head.max(0))[:2] / 2, cloth=(.39, .60)))
 
 
+def coachman(copy):
+    """The man in a top hat: he drives a carriage."""
+    f = man_bare(copy)
+    return join(f, brimmed_hat(f, (0, .030), (.205, .262), (.300, .372), .46, .045, .02, tilt=.17, base=3.245, taper=.93))
+
+
 def policeman_corners(f):
     S = to_scene(f)
     return np.unique(f["T"][of_size([c for c in pieces(S, f["T"]) if S[f["T"][c]][..., 2].max() > S[:, 2].max() - .1], 29)])
@@ -461,6 +467,7 @@ class Hat:
 
 HATS = {"man": Hat(man, "brim", 7, 29, "policeman", 18.2, .19, (.46, .60)),
         "driver": Hat(driver, "cap", 6, 29, "policeman", 17.4, .19, (.39, .60)),
+        "coachman": Hat(coachman, "brim", 7, 29, "policeman", 18.2, .17, (.46, .60)),
         "guard": Hat(guard, "bearskin", 7, 24, "musketeer", None, .10, (.50, .80)),
         "scholar": Hat(scholar, "board", 6, 29, "policeman", 17.0, .13, (.42, .52), True),
         "kid": Hat(kid, "brim", 6, 34, "boy", 16.2, .17, (.44, .35)),
