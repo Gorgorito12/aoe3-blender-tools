@@ -839,7 +839,14 @@ with no tag file at all (367 of a loose `.gr2`, 23 of a missing one).
   **attached** on the bone in the shot's anim (`<attach a="..." frombone="bone_launchpoint" tobone="bone_launchpoint"/>`)
   leaves along the tube. It takes the bone's direction when the clip starts, so the bone must be aimed from its first
   frame, and starts with the clip, so its `initialdormancy` holds it until the shot. `tools/muzzle_fx.py` turns a tag
-  into that.
+  into that. Declare each `<attachment>` beside the ones the file has: inside another one it is ignored, with no error
+  (seen in game: a shot with no flame at all).
+- **A particle's direction is in its `<shape>`** (seen in game 2026-12-31 on a wagon that fires from its sides). With
+  `<usespreader>` 1, `offaxis` 90 is level and `offplane` the heading: -90 ahead of the unit, 0 to its right, -180 to its
+  left, each with its own spread. With `<usespreader>` 0 (`pistol_fire_A`, `pistol_flair_A`) `offplane` is how wide a cone
+  opens ahead, and nothing aims it: at 97 the flame came out as half a disc along the wagon's wall. An `<attach>` belongs
+  to the whole anim, so an anim whose clips fire to different sides keeps its tags and gives each side a set of turned
+  copies (`tools/muzzle_fx.py --turn`).
 
 ## Collision
 

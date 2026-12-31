@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""A shot's flame and smoke attached on the gun's muzzle, instead of a `Particles` tag.
+"""A shot's flame and smoke along its barrel: attached on the gun's muzzle instead of a `Particles` tag, or turned aside.
 
 The game puts the set of a `Particles` tag on its bone but blows it the way the unit faces, level: a raised tube shoots
 its smoke out under its line, and a gun turned on its carriage sideways. A particle system attached on the bone in the
@@ -11,6 +11,14 @@ shot's anim leaves the way the bone looks when the clip starts, so the bone must
 Takes the tag out of the anim named by --shot and writes to --out the anim file and a copy of each particle of the tag's
 set: the game's file with only its `initialdormancy` moved to the tag's second of the clip. --clip is read uncompressed
 (or give --length, its seconds). Nothing in the game's folder is written.
+
+What is attached plays in every clip of the anim. When the clips of one anim fire to different sides, as a wagon's, keep the
+tags and give each side a set of particles turned about the vertical instead (degrees, + to the unit's right):
+
+    venv\\Scripts\\python -I tools/muzzle_fx.py --game <mod folder> --turn 90 --particles effects\\weapon_fire\\pistol_fire_A,...
+        --out <folder> [--prefix right_]
+
+writes the copies, each with only its direction changed. Their set, with the muzzle's bone, is for you to add.
 """
 import argparse
 import os
@@ -65,7 +73,10 @@ def attach(text, shot, names, folder, bone):
     lines = "".join(f'  <attach a="{n}" frombone="{bone}" tobone="{bone}" syncanims="0"/>{newline}' for n in names)
     body = head + ("" if head.endswith("\n") else newline) + lines + " " + body[end:]
     text = text[:block.start()] + body + text[block.end():]
-    first = re.search(r"[ \t]*<component>", text)
+    if not re.search(rf"<definebone>\s*{re.escape(bone)}\s*</definebone>", text, re.I):
+        head = re.search(r"<animfile>[ \t]*\r?\n", text)
+        text = text[:head.end()] + f" <definebone>{bone}</definebone>{newline}" + text[head.end():]
+    first = re.search(r"[ \t]*<(?:attachment|component)>", text)      # an attachment has a <component> of its own
     systems = "".join(f' <attachment>{n}{newline}  <component>{n}<assetreference type="ParticleSystem"><file>{folder}\\{n}.particle'
                       f"</file></assetreference></component>{newline}  <anim>None<component>{n}</component></anim>{newline}"
                       f" </attachment>{newline}" for n in names)
@@ -95,15 +106,55 @@ def there(game, stock):
         return False
 
 
+AHEAD = -90        # the <offplane> of a system that aims with <usespreader> 1 and leaves the way the unit faces
+
+
+def turned(raw, stock, prefix, degrees):
+    """{file name: text} of copies of the particles `stock` that leave `degrees` to the right of where the game's do."""
+    table = []
+    for s in stock:
+        text = xmbedit.to_xml(*xmbedit.parse(xmbedit.decode(raw(s))))
+        fields = {"offplane": ("+", degrees)}
+        if field(text, "usespreader") == 0:       # <offplane> is then how wide a cone opens ahead, and nothing there aims it
+            cone = abs(field(text, "offplane"))
+            fields = {"usespreader": 1, "offaxis": 90, "offaxisspread": cone, "offplane": AHEAD + degrees, "offplanespread": cone}
+        table.append((prefix + os.path.basename(s.replace("\\", "/")), s, fields))
+    return {name: text.replace("<usespreader>1.000<", "<usespreader>1<") for name, text in mz.fuse_particles(lambda rel: raw(rel[:-len(".particle.xmb")]), table).items()}
+
+
+def field(text, name):
+    return float(re.search(rf"<{name}>([^<]*)<", text)[1])
+
+
+def write(folder, files):
+    os.makedirs(folder, exist_ok=True)
+    for file, body in files.items():
+        with open(os.path.join(folder, file), "w", encoding="utf-8", newline="\r\n") as fh:
+            fh.write(body)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    for name in ("game", "anim", "shot", "folder", "out"):
+    for name in ("game", "out"):
         ap.add_argument("--" + name, required=True)
+    for name in ("anim", "shot", "folder", "particles"):
+        ap.add_argument("--" + name)
+    ap.add_argument("--turn", type=float)
     ap.add_argument("--clip")
     ap.add_argument("--length", type=float)
     ap.add_argument("--bone", default="bone_launchpoint")
     ap.add_argument("--prefix", default="muzzle_")
     a = ap.parse_args(argv)
+    if a.turn is not None:
+        if not a.particles:
+            ap.error("--turn needs --particles")
+        game = md.Game(a.game, None, None)
+        stock = [s.strip() for s in a.particles.split(",") if s.strip()]
+        write(a.out, turned(lambda s: game.raw(s, ".particle.xmb"), stock, a.prefix, a.turn))
+        print(f"{len(stock)} particles turned {a.turn:g} degrees")
+        return 0
+    if not (a.anim and a.shot and a.folder):
+        ap.error("give --anim, --shot and --folder, or --turn and --particles")
     if (a.clip is None) == (a.length is None):
         ap.error("give --clip or --length")
     if a.clip:
@@ -120,10 +171,7 @@ def main(argv=None):
     ours = [a.prefix + os.path.basename(s.replace("\\", "/"))[len(common):] for s in stock]
     files = mz.fuse_particles(lambda rel: game.raw(rel, ".particle.xmb"),
                               [(n, s, {"initialdormancy": ("+", at * a.length)}) for n, s in zip(ours, stock)])
-    os.makedirs(a.out, exist_ok=True)
-    for file, body in files.items():
-        with open(os.path.join(a.out, file), "w", encoding="utf-8", newline="\r\n") as fh:
-            fh.write(body)
+    write(a.out, files)
     with open(os.path.join(a.out, os.path.basename(a.anim)), "wb") as fh:
         fh.write(bom + attach(text, a.shot, ours, a.folder, a.bone).encode("utf-8"))
     print(f"{name}: {len(ours)} particles on {a.bone}, {at * a.length:.3f} s into {a.shot}: {', '.join(ours)}")
