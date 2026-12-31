@@ -131,13 +131,13 @@ def reduce_triangles(positions, triangles, count, poses=(), keep=()):
     return tris, source
 
 
-def reduce_mesh(data, mesh_name, count):
-    """(the new model's bytes, triangles before, triangles after). KeyError for a missing mesh."""
+def reduce_mesh(data, mesh_name, count, poses=(), keep=()):
+    """(the new model's bytes, triangles before, triangles after). poses, keep: as in reduce_triangles. KeyError for a missing mesh."""
     part = next((p for p in gr2_parts.mesh_parts(data) if p["name"] == mesh_name), None)
     if part is None:
         raise KeyError(f"no mesh {mesh_name!r}")
     old = part["triangles"]
-    new, source = reduce_triangles(part["positions"], old, count)
+    new, source = reduce_triangles(part["positions"], old, count, poses, keep)
     mask = np.zeros(len(old), bool)
     mask[source] = True
     doc = gr2.load(gr2_parts.cut_triangles(data, mesh_name, mask))        # the groups and bindings follow the cut
