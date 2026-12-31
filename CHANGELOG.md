@@ -6,6 +6,8 @@ three together).
 
 ## Unreleased
 
+- `tools/hc_move.py`: a home city moved out of `art\homecity` is no longer black in a match between players. The game takes every
+  lower-case `homecity\` out of the paths it writes down for the match, so the tree's own is now written `HomeCity\`.
 - `tools/make_cuban_tents.py` (`tools/cuban_tents/`): the Cuban tent buildings (stable, barracks, a house in three looks) made
   again from nothing out of a game copy: pictures, grounds, building stage, damaged and collapsing models, `.dmg`, anim files and
   collision boxes. `--check` says whether they are the published ones. From the command line.
