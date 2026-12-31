@@ -774,12 +774,21 @@ with no tag file at all (367 of a loose `.gr2`, 23 of a missing one).
   (check space) from the barrel's tip. A set of the same four particles on `Prop2`, with the
   clip keying `Bip01 Prop2` on the pistol's muzzle, showed every flash ahead of the muzzle on the
   line of the shot, on two models (one of the mod's explorers and an older model). So a set's bone
-  name reaches a model bone the clip keys. Whether the game reads it from the tag file's track
-  (`PROP2`) or from the posed skeleton is not traced: the clip keys both alike.
+  name reaches a model bone the clip keys. It is read from the posed skeleton, not from the tag file's
+  track (a track moved 1.5 m did not move the smoke, below).
 - In its first drawn frame a flash is already about half a pistol's length ahead of the muzzle
   (seen; inferred to be the particles' own speed, 8 m/s in `musket_fire_A.particle`).
 - `tools/check_anim.py`'s `flash` check (job `flashes`) measures the set's bone against the
   weapon's muzzle at each Particles tag.
+- **A tag's set is placed on its bone but blown the way the unit faces, level (seen in game, a mod's camel gun
+  2026-11-27, and measured 2026-12-31 on a mountain gun).** A tube raised 18 degrees at the shot, on a bone that turns with
+  it, sent its flame and smoke out level, under its line. Nothing in the clip's tag file or in the model's rest pose
+  changes that: with the `LAUNCHPOINT` of the `.gr2.precomp` 1.5 m higher the projectile started higher and the smoke
+  stayed, and a model whose tube rests raised gave the same smoke (9 shots each, against the aim). A particle system
+  **attached** on the bone in the shot's anim (`<attach a="..." frombone="bone_launchpoint" tobone="bone_launchpoint"/>`)
+  leaves along the tube. It takes the bone's direction when the clip starts, so the bone must be aimed from its first
+  frame, and starts with the clip, so its `initialdormancy` holds it until the shot. `tools/muzzle_fx.py` turns a tag
+  into that.
 
 ## Collision
 
