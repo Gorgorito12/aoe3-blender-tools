@@ -14,6 +14,7 @@ from PIL import Image, ImageFilter
 
 import atlas as A
 import model as M
+import props as P
 
 K = 2                                       # the sheet is laid out, and painted, at K times its size
 B = "buildings\\"
@@ -28,11 +29,11 @@ BRICK = (222, 300, 272, 500)                                       # of the Russ
 MOSSY = (16, 40, 102, 104)                                         # the mossy top of a stone of the jungle outpost
 RUNS = (6, 184, 142, 246)                                          # the Agra Fort's spouts and the water's way under them
 CHANNEL = (19, 106, 28, 250)                                       # the stone wall's upright slot, between its two edges
-STONE, MORTAR, PLAIN, TRIM = (196, 176, 147), (206, 189, 160), (208, 192, 163), (214, 200, 174)
-STONES = np.array([(164, 141, 113), (146, 126, 103), (178, 156, 126), (138, 124, 110), (156, 142, 123), (166, 135, 103), (184, 164, 136)], np.float32)
-DAMP, MOSS = np.array((.70, .76, .64), np.float32), np.array((99, 107, 60), np.float32)
-BRICKS, WOOD, DARK, FLOOR = (152, 92, 68), (77, 53, 38), (57, 38, 28), (168, 151, 122)
-STEP = (190, 173, 145)
+STONE, MORTAR, PLAIN, TRIM = (202, 174, 146), (217, 191, 164), (214, 190, 164), (222, 200, 177)          # the restored walls' cream, a little pink
+STONES = np.array([(182, 150, 119), (165, 134, 106), (194, 164, 134), (154, 129, 108), (174, 147, 122), (186, 146, 111), (200, 173, 145)], np.float32)
+DAMP, MOSS = np.array((.76, .78, .67), np.float32), np.array((99, 107, 60), np.float32)
+BRICKS, WOOD, DARK, FLOOR = (152, 92, 68), (77, 53, 38), (57, 38, 28), (176, 152, 126)
+STEP = (200, 175, 149)
 IRON = (70, 72, 78)
 SHADE = np.array((38, 31, 27), np.float32)
 WALL = .40                                  # how much of the layout stays under the LoRA's paint: of the walls, whose stones are small for it
@@ -188,14 +189,14 @@ def damp(c, m):
     c.a *= 1 - np.asarray(m, np.float32)[..., None] * (1 - DAMP)
 
 
-def rising(c, high=1.5, deep=.75):
+def rising(c, high=1.5, deep=.65):
     """Damp from the ground up, its edge ragged, with a little moss in its lowest part."""
     edge = high * (1 + .55 * cloud(c.rng, c.w, c.h, 34 * K / 2, 9999))
     damp(c, deep * (1 - smooth(c.Y, edge * .35, edge)))
     moss(c, (1 - smooth(c.Y, .15, high * .55)) * .8, .46)
 
 
-def runs(c, y, deep=.55, long=2.2, few=.60):
+def runs(c, y, deep=.42, long=2.2, few=.66):
     """Where the rain comes down the wall from a course at height y: streaks of several lengths, as under the Agra Fort's spouts."""
     n = max(4, int(c.wide / .17))
     k, r = c.rng.random(n + 1), c.rng.random(n + 1)
@@ -368,7 +369,7 @@ def wall(c):
     if c.name != "stair":
         under(c, M.FLOOR - .25, .42, .95)                          # the long balcony's shade
     for at, z, w, h, kind in here:
-        if c.name == "stair" and z == 7.5:          # a small balcony's
+        if c.name == "stair" and z == M.SILL:          # a small balcony's
             d = M.FLOOR - .3 - c.Y
             c.shade(1 - .42 * np.exp(-np.maximum(d, 0) / .8) * (d > 0), c.box(at_(at) - 1.7, 0, at_(at) + 1.7, 99, .2))
     if c.name == "back":
@@ -386,16 +387,17 @@ def round_(c):
     rubble(c)
     foot(c, .22)
     rising(c, 1.7)
-    for y in (7.1, 14.5, 18.6):
+    for y in (M.FLOOR - .2, M.CORNICE - .2, 18.6):
         runs(c, y)
     for x, y, rx, ry in ((2.6, 6.0, 1.7, 2.0), (6.3, 13.2, 1.5, 1.9)):
         damp(c, .55 * spot(c, x, y, rx * 1.4, ry * 1.4))
         moss(c, spot(c, x, y, rx, ry), .55)
-    course(c, 7.3, .34)
-    course(c, 14.7, .34)
+    course(c, M.FLOOR, .34)
+    course(c, M.CORNICE, .34)
     course(c, 18.85, .36)
-    for slot, z, h in ((0, 15.6, 1.9), (0, 8.9, 1.8), (4, 15.6, 1.9)):
-        opening(c, (slot + 1.5) * A.FACET, z, .55, h, "window")
+    port = P.PORT
+    for slot, z, w, h in ((0, 15.6, .55, 1.9), (0, port["z"], port["wide"], port["high"]), (4, 15.6, .55, 1.9)):
+        opening(c, (slot + 1.5) * A.FACET, z, w, h, "window")
     n = round(.8 * c.kx)                                           # the last side goes on into the first
     k = np.linspace(0, 1, n, dtype=np.float32)[None, :, None]
     c.a[:, -n:] = c.a[:, -n:] * (1 - k) + c.a[:, :n][:, ::-1] * k
@@ -616,7 +618,7 @@ def block(c):
     foot(c, .22)
     rising(c, 1.3)
     course(c, c.high - .15, .26)
-    opening(c, c.wide / 2, 0, 1.2, 2.8, "door")
+    opening(c, c.wide / 2, 0, 1.6, 4.3, "door")
 
 
 def door(c):
@@ -642,7 +644,7 @@ def head_door(c):
 def entry(c):
     """The door at the head of the stone stair."""
     rubble(c)
-    opening(c, c.wide / 2, .12, 1.8, 4.2, "door")
+    opening(c, c.wide / 2, .12, 1.7, 3.6, "door")
 
 
 def drain(c, x):
@@ -749,8 +751,8 @@ def base(copy):
     return bleed(rgb, full), keep
 
 
-WORDS = ("aoe3bt, texture of a royal stone castle for a strategy game, walls of small irregular brown and grey field stones set apart in wide pale cream lime mortar, pale stone string "
-         "courses, round arches of reddish brick over very dark brown wooden doors, smooth weathered lime plaster domes, damp darker stone near the ground, rain streaks, a few patches of green "
+WORDS = ("aoe3bt, texture of a royal stone castle for a strategy game, walls of small irregular tan and warm brown field stones set apart in wide warm cream lime mortar, pale stone string "
+         "courses, round arches of reddish brick over very dark brown wooden doors, smooth cream lime plaster domes, damp darker stone near the ground, rain streaks, a few patches of green "
          "moss, hand painted highlights and shading, flat even lighting")
 AVOID = "ruin, collapsed wall, big stones, large blocks, ivy, hanging plants, flags, roof tiles, thick black lines, photo, photograph, 3d render, text, watermark, signature, blurry, people"
 

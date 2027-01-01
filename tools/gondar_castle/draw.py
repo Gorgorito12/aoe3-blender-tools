@@ -106,6 +106,18 @@ def put_model(model, at=(0, 0, 0), turn=0.0, culled=False, colours=None, lines=N
     return thing("palace", points, faces, mats, slots, smooth, at, turn, uvs)
 
 
+def put_things(things, pictures):
+    """What props.place gives, with the game's own textures: {its path: the array that Copy.image gives}."""
+    import numpy as np
+    from PIL import Image
+    mats = {}
+    for k, a in pictures.items():
+        a = (a[..., :3] * (1 if a.dtype == np.uint8 else 255)).round().clip(0, 255).astype(np.uint8)
+        mats[k] = material(k, CLAY, culled=True, picture=Image.fromarray(np.dstack([a, np.full(a.shape[:2], 255, np.uint8)])), rough=.8, repeats=True)
+    for name, points, faces, corners, k in things:
+        thing(name, points, faces, [mats[k]], uv=[(corners[i][0], 1 - corners[i][1]) for f in faces for i in f])
+
+
 def put_painted(model, places, pictures, cut=(), at=(0, 0, 0), turn=0.0, culled=True):
     """The castle with its textures: places from atlas.place, pictures two PIL ones, the sheet and that of the roles in `cut`, whose
     alpha is a hole. Culled as the game does, but for the faces drawn from both sides; culled=False shows the undersides, for a view

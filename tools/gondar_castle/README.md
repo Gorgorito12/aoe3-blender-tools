@@ -6,7 +6,8 @@ stages, the broken pieces and the simpler model for far away come later.
 | Part | What it does |
 |---|---|
 | `model` | The geometry as plain data, no Blender, written in metres of the real castle; `S` is how many of the game's units a metre takes. `LIMIT` is the most triangles it may have, `HALF` the half sides of its 14 x 11 m |
-| `check` | Holes (the back of a face where a camera should see a front), two faces in one place, loose parts, the limits, the flag's way, faces no camera sees |
+| `check` | With `--game`, that what stands round it is on the ground and in no wall. Always: holes (the back of a face where a camera should see a front), two faces in one place, loose parts, the limits, the flag's way, faces no camera sees |
+| `props` | What stands round it: a cannon of the Agra Fort in each round tower, and the crates, jar, basket and spears of the Indian barracks. `PIECES` says which loose pieces of those buildings they are and `PLACES` where they stand; they are read from the game copy (its models are packed: `granny_recompress.exe` beside the tools, see `recompress_models.py`) and keep the game's own two textures |
 | `draw` | Pictures with Cycles, in clay or with the texture, on the processor and at low priority; faces are culled as in the game |
 | `atlas` | Where each face lies on the texture: `REGIONS` of one 512 x 512 sheet, with a few more points to a unit than the game's forts; the roles in `CUT` lie on a second one of 128 x 128, the open rails, in its `ROWS` |
 | `paint` | The texture: `base` lays it out at twice its size from pieces of the game's own forts (`SOURCES`); `repaint` has a LoRA paint over the whole sheet at once, through ComfyUI; `merge` gives the broad colours back; `finish` makes the game's size; `rails` draws the small sheet |
@@ -19,6 +20,10 @@ What to know before changing it:
 - It is the castle alone, as it is since its restoration: no ruins, long wall, annexe or stables round it.
 - The tall tower's wooden stair, the gallery behind it, the stair on the roof and the vaulted room, which is one with the back wall, follow
   photographs of those parts one by one. The real castle stands on a slope, its back some 7 m higher; here the ground is flat.
+- The ground floor is higher than the real one (`FLOOR`, 9.1 m for 7.3) and the upper one lower, in the same total height, so that a
+  soldier goes through the doors below. Move `FLOOR` and the balconies, the stone stair and the courses follow; the doors and windows
+  are in `OPENINGS`, and what a region of the texture must hold is in `atlas.SIZES`.
+- `LIMIT` is for the castle and what stands round it together.
 - The rails have a sheet of their own because the castle's has no holes: one that is tested for them point by point would fray its edges.
 - The side with the long balcony looks to -Y and the stone stair to -X: those two are what the game's first view shows. The far side
   uses the stair's picture turned over; the back has its own, with the two drains painted in it: a dark channel between two stone jambs.

@@ -43,7 +43,7 @@ SIZES = {
     "tall_a": (WIDE, T["top"] - M.CORNICE), "tall_b": (SIDE, T["top"] - M.ROOF), "rim": (WIDE + 2 * T["out"], T["parapet"] - T["top"]),
     "roof": (M.X - 0.6, M.Y - 0.6), "rubble": (9.9, 7.4), "vault": (VLONG, VARC), "vault_end": (VEND, V["top"] - M.ROOF),
     "gable": (M.BELL["half"] - M.BELL["gable"], M.BELL["arch"] - M.PARAPET + 0.5), "portal": (2 * M.BELL["gable"], M.BELL["top"] - M.PARAPET), "bell": (1.12, 1.35),
-    "hood": (2 * M.HOOD["half"], M.HOOD["top"] - T["top"] - 0.1), "entry": (2.7, 4.9), "head_door": (FACET, M.ROUND["top"] - M.ROOF), "window": (1.15, 2.35),
+    "hood": (2 * M.HOOD["half"], M.HOOD["top"] - T["top"] - 0.1), "entry": M.ENTRY, "head_door": (FACET, M.ROUND["top"] - M.ROOF), "window": (1.15, 2.35),
     "merlon": (3 * MERLON, M.MERLON), "coping": (7.0, 0.62),
     "boards": (3.4, 1.15), "flight": (4.6, 1.15), "steps": (2.7, 1.2), "stairs": (0.99, 3.2), "gate": (4.34, 3.55), "block": (3.05, M.BLOCK["top"]), "door": (1.5, 2.9),
     "iron": (2.0, 0.3),

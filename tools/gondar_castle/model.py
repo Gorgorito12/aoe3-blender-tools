@@ -20,7 +20,7 @@ S = 0.696                                   # 0.8 of the first one, 0.87
 SIDES = 14                                  # of a round tower
 X, Y = 10.2, 10.05                          # half the keep; the round towers stand on its corners
 IN = 1.9                                    # a wall ends this far from the corner, inside the round tower
-FLOOR, CORNICE, PARAPET, MERLON, ROOF = 7.3, 14.7, 15.5, 1.4, 14.3
+FLOOR, CORNICE, PARAPET, MERLON, ROOF = 9.1, 14.7, 15.5, 1.4, 14.3          # the real one has its first floor at 7.3: here the ground floor is for soldiers
 THICK = 0.6                                 # of a parapet
 ROUND = dict(foot=2.65, head=2.33, top=19.0, dome=[(2.52, 19.0), (2.52, 19.35), (2.26, 20.55), (1.36, 21.5), (0.0, 21.88)])
 TALL = dict(x=(3.0, X + 0.06), y=(-Y, -4.0), band=20.2, top=25.8, parapet=26.7, out=0.22)
@@ -31,21 +31,24 @@ BELL = dict(x=-0.9, half=3.45, arch=16.9, gable=1.45, top=18.15, hole=(0.62, 16.
 HOOD = dict(x=6.4, half=1.0, hole=(0.55, 27.1), top=28.65)
 GAP = (6.25, 7.3)                           # where the wooden stair comes out on the tall tower
 WOOD = dict(wide=1.15, door=(-8.7, -7.45), turn=-4.85, land=(6.0, 7.78), z=(20.3, 22.85, 25.75))
-STAIR = dict(y=(-7.75, -3.55), wall=0.75, land=1.5, far=9.38, steps=11, gate=0.52)
-BLOCK = dict(y=(-3.55, -0.5), x=5.4, top=5.7)
+STAIR = dict(y=(-7.75, -3.55), wall=0.75, land=1.1, far=9.38, steps=11, gate=0.52)
+BLOCK = dict(y=(-3.55, -0.5), x=5.3, top=7.0)
+ENTRY = (2.5, 4.3)                          # the piece of wall with the door at the head of the stone stair
 POLE = dict(at=(8.6, -5.2), top=33.7, flag=(2.0, 1.5))
 
 # What the texture draws on the walls: (wall, middle along it, sill, width, height, kind). `along` is +X on the front and the back, +Y on the
 # two sides.
 # The far side shows the picture of the stair's, turned over: no view has both.
+LOW, HIGH, SILL = (2.3, 5.7), (1.65, 3.5), FLOOR + 0.2            # the doors of the two floors: of the ground floor a soldier (5.3) goes through
+SIDE_LOW, SIDE_HIGH = (2.1, 5.0), (1.6, 3.4)
 OPENINGS = [
-    ("front", -6.4, 0.0, 1.9, 4.1, "door"), ("front", -0.3, 0.0, 1.9, 4.1, "door"),
-    ("front", -6.4, 7.5, 1.9, 4.3, "door"), ("front", -0.3, 7.5, 1.9, 4.3, "door"), ("front", 4.7, 7.5, 1.8, 4.3, "door"),
+    ("front", -6.4, 0.0, *LOW, "door"), ("front", -0.3, 0.0, *LOW, "door"),
+    ("front", -6.4, SILL, *HIGH, "door"), ("front", -0.3, SILL, *HIGH, "door"), ("front", 4.7, SILL, *HIGH, "door"),
     ("front", 6.4, 15.3, 1.1, 2.1, "window"), ("front", 6.4, 20.5, 1.2, 2.5, "door"),
-    ("stair", 5.3, 7.5, 1.8, 4.2, "door"), ("stair", -0.2, 7.5, 1.8, 4.2, "door"), ("stair", 5.3, 4.9, 0.8, 1.5, "window"), ("stair", 1.3, 0.0, 1.7, 3.4, "door"),
-    ("far", 5.3, 7.5, 1.8, 4.2, "door"), ("far", -0.2, 7.5, 1.8, 4.2, "door"), ("far", 5.3, 4.9, 0.8, 1.5, "window"), ("far", 1.3, 0.0, 1.7, 3.4, "door"),
-    ("back", 6.4, 0.0, 1.9, 4.1, "door"), ("back", 0.3, 0.0, 1.9, 4.1, "door"),
-    ("back", 6.4, 7.5, 1.9, 4.3, "door"), ("back", 0.3, 7.5, 1.9, 4.3, "door"), ("back", -6.35, 7.5, 1.8, 4.3, "door"),
+    ("stair", 5.3, SILL, *SIDE_HIGH, "door"), ("stair", -0.2, SILL, *SIDE_HIGH, "door"), ("stair", 5.3, 6.4, 0.8, 1.5, "window"), ("stair", 1.3, 0.0, *SIDE_LOW, "door"),
+    ("far", 5.3, SILL, *SIDE_HIGH, "door"), ("far", -0.2, SILL, *SIDE_HIGH, "door"), ("far", 5.3, 6.4, 0.8, 1.5, "window"), ("far", 1.3, 0.0, *SIDE_LOW, "door"),
+    ("back", 6.4, 0.0, *LOW, "door"), ("back", 0.3, 0.0, *LOW, "door"),
+    ("back", 6.4, SILL, *HIGH, "door"), ("back", 0.3, SILL, *HIGH, "door"), ("back", -6.35, SILL, *HIGH, "door"),
     ("back", -4.1, 12.95, 0.5, 0.85, "window"),
 ]
 
@@ -232,7 +235,7 @@ def keep(m):
     battlements(m, "battlements", (v["x"][0], Y - q), (-X + w, Y - q), PARAPET, 1)
     battlements(m, "battlements", (-X + q, Y - w), (-X + q, -Y + w), PARAPET, 9)
     side = ((0, -1, 0), (-1, 0, 0))
-    patch(m, p, "entry", (-X, -5.65, FLOOR), side[0], 2.7, 4.9, side[1])
+    patch(m, p, "entry", (-X, -5.65, FLOOR), side[0], *ENTRY, side[1])
     patch(m, p, "window", (X, -6.1, 10.2), (0, 1, 0), 1.15, 2.35, (1, 0, 0))
 
 

@@ -147,13 +147,42 @@ def loose(tris, near=0.2):
     return [g for g in groups.values() if min(p.z for i in g for p in tris[i][4]) > 0.01]
 
 
-def main():
+def small_things(copy, m):
+    """What stands round the castle: none in a wall or in each other, each on the ground or on the one under it, a cannon out of its tower."""
+    import props
+    castle, wrong, trees = tree(triangles(m)), [], []
+    for name, p, t, *_ in props.place(copy):
+        p = [Vector(v) for v in p]
+        bvh, low = BVHTree.FromPolygons(p, [tuple(map(int, f)) for f in t]), min(v.z for v in p)
+        if name == "cannon":
+            far = min(max(math.hypot(v.x - (cx + M.SHIFT) * M.S, v.y - cy * M.S) for v in p) for cx, cy in M.CORNERS)
+            if not castle.overlap(bvh) or far < (M.ROUND["foot"] + 1) * M.S:
+                wrong.append((name, "not out of its tower"))
+        else:
+            if castle.overlap(bvh):
+                wrong.append((name, "in a wall"))
+            if not -props.DEEP.get(name, 0) - .01 < low < .01 and not any(low - .05 < top < low + .05 for _b, _n, top in trees):
+                wrong.append((name, f"in the air, at {low:.2f}"))
+            if any(abs(v.x) > M.HALF[0] or abs(v.y) > M.HALF[1] for v in p):
+                wrong.append((name, "outside the room of the castle"))
+        wrong += [(name, "in the " + n) for b, n, _top in trees if b.overlap(bvh) and n != "crate"]
+        trees.append((bvh, name, max(v.z for v in p)))
+    return wrong
+
+
+def main(copy=None):
     m = M.castle()
     tris = triangles(m)
     wrong = 0
     n = m.count()
     print(f"triangles: {n} of {M.LIMIT};", ", ".join(f"{p} {m.count(p)}" for p in m.parts()))
-    wrong += n > M.LIMIT
+    import props
+    print(f"with what stands round it: {n + props.count()}")
+    wrong += n + props.count() > M.LIMIT
+    if copy:
+        bad = small_things(copy, m)
+        print("what stands round it:", bad or "well placed")
+        wrong += len(bad)
     lo = [min(p[k] for t in tris for p in t[4]) for k in range(3)]
     hi = [max(p[k] for t in tris for p in t[4]) for k in range(3)]
     print("box:", [round(c, 2) for c in lo], [round(c, 2) for c in hi], f"room {M.HALF[0]:.2f} x {M.HALF[1]:.2f}")

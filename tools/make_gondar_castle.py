@@ -3,7 +3,7 @@
 
     venv\\Scripts\\python -I tools\\make_gondar_castle.py --out <folder> [--draw]
     venv\\Scripts\\python -I tools\\make_gondar_castle.py --out <folder> --game <copy> [--lora <file> | --sheet <png>] [--draw]
-    venv\\Scripts\\python -I tools\\make_gondar_castle.py --check
+    venv\\Scripts\\python -I tools\\make_gondar_castle.py --check [--game <copy>]
 
 Writes castle.obj, one group per part, in the units of the stock models and with each face at its place on the texture, and
 castle.json, its triangles per part. The result is the same byte for byte each time: --check writes nothing, compares it with
@@ -13,7 +13,8 @@ would touch (needs bpy, as --draw does).
 Without --game no game file is read or needed. With it, the texture is laid out from pieces of that copy's own forts, which it only
 reads: layout.png, the big sheet before any paint, castle.png (512 x 512, without alpha) and rails.png (128 x 128, the open rails: alpha 0 is
 a hole; no LoRA touches it). --lora has a ComfyUI that is already running (--comfy) paint the whole layout over with that LoRA, and keeps what came
-back as sheet.png; --sheet uses such a picture again, with no graphics card, and gives the same bytes. --draw adds pictures from the
+back as sheet.png; --sheet uses such a picture again, with no graphics card, and gives the same bytes. With --game comes props.obj too: the cannon,
+crates and spears that stand round the castle, out of that copy's Agra Fort and Indian barracks, which keep the game's own textures. --draw adds pictures from the
 game's camera and from the other sides: in clay, or painted for a blue owner when there is a texture.
 
 The parts are in tools/gondar_castle (what each one does: its README.md)."""
@@ -28,6 +29,7 @@ PARTS = os.path.join(HERE, "gondar_castle")
 sys.path.insert(0, PARTS)
 import atlas as A  # noqa: E402
 import model as M  # noqa: E402
+import props as P  # noqa: E402
 
 VIEWS = {"front": -40, "right": 50, "behind": 140, "left": 230}            # the turn of each; the first is how the game shows a building
 
@@ -56,21 +58,24 @@ def obj(m, places):
 
 
 def files(m, places):
-    counts = {"triangles": m.count(), "limit": M.LIMIT, "parts": {p: m.count(p) for p in m.parts()}}
+    counts = {"triangles": m.count(), "round it": P.count(), "limit": M.LIMIT, "parts": {p: m.count(p) for p in m.parts()}}
     return {"castle.obj": obj(m, places).encode(), "castle.json": (json.dumps(counts, indent=1) + "\n").encode()}
 
 
 def digests(made): return {name: hashlib.sha256(data).hexdigest() for name, data in made.items()}
 
 
-def texture(o):
-    """layout.png, sheet.png when a LoRA paints, castle.png and rails.png; gives the last two."""
+def game(o):
     sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "aoe3_blender_tools")]
+    import hc_scene
+    return hc_scene.Copy(o.game, o.out)
+
+
+def texture(o, copy):
+    """layout.png, sheet.png when a LoRA paints, castle.png and rails.png; gives the last two."""
     import numpy as np
     from PIL import Image
-    import hc_scene
     import paint
-    copy = hc_scene.Copy(o.game, o.out)
     rgb, keep = paint.base(copy)
     save = lambda a, name: Image.fromarray(a).save(os.path.join(o.out, name))  # noqa: E731
     save(np.clip(rgb, 0, 255).astype(np.uint8), "layout.png")
@@ -91,7 +96,7 @@ def texture(o):
     return Image.fromarray(np.dstack([castle, np.full(castle.shape[:2], 255, np.uint8)])), Image.fromarray(rails)
 
 
-def draw_all(m, places, pictures, out):
+def draw_all(m, places, pictures, things, copy, out):
     import draw
     draw.low_priority()
     for name, turn in VIEWS.items():
@@ -100,6 +105,7 @@ def draw_all(m, places, pictures, out):
         draw.put_ground()
         if pictures:
             draw.put_painted(m, places, pictures, A.CUT)
+            draw.put_things(things, {t: copy.image(t) for _m, t in P.SOURCES.values()})
         else:
             draw.put_model(m, culled=True)
             draw.put_square(M.HALF)
@@ -111,8 +117,8 @@ def main(argv=None):
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--out", help="folder for the files (made if missing)")
     a.add_argument("--draw", action="store_true", help="pictures too")
-    a.add_argument("--check", action="store_true", help="compare with made.json and look for faults; writes nothing")
-    a.add_argument("--game", help="a copy of the game: makes the texture too, out of its own")
+    a.add_argument("--check", action="store_true", help="compare with made.json and look for faults; with --game, in what stands round it too; writes nothing")
+    a.add_argument("--game", help="a copy of the game: makes the texture too, out of its own, and takes what stands round the castle from it (props.obj)")
     a.add_argument("--lora", help="with --game: the LoRA file, by its name in ComfyUI, that paints the layout over")
     a.add_argument("--comfy", default="http://127.0.0.1:8188", help="where ComfyUI answers")
     a.add_argument("--strength", type=float, default=.45, help="how far the paint may go from the layout")
@@ -133,15 +139,20 @@ def main(argv=None):
         for n in wrong:
             print("different:", n)
         import check
-        return 1 if check.main() or wrong else 0
+        return 1 if check.main(game(o) if o.game else None) or wrong else 0
     os.makedirs(o.out, exist_ok=True)
     for name, data in made.items():
         with open(os.path.join(o.out, name), "wb") as f:
             f.write(data)
-    print(m.count(), "triangles of", M.LIMIT)
-    pictures = texture(o) if o.game else None
+    print(m.count(), "triangles, and", P.count(), "of what stands round it, of", M.LIMIT)
+    copy, pictures, things = None, None, []
+    if o.game:
+        copy = game(o)
+        pictures, things = texture(o, copy), P.place(copy)
+        with open(os.path.join(o.out, "props.obj"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(P.obj(things))
     if o.draw:
-        draw_all(m, places, pictures, o.out)
+        draw_all(m, places, pictures, things, copy, o.out)
     return 0
 
 

@@ -44,7 +44,7 @@ class Castle(unittest.TestCase):
             self.assertEqual(made, json.load(f))
 
     def test_limits(self):
-        self.assertLessEqual(self.m.count(), M.LIMIT)
+        self.assertLessEqual(self.m.count() + mgc.P.count(), M.LIMIT)
         self.assertEqual(self.m.count(), sum(self.m.count(p) for p in self.m.parts()))
         for part, role, pts, *_ in self.m.faces:
             for x, y, z in pts:
@@ -104,6 +104,25 @@ class Castle(unittest.TestCase):
             for side, door, _z, wide, _h, _k in M.OPENINGS:
                 if side == "back":
                     self.assertGreater(abs(at - door), wide / 2 + .3)
+
+    def test_floors_and_their_doors(self):
+        """The ground floor is the higher one, a soldier goes through its doors, and no door reaches the floor over it."""
+        self.assertGreater(M.FLOOR, M.CORNICE - M.FLOOR)
+        for side, _at, z, _w, h, kind in M.OPENINGS:
+            if kind == "door" and z == 0:
+                self.assertTrue(4.9 <= h < M.FLOOR - 1.5, (side, h))
+            elif kind == "door" and z < M.CORNICE:
+                self.assertTrue(z > M.FLOOR and z + h < M.CORNICE - .5, (side, h))
+
+    def test_what_stands_round_it(self):
+        """On the ground inside the castle's room, not before a door, one cannon to a tower."""
+        P = mgc.P
+        for name, x, y, _z, _turn in P.PLACES:
+            self.assertTrue(abs(x + M.SHIFT) * M.S < M.HALF[0] - .4 and abs(y) * M.S < M.HALF[1] - .4, name)
+            if y < -M.Y:
+                for side, at, z, w, _h, kind in M.OPENINGS:
+                    self.assertFalse(side == "front" and kind == "door" and z == 0 and abs(x - at) < w / 2 + .5, (name, at))
+        self.assertEqual(sorted((x > 0, y > 0) for x, y, *_ in P.guns()), [(a, b) for a in (False, True) for b in (False, True)])
 
     def test_writes_its_files(self):
         with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):
