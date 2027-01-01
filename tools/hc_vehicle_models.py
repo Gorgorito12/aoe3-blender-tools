@@ -153,7 +153,11 @@ MIRROR = np.array([[-1.0, 0, 0, 0], [0, 0, 1, 0], [0, -1, 0, 0], [0, 0, 0, 1]]) 
 
 
 def thin(times, pos, quats, far=.001, turn=.0008):
-    """The keys that a straight line between two others does not already give, to far units and turn radians."""
+    """The keys that a straight line between two others does not already give, to far units and turn radians.
+
+    The game plays a clip as a loop: after the last key but one it goes toward the FIRST key, not the last (measured
+    2026-12-31). So a clip that ends elsewhere than it begins keeps the key before its last one, or a vehicle that
+    stands at the end of its clip slides and sinks toward where the clip began."""
     q = quats.copy()
     for i in range(1, len(q)):
         if q[i] @ q[i - 1] < 0:
@@ -177,6 +181,8 @@ def thin(times, pos, quats, far=.001, turn=.0008):
             low, high = (mid, high) if holds(i, mid) else (low, mid)
         keep.append(low)
         i = low
+    if n > 2 and keep[-2] < n - 2 and (np.abs(pos[-1] - pos[0]).max() > far or np.linalg.norm(q[-1] - q[0]) * 2 > turn):
+        keep.insert(-1, n - 2)
     return times[keep], pos[keep], q[keep]
 
 
