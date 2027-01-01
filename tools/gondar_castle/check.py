@@ -170,6 +170,31 @@ def small_things(copy, m):
     return wrong
 
 
+def left_out(copy, m, n=14, turn=6):
+    """The triangles of props.HIDDEN that a camera would see after all, or see through where they were: (name, which, from where)."""
+    import props
+    have = [(name, [[Vector(p[k]) for k in f] for f in t]) for name, p, t, *_ in props.place(copy, whole=True)]
+    gone = [(i, k) for i, ks in props.HIDDEN.items() for k in ks]
+    rails = {i for i, t in enumerate(m.faces) if t[1] in ("rail", "cross")}              # one sees through those
+    tris = [t[4] for t in triangles(m) if t[0] not in rails] + [q for i, (_n, t) in enumerate(have) for k, q in enumerate(t) if (i, k) not in gone]
+    bvh = BVHTree.FromPolygons([p for q in tris for p in q], [(3 * i, 3 * i + 1, 3 * i + 2) for i in range(len(tris))])
+    out = []
+    for i, k in gone:
+        a, b, c = have[i][1][k]
+        spots = [a + (b - a) * ((u + 1 / 3) / n) + (c - a) * ((v + 1 / 3) / n) for u in range(n) for v in range(n - u)]
+        worst = (0, ())
+        for pitch in range(25, 80, 5):
+            for az in range(0, 360, turn):
+                r, e = math.radians(az), math.radians(pitch)
+                to = Vector((math.sin(r) * math.cos(e), -math.cos(r) * math.cos(e), math.sin(e)))
+                free = sum(bvh.ray_cast(p + to * .002, to, 80)[2] is None for p in spots) / len(spots)
+                free *= abs((b - a).cross(c - a).dot(to)) / 2 * 26 ** 2                   # in points of the screen, at the game's distance
+                worst = max(worst, (free, (az, pitch)))
+        if worst[0] > .5:
+            out.append((have[i][0], i, k, round(worst[0], 1), worst[1]))
+    return out
+
+
 def main(copy=None):
     m = M.castle()
     tris = triangles(m)
@@ -182,7 +207,9 @@ def main(copy=None):
     if copy:
         bad = small_things(copy, m)
         print("what stands round it:", bad or "well placed")
-        wrong += len(bad)
+        out = left_out(copy, m)
+        print("left out of it and seen:", out or "nothing")
+        wrong += len(bad) + len(out)
     lo = [min(p[k] for t in tris for p in t[4]) for k in range(3)]
     hi = [max(p[k] for t in tris for p in t[4]) for k in range(3)]
     print("box:", [round(c, 2) for c in lo], [round(c, 2) for c in hi], f"room {M.HALF[0]:.2f} x {M.HALF[1]:.2f}")

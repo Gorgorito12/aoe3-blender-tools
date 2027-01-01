@@ -26,6 +26,7 @@ PLACES = [
     # by the stone stair
     ("crate", -12.6, 0.75, 0.0, 12), ("basket", -14.9, 0.5, 0.0, 0),
 ]
+HIDDEN = {0: (2, 3), 1: (2, 3), 2: (34, 35), 5: (4, 5)}     # of each place: the triangles that look at the wall, where nobody sees them
 PORT = dict(z=10.6, wide=0.85, high=1.5, out=1.5, down=9)          # a tower's port for its cannon: the lower of its windows that look away
 
 
@@ -42,7 +43,7 @@ def guns():
 
 
 def count():
-    return sum(PIECES[p[0]][2] for p in PLACES) + len(M.CORNERS) * PIECES["cannon"][2]
+    return sum(PIECES[p[0]][2] for p in PLACES) - sum(map(len, HIDDEN.values())) + len(M.CORNERS) * PIECES["cannon"][2]
 
 
 def loose(copy, source):
@@ -100,8 +101,9 @@ def pieces(copy):
     return out
 
 
-def place(copy):
-    """All of them where they stand, in the units and the axes of the finished castle: [(name, points, triangles, corners, texture)]."""
+def place(copy, whole=False):
+    """All of them where they stand, in the units and the axes of the finished castle: [(name, points, triangles, corners, texture)];
+    whole: with the triangles of HIDDEN too."""
     import numpy as np
     have, out = pieces(copy), []
     at = lambda x, y, z: np.array([(x + M.SHIFT) * M.S, y * M.S, z * M.S])  # noqa: E731
@@ -111,8 +113,10 @@ def place(copy):
         a, b = math.radians(turn), math.radians(down)
         p = p @ np.array([(math.cos(b), 0, -math.sin(b)), (0, 1, 0), (math.sin(b), 0, math.cos(b))])
         return p @ np.array([(math.cos(a), math.sin(a), 0), (-math.sin(a), math.cos(a), 0), (0, 0, 1)])
-    for name, x, y, z, turn in PLACES:
+    for i, (name, x, y, z, turn) in enumerate(PLACES):
         p, t, uv = have[name]
+        if not whole:
+            t = np.delete(t, HIDDEN.get(i, ()), 0)
         out.append((name, turned(p, turn) + at(x, y, z), t, uv, of(name)))
     p, t, uv = have["cannon"]
     for x, y, z, turn in guns():

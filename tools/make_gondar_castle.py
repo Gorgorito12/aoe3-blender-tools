@@ -23,6 +23,7 @@ import hashlib
 import json
 import os
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PARTS = os.path.join(HERE, "gondar_castle")
@@ -65,10 +66,11 @@ def files(m, places):
 def digests(made): return {name: hashlib.sha256(data).hexdigest() for name, data in made.items()}
 
 
-def game(o):
+def game(o, work):
+    """The copy of the game; its models are unpacked in `work`."""
     sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "aoe3_blender_tools")]
     import hc_scene
-    return hc_scene.Copy(o.game, o.out)
+    return hc_scene.Copy(o.game, work)
 
 
 def texture(o, copy):
@@ -139,7 +141,8 @@ def main(argv=None):
         for n in wrong:
             print("different:", n)
         import check
-        return 1 if check.main(game(o) if o.game else None) or wrong else 0
+        with tempfile.TemporaryDirectory() as work:
+            return 1 if check.main(game(o, work) if o.game else None) or wrong else 0
     os.makedirs(o.out, exist_ok=True)
     for name, data in made.items():
         with open(os.path.join(o.out, name), "wb") as f:
@@ -147,7 +150,7 @@ def main(argv=None):
     print(m.count(), "triangles, and", P.count(), "of what stands round it, of", M.LIMIT)
     copy, pictures, things = None, None, []
     if o.game:
-        copy = game(o)
+        copy = game(o, o.out)
         pictures, things = texture(o, copy), P.place(copy)
         with open(os.path.join(o.out, "props.obj"), "w", encoding="utf-8", newline="\n") as f:
             f.write(P.obj(things))

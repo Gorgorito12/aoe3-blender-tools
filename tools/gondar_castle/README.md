@@ -36,7 +36,8 @@ What to know before changing it:
   the courses, beside the drains, the shaded side of the domes. Keep the moss to a few places.
 - The owner's colour is on the flag alone.
 - Faces that no camera of the game's shows are left out where they are made (`within` in `round_tower`, the top of `pierced`, the gate over the
-  stair), and a wall is one piece whatever is painted on it. Two that `check` still names, 4 triangles, are seen for an instant while it turns.
+  stair; `props.HIDDEN`), and a wall is one piece whatever is painted on it. The stone rim of
+  the domes is painted, their upper rings have half the sides, and the copings are two slopes: none of it changes the outline at the game's distance. Two that `check` still names, 4 triangles, are seen for an instant while it turns.
 - Nothing is drawn on top of the LoRA's paint: what looks wrong is changed in the layout, under it. `KEEP` says how much of the layout
   stays where the sheet is too small for a LoRA (battlements, doors, steps).
 - `sheet.png`, what the LoRA gave back, is what to keep (outside this repository, as every picture made from the game's): with `--sheet`

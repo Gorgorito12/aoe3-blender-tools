@@ -420,7 +420,13 @@ def dome(c):
     wet = smooth(np.cos(a - 2.2), .1, .9) * smooth(r, .45, .9)     # the side that the sun does not dry
     damp(c, wet * .6)
     moss(c, wet, .50)
-    c.shade(.68, smooth(r, .88, 1.0))
+    rim = 1 - .35 / A.ARC[-1]                                      # the ring of dressed stone that it stands on
+    c.shade(.68, smooth(r, rim - .10, rim))
+    m = smooth(r, rim - .004, rim + .008)
+    c.put(np.array(TRIM, np.float32) * (1.04 - .10 * (np.floor(a / (2 * math.pi) * 28) % 2))[..., None], m)
+    c.shade(.66, m * (np.abs((a / (2 * math.pi) * 28) % 1 - .5) > .44))
+    c.shade(.62, smooth(r, .985, 1.0))
+    c.keep = np.maximum(c.keep, m * .75)
     c.shade(1 + cloud(c.rng, c.w, c.h, 26) * .06)
 
 

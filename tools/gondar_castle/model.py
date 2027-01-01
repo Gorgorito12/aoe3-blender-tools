@@ -22,7 +22,7 @@ X, Y = 10.2, 10.05                          # half the keep; the round towers st
 IN = 1.9                                    # a wall ends this far from the corner, inside the round tower
 FLOOR, CORNICE, PARAPET, MERLON, ROOF = 9.1, 14.7, 15.5, 1.4, 14.3          # the real one has its first floor at 7.3: here the ground floor is for soldiers
 THICK = 0.6                                 # of a parapet
-ROUND = dict(foot=2.65, head=2.33, top=19.0, dome=[(2.52, 19.0), (2.52, 19.35), (2.26, 20.55), (1.36, 21.5), (0.0, 21.88)])
+ROUND = dict(foot=2.65, head=2.33, top=19.0, dome=[(2.52, 19.0), (2.26, 20.55), (1.38, 21.5), (0.0, 21.88)])      # its stone rim is painted
 TALL = dict(x=(3.0, X + 0.06), y=(-Y, -4.0), band=20.2, top=25.8, parapet=26.7, out=0.22)
 WALK = dict(y=-2.85, z=20.05, high=21.25, wing=9.46)           # the gallery behind the tall tower, between its wing wall and the roof stair
 RAMP = dict(x=(2.36, 4.05), y=(-4.86, 6.3), flat=-1.5, low=16.5, wall=0.35)
@@ -205,15 +205,21 @@ def round_tower(m, cx, cy):
     band(m, part, "head", roof, top, tall + both + door, tag)
     band(m, part, "head door", roof, top, [k for k in range(SIDES) if k not in door], tag)
     for (a, z0), (b, z1) in zip(r["dome"], r["dome"][1:]):
-        role = "rim" if z1 - z0 < 0.5 and a == b else "dome"
-        skip = [k for k in within(z0, a, *tower) if not b or k in within(z1, b, *tower)]
+        low, high, tag = ring(at, a, z0), ring(at, b, z1), ("dome", cx, cy)
+        if a == r["dome"][0][0]:
+            skip = [k for k in within(z0, a, *tower) if k in within(z1, b, *tower)]
+            band(m, part, "dome", low, high, skip, tag)
+            continue
+        n = SIDES // 2                                             # from here up half the sides: each corner over the middle of every second one
         if b:
-            band(m, part, role, ring(at, a, z0), ring(at, b, z1), skip, (role, cx, cy))
+            high = ring(at, b, z1, n)
+            tris = [t for k in range(n) for t in ((low[2 * k], low[2 * k + 1], high[k]), (low[2 * k + 1], low[(2 * k + 2) % SIDES], high[(k + 1) % n]), (low[2 * k + 1], high[(k + 1) % n], high[k]))]
         else:
-            low = ring(at, a, z0)
-            for k in range(SIDES):
-                if k not in skip:
-                    m.add(part, role, [low[k], low[(k + 1) % SIDES], (*at, z1)], smooth=(role, cx, cy))
+            low = ring(at, a, z0, n)
+            tris = [(low[k], low[(k + 1) % n], (*at, z1)) for k in range(n)]
+        for t in tris:
+            if not all(tower[0] <= x <= tower[2] and tower[1] <= y <= tower[3] for x, y, _ in t):
+                m.add(part, "dome", t, smooth=tag)
 
 
 def keep(m):
@@ -330,7 +336,7 @@ def vault(m):
     patch(m, p, "door", (x0, 6.2, ROOF), (0, -1, 0), 1.5, 2.9, (-1, 0, 0))
     patch(m, p, "window", (c, y1, 15.0), (-1, 0, 0), 1.15, 2.35, (0, 1, 0))
     x, a, b, z = -X + THICK, y0 + 0.6, y0 + 1.3, PARAPET - 0.1
-    line = [(a, z), (a + 0.2, z + 0.28), (b - 0.2, z + 0.28), (b, z)]
+    line = [(a, z), ((a + b) / 2, z + 0.3), (b, z)]
     m.add(p, "low wall", [(x, a, ROOF), (x0, a, ROOF), (x0, a, z), (x, a, z)])
     m.add(p, "low wall", [(x0, b, ROOF), (x, b, ROOF), (x, b, z), (x0, b, z)])
     for (u, h), (q, k) in zip(line, line[1:]):
@@ -344,7 +350,7 @@ def ramp(m):
     hi, fl, yt, y1 = g["high"], g["z"], g["y"], TALL["y"][1]
     a, b = x0 + w, x1 - w
     m.add(p, "ramp wall", [(x0, yb, ROOF), (x0, ya, ROOF), (x0, ya, hi), (x0, yf, hi), (x0, yb, lo)])
-    m.add(p, "ramp wall", [(a, y1, fl), (a, yf, fl), (a, yb, ROOF), (a, yb, lo), (a, yf, hi), (a, y1, hi)])
+    m.add(p, "ramp wall", [(a, y1, fl), (a, yf, fl), (a, yb, ROOF), (a, yb, lo), (a, yf, hi), (a, y1, hi)], [(0, 2, 3), (0, 3, 4), (0, 4, 5)])     # the rest lies under the stair
     m.add(p, "ramp wall", [(x1, y1, ROOF), (x1, yb, ROOF), (x1, yb, lo), (x1, yf, hi), (x1, yt, hi), (x1, yt, fl), (x1, y1, fl)], [(0, 1, 2), (0, 2, 5), (0, 5, 6), (5, 2, 3), (5, 3, 4)])
     m.add(p, "ramp wall", [(b, yb, ROOF), (b, yf, fl), (b, yt, fl), (b, yt, hi), (b, yf, hi), (b, yb, lo)], [(0, 1, 5), (1, 4, 5), (1, 2, 3), (1, 3, 4)])
     for u, v, s in ((x0, a, y1 + 0.2), (b, x1, yt)):
@@ -476,7 +482,7 @@ def stone_stair(m):
             m.add(p, "stair wall", [(x, v, z) for x, z in (q[2], q[3], q[0], q[1])])
         for i in range(4):
             x0, x1, h = cuts[i + 1], cuts[i], tops[i]            # its head is round
-            head = [(u, h), (u + (v - u) * 0.22, h + 0.27), (v - (v - u) * 0.22, h + 0.27), (v, h)]
+            head = [(u, h), ((u + v) / 2, h + 0.3), (v, h)]
             for (c, e), (d, f) in zip(head, head[1:]):
                 m.add(p, "coping", [(x0, c, e), (x1, c, e), (x1, d, f), (x0, d, f)], smooth=("coping", u, i))
             if i == 1:                                             # the gate stands over this end
@@ -498,7 +504,7 @@ def gate(m, x, y0, a, b, y1, z):
     for y, s in ((y0, 1), (y1, -1)):
         q = [(x - d, y, z), (x + d, y, z), (x + d, y, h), (x - d, y, h)]
         m.add(p, "gate side", q if s > 0 else q[::-1])
-    line = [(d, h), (d * 0.6, h + 0.34), (-d * 0.6, h + 0.34), (-d, h)]
+    line = [(d, h), (0.0, h + 0.38), (-d, h)]
     for (u, v), (q, w) in zip(line, line[1:]):
         m.add(p, "coping", [(x + u, y0, v), (x + u, y1, v), (x + q, y1, w), (x + q, y0, w)], smooth=("gate",))
     m.add(p, "gate side", [(x + u, y0, v) for u, v in line])
@@ -515,11 +521,11 @@ def pole(m):
     """On the tall tower."""
     (x, y), z = POLE["at"], TALL["top"]
     for (r, a), (q, b) in (((0.11, z), (0.07, POLE["top"])),):
-        c = lambda r, h: [(x + i * r, y + j * r, h) for i, j in ((1, 0), (0, 1), (-1, 0), (0, -1))]
+        c = lambda r, h: ring((x, y), r, h, 3)
         band(m, "flag pole", "iron", c(r, a), c(q, b))
-    for k in range(4):
+    for k in range(3):
         t = c(0.07, POLE["top"])
-        m.add("flag pole", "iron", [t[k], t[(k + 1) % 4], (x, y, POLE["top"] + 0.35)])
+        m.add("flag pole", "iron", [t[k], t[(k + 1) % 3], (x, y, POLE["top"] + 0.35)])
 
 
 SHIFT = (-(-X - STAIR["far"] - 0.25) - (X + ROUND["foot"])) / 2      # the whole in the middle of its ground

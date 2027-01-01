@@ -19,7 +19,7 @@ LONG = 2 * (M.X - M.IN)                     # a wall between its towers, in metr
 DEEP = 2 * (M.Y - M.IN)
 SLOTS = 7                                   # sides of a round tower in its picture: half of them
 ARC = [0.0]                                 # of a dome, from its foot up
-for (_r0, _z0), (_r1, _z1) in zip(M.ROUND["dome"][1:], M.ROUND["dome"][2:]):
+for (_r0, _z0), (_r1, _z1) in zip(M.ROUND["dome"], M.ROUND["dome"][1:]):
     ARC.append(ARC[-1] + math.hypot(_r1 - _r0, _z1 - _z0))
 FACET = 2 * M.ROUND["foot"] * math.sin(math.pi / M.SIDES)
 DISC = 3.2                                  # the dome's picture: its half width
@@ -147,13 +147,11 @@ class Placer:
                 return self.put("round", [(u, z[0]), (u + FACET, z[1]), (u + FACET, z[2]), (u, z[3])])
             if role == "head door":
                 return self.put("head_door", [(0, 0), (FACET, 0), (FACET, M.ROUND["top"] - M.ROOF), (0, M.ROUND["top"] - M.ROOF)])
-            if role == "rim":
-                return self.put("coping", [(slot % 6 + 0, 0.05), (slot % 6 + 1, 0.05), (slot % 6 + 1, 0.57), (slot % 6, 0.57)])
             cx, cy = self.middle(pts)                              # a disc seen from above, its way down the dome as long as the dome's
             out = []
             for p, h in zip(pts, z):
                 x, y = p[0] / S - cx, p[1] / S - cy
-                i = min(range(len(ARC)), key=lambda i: abs(M.ROUND["dome"][i + 1][1] - h))
+                i = min(range(len(ARC)), key=lambda i: abs(M.ROUND["dome"][i][1] - h))
                 k = DISC * (1 - ARC[i] / ARC[-1]) / max(math.hypot(x, y), 1e-6)
                 out.append((3.3 + x * k, 3.3 + y * k))
             return self.put("dome", out)
