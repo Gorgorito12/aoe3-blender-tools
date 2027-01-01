@@ -117,6 +117,12 @@ def units():
             assert np.abs(end[bone][:3, 3] - gr2_scene.to_file([want[:3]], M.UNITS)[0]).max() < .01, (name, bone)
         for bone in M.wheels(name):
             assert end[bone][1, 1] < -.95, f"{name}: {bone} has not gone half a turn"
+        t = np.linspace(0, 4, 81)                                # it stops at 2 s: the key before the last one is there to hold it
+        clip = ga.Animation.load(M.travel(name, data, "x", t, frame(0 * t, 10 * np.minimum(t, 2), 0 * t)))
+        for bone, track in clip.tracks.items():
+            k, p = track.position.knots, track.position.controls
+            if len(k) > 1:
+                assert k[-1] - k[-2] < .051 and np.abs(p[-1] - p[-2]).max() < 1e-4, (name, bone, k[-3:])
     lone = {b for b in M.pieces("brougham")[1] if M.turns_with("brougham", b)}
     assert lone == {"bone_front", "bone_attach_horse_a", "bone_wheel_01", "bone_wheel_02"}, lone
 
