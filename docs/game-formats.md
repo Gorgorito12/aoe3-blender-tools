@@ -274,6 +274,10 @@ drive and folders before it are ignored).
   begins its round again by a second such unit, at a moment when it is out of sight.
 - **A clip can take its vehicle out of sight**, under the ground, and bring it back somewhere else: the change of clip is a
   crossfade of a quarter of a second, so both ends have to be under the ground.
+- **A clip that ends where its vehicle stands needs a key right before its last one.** The game plays it as a loop: after the last
+  key but one a curve goes toward its first key, not to its last. A pose held for the last two seconds, with a key at each end, is
+  therefore not held: in the crossfade to the next clip a carriage slid back some metres and sank, its body twice as far as its
+  wheels, because their keys ended at different times (2026-12-31). `thin` keeps that key.
 - **What the scripts' language refuses here:** any `xsArray*` call closes the game; `return(a == b)` with a call or a constant in
   it does not compile; `cActionIdle` exists only in the units' own scripts. A script that does not compile leaves the city with
   nobody in it and says nothing on the screen. Lists have to be functions full of `if`, and variables.
