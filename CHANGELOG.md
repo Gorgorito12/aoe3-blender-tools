@@ -6,6 +6,8 @@ three together).
 
 ## Unreleased
 
+- `tools/muzzle_fx.py`: the flash and the smoke of a gun hang on its muzzle bone, so they follow the barrel wherever it points; `--turn`
+  writes copies of a shot's particles turned to one side, for guns in the flank of a vehicle. Test: `tests/test_muzzle_fx.py`.
 - `tools/hc_move.py`: a home city moved out of `art\homecity` is no longer black in a match between players. The game takes every
   lower-case `homecity\` out of the paths it writes down for the match, so the tree's own is now written `HomeCity\`.
 - `tools/make_townspeople.py` (`tools/townspeople_models.py`): six figures for the western home cities (a man, a lady, a scholar, a
