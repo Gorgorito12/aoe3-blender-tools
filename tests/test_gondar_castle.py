@@ -20,6 +20,16 @@ import make_gondar_castle as mgc  # noqa: E402
 A, M = mgc.A, mgc.M
 
 
+def made_up():
+    """Stands for a copy of the game: noise of the sizes that the cuts need."""
+    import numpy as np
+    rng = np.random.default_rng(1)
+
+    class Copy:
+        def image(self, key): return rng.integers(60, 220, (512, 512, 4), np.uint8)
+    return Copy()
+
+
 class Castle(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -53,18 +63,31 @@ class Castle(unittest.TestCase):
         for (part, role, pts, *_), corners in zip(self.m.faces, self.places):
             self.assertEqual(len(pts), len(corners), (part, role))
             xs, ys = zip(*corners)
+            if role in A.CUT:                                      # on the rails' sheet, which repeats sideways: inside one of its rows
+                self.assertTrue(any(min(ys) >= y - .01 and max(ys) <= y + h + .01 for y, h in A.ROWS.values()), (part, role, corners))
+                continue
             self.assertTrue(any(min(xs) >= x - 1 and max(xs) <= x + w + 1 and min(ys) >= y - 1 and max(ys) <= y + h + 1
                                 for x, y, w, h in A.REGIONS.values()), (part, role, corners))
+
+    def test_rails(self):
+        """Holes between the balusters, none in the hand rail nor in the beams, and both ends of the sheet meet."""
+        import numpy as np
+        import paint
+        sheet = paint.rails(made_up())
+        self.assertEqual((sheet.shape, sheet.dtype), ((A.RAIL_SHEET, A.RAIL_SHEET, 4), np.dtype(np.uint8)))
+        for name, (top, high) in A.ROWS.items():
+            row = sheet[top:top + high, :, 3]
+            self.assertEqual(row[:3].min(), 255, name)
+            self.assertLess(row[high // 3].min(), 10, name)
+            self.assertGreater(row[high // 3].max(), 200, name)
+            self.assertEqual(row[high - 8 if name != "flight rail" else high - 12].min(), 255, name)
+        for wide in (A.PITCH, A.CROSS):
+            self.assertAlmostEqual(A.RAIL_WIDE / wide, round(A.RAIL_WIDE / wide))
 
     def test_layout_merge_and_finish(self):
         import numpy as np
         import paint
-        rng = np.random.default_rng(1)
-
-        class Copy:                                                # stands for a copy of the game: noise of the sizes that the cuts need
-            def image(self, key): return rng.integers(60, 220, (512, 512, 4), np.uint8)
-
-        rgb, keep, own = paint.base(Copy())
+        rgb, keep, own = paint.base(made_up())
         self.assertEqual(rgb.shape, (A.SHEET * paint.K,) * 2 + (3,))
         self.assertTrue(0 <= keep.min() and keep.max() <= 1)
         self.assertLess(np.abs(paint.merge(rgb, rgb.copy(), keep) - rgb).max(), 1)

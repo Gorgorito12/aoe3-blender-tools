@@ -3,7 +3,10 @@
 
 One sheet of 512 x 512, as the game's own forts have. REGIONS are rectangles of it, in points from its top left corner, DOT points to a
 unit of the model (the forts have 15 to 16). `place` gives every face of a finished model its corners there. Sides that no view shows
-together share one picture: the back has the front's, the far side that of the stair's side turned over, the round towers all the same."""
+together share one picture: the back has the front's, the far side that of the stair's side turned over, the round towers all the same.
+
+The open rails have a small sheet of their own, RAIL_SHEET x RAIL_SHEET: there alpha 0 is a hole, here it is the owner's colour. It
+repeats along its width."""
 import math
 
 import model as M
@@ -19,8 +22,11 @@ for (_r0, _z0), (_r1, _z1) in zip(M.ROUND["dome"][1:], M.ROUND["dome"][2:]):
     ARC.append(ARC[-1] + math.hypot(_r1 - _r0, _z1 - _z0))
 FACET = 2 * M.ROUND["foot"] * math.sin(math.pi / M.SIDES)
 DISC = 3.2                                  # the dome's picture: its half width
-RAIL, BEAM = 1.15, 0.45                     # of a balcony: one picture, the heads of the beams under the rail
+RAIL, BEAM = 1.15, 0.45                     # of a balcony: its rail, and the heads of the beams under it
 PITCH = 0.30                                # from one baluster to the next
+RAIL_SHEET, RAIL_WIDE, CROSS = 128, 4.8, 1.2                      # the sheet of the rails, its width in metres, one crossed panel
+ROWS = {"rail": (0, 43), "cross": (43, 43), "flight rail": (86, 42)}                          # its rows: from the top, and how high
+CUT = ("rail", "cross")                     # the roles that lie on it
 T, V = M.TALL, M.VAULT
 WIDE, SIDE = T["x"][1] - T["x"][0], T["y"][1] - T["y"][0]
 VEND = V["x"][1] - V["x"][0]
@@ -28,15 +34,18 @@ VLONG = V["y"][1] - V["y"][0]
 _n = 6
 VARC = sum(math.dist(*[(VEND / 2 * math.cos(math.pi * k / _n), (V["top"] - V["wall"]) * math.sin(math.pi * k / _n)) for k in (i, i + 1)]) for i in range(_n // 2))
 
+MERLON = 0.9
+
 # Every region in metres: wide, high
 SIZES = {
     "front": (LONG, M.PARAPET), "stair": (DEEP, M.PARAPET), "round": (SLOTS * FACET, M.ROUND["top"]), "dome": (6.6, 6.6),
     "tall_a": (WIDE, T["top"] - M.CORNICE), "tall_b": (SIDE, T["top"] - M.ROOF), "rim": (WIDE + 2 * T["out"], T["parapet"] - T["top"]),
     "roof": (M.X - 0.6, M.Y - 0.6), "rubble": (9.9, 7.4), "vault": (VLONG, VARC), "vault_end": (VEND, V["top"] - M.ROOF),
-    "gable": (6.0, M.BELL["arch"] - M.PARAPET + 0.5), "bell": (2.5, M.BELL["top"] - M.BELL["arch"] + 0.25), "hood": (2.0, 1.95),
-    "merlon": (3 * 1.35, M.MERLON), "coping": (7.0, 0.62), "rail": (15.6, RAIL + BEAM), "rail_end": (1.15, RAIL + BEAM), "cap": (7.0, 0.16),
-    "boards": (3.4, 1.15), "flight": (4.6, 1.15), "steps": (2.7, 1.2), "gate": (4.34, 4.71), "block": (3.05, M.BLOCK["top"]), "door": (1.5, 2.9), "cloth": (1.9, 1.89),
-    "iron": (2.0, 0.3),
+    "gable": (M.BELL["half"] - M.BELL["gable"], M.BELL["arch"] - M.PARAPET + 0.5), "portal": (2 * M.BELL["gable"], M.BELL["top"] - M.PARAPET), "bell": (1.12, 1.35),
+    "hood": (2 * M.HOOD["half"], M.HOOD["top"] - T["top"] - 0.1), "entry": (2.7, 4.9), "window": (1.15, 2.35),
+    "merlon": (3 * MERLON, M.MERLON), "coping": (7.0, 0.62),
+    "boards": (3.4, 1.15), "flight": (4.6, 1.15), "steps": (2.7, 1.2), "stairs": (0.99, 3.2), "gate": (4.34, 3.55), "block": (3.05, M.BLOCK["top"]), "door": (1.5, 2.9), "cloth": (1.9, 1.89),
+    "iron": (2.0, 0.3), "drain": (0.44, 3.0),
 }
 SHAPES = {k: (math.ceil(w * DOT_M), math.ceil(h * DOT_M)) for k, (w, h) in SIZES.items()}
 
@@ -127,10 +136,12 @@ class Placer:
         t = self.turn(part, role)
         uv = [(u / S, v / S) for u, v in uv]
         z = [p[2] / S for p in pts]
-        if part == "round towers":
+        if part == "round towers" and role != "tower door":
             slot = self.shaft(pts)
             if role in ("shaft", "head"):
                 u = (slot + 1) % SLOTS * FACET                           # its whole width at any height: the next side goes on where it ends
+                if role == "head" and slot == SLOTS and self.middle(pts)[0] < M.SHIFT:
+                    return self.put("round", [(2 * FACET + b, h) for b, h in zip((FACET, 0, 0, FACET), z)])          # a door stands here: the next side turned over, which has no slot
                 return self.put("round", [(u, z[0]), (u + FACET, z[1]), (u + FACET, z[2]), (u, z[3])])
             if role == "rim":
                 return self.put("coping", [(slot % 6 + 0, 0.05), (slot % 6 + 1, 0.05), (slot % 6 + 1, 0.57), (slot % 6, 0.57)])
@@ -142,6 +153,8 @@ class Placer:
                 k = DISC * (1 - ARC[i] / ARC[-1]) / max(math.hypot(x, y), 1e-6)
                 out.append((3.3 + x * k, 3.3 + y * k))
             return self.put("dome", out)
+        if role == "back end":
+            return self.put("front", [(u + M.X - M.IN - M.BACK[0] - M.BACK[1], v) for u, v in uv])
         if part == "keep" and role in ("front", "back", "stair", "far"):
             return self.put("front" if role in ("front", "back") else "stair", uv, flip=role == "far")
         if role == "inside":                                       # the top of a wall's picture, pressed to the height
@@ -149,11 +162,8 @@ class Placer:
                 return self.put("front", [(u * LONG / max(q for q, _ in uv), M.PARAPET - 0.8 + v / max(q for _, q in uv) * 0.8) for u, v in uv], flip=t % 2)
             return self.fit("rim", uv, flip=t % 2)
         if role == "tower":
-            i = max(range(len(pts)), key=lambda q: abs(M.normal(pts, tris)[0]) > 0.5)
             wide = abs(M.normal(pts, tris)[0]) < 0.5
-            foot = M.CORNICE if wide else M.ROOF
-            del i
-            w = max(u for u, _ in uv)
+            w, foot = max(u for u, _ in uv), M.CORNICE if wide else M.ROOF
             return self.put("tall_a" if wide else "tall_b", [(u * (WIDE if wide else SIDE) / w, max(0.0, q - foot)) for (u, _v), q in zip(uv, z)], flip=M.normal(pts, tris)[0] > 0.5)
         if role == "tower rim":
             return self.fit("rim", uv)
@@ -163,54 +173,61 @@ class Placer:
             return self.fit("roof", uv, 0.3, 0.3)
         if role == "merlon":
             w, h, k = max(u for u, _ in uv), max(v for _, v in uv), (t * 5) % 3
-            return self.put("merlon", [((k + 0.03 + 0.94 * u / w) * 1.35, v / h * M.MERLON) for u, v in uv])
-        if role in ("merlon side", "ledge", "coping", "hood side", "bell side"):
+            return self.put("merlon", [((k + 0.03 + 0.94 * u / w) * MERLON, v / h * M.MERLON) for u, v in uv])
+        if role in ("slim", "slim head"):
+            h, k, w = max(v for _, v in uv), t % 3, max(u for u, _ in uv)
+            lo, hi = (0.0, 0.8) if role == "slim" else (0.8, 1.0)
+            return self.put("merlon", [((k + 0.1 + 0.8 * u / w) * MERLON, (lo + v / h * (hi - lo)) * M.MERLON) for u, v in uv])
+        if role in ("merlon side", "ledge", "coping", "hood side", "bell side", "reveal", "gate side", "portal side"):
             return self.strip("coping", longwise(pts, tris), 0.04, 0.58)
         if role == "vault":
             k = t if t < 3 else 5 - t                              # both sides of the ridge
             step = VARC / 3
             lo, hi = k * step, (k + 1) * step
-            along = [q[1] / S - V["y"][0] for q in pts]
+            along = [min(VLONG, max(0.0, q[1] / S - V["y"][0])) for q in pts]
             return self.put("vault", [(u, v) for u, v in zip(along, (lo, lo, hi, hi) if t < 3 else (hi, hi, lo, lo))])
         if role == "vault end":
             return self.put("vault_end", uv)
-        if role in ("vault wall", "ramp wall", "stair wall"):
+        if role == "vault arch":                                   # the plaster under the arch: the head of that picture
+            return self.put("vault_end", [(u * VEND / max(a for a, _ in uv), V["wall"] - M.ROOF + v) for u, v in uv])
+        if role == "skirting":                                     # the plaster of the vault
+            return self.fit("vault", uv, 0.3, 0.7)
+        if role in ("vault wall", "ramp wall", "stair wall", "tower foot", "wing", "pier", "low wall", "vault back"):
             return self.fit("rubble", uv, (t * 0.382) % 1, 0.0 if role == "stair wall" else 0.5, flip=t % 2)
         if role == "block":
             return self.put("block", uv) if M.normal(pts, tris)[0] < -0.5 else self.fit("rubble", uv, 0.2)
-        if role in ("gable", "bell", "hood", "door"):
+        if role == "little window":                                # the head of a window, over a sill of its own
+            return self.put("window", [(0.15 + u, 1.1 + v) for u, v in uv])
+        if role in ("bell", "door", "window", "entry"):
             return self.fit(role, uv)
-        if role == "gate":
-            n = M.normal(pts, tris)
-            if abs(n[0]) > 0.5:                                    # across the steps: the two faces with the arch
-                y0, z0 = (M.STAIR["y"][0] - 0.07) * S, GATE
-                return self.put("gate", [((p[1] - y0) / S, p[2] / S - z0) for p in pts])
-            return self.strip("coping", longwise(pts, tris), 0.04, 0.58)
+        if role == "tower door":                                   # the door alone, with little of the stone beside it
+            return self.put("door", [(0.25 + u, v) for u, v in uv])
+        x = [p[0] / S - M.SHIFT for p in pts]
+        if role == "gable":                                        # both halves of the blind arch: from its middle outwards
+            return self.put("gable", [(max(0.0, abs(a - M.BELL["x"]) - M.BELL["gable"]), b - M.PARAPET + 0.5) for a, b in zip(x, z)])
+        if role == "portal":
+            return self.put("portal", [(a - M.BELL["x"] + M.BELL["gable"], b - M.PARAPET) for a, b in zip(x, z)])
+        if role == "hood":
+            return self.put("hood", [(a - M.HOOD["x"] + M.HOOD["half"], b - T["top"] - 0.1) for a, b in zip(x, z)])
+        if role == "gate":                                         # across the steps
+            return self.put("gate", [(p[1] / S - M.STAIR["y"][0] + 0.07, b - GATE) for p, b in zip(pts, z)])
         if role == "steps":
             if part == "stone stair":
                 w, h = max(u for u, _ in frame(pts, tris)), max(v for _, v in frame(pts, tris))
                 return self.put("steps", [(u, 0.62 + v / h * 0.56) for u, v in self.across(pts)])
             return self.fit("steps", self.across(pts), 0.5)
+        if role == "stairs":                                       # several steps in one picture, from below to above
+            y, x = [p[1] / S for p in pts], [p[0] / S for p in pts]
+            return self.put("stairs", [((a - min(x)) / (max(x) - min(x)) * SIZES["stairs"][0], (max(y) - b) / (max(y) - min(y)) * SIZES["stairs"][1]) for a, b in zip(x, y)])
         if role == "risers":
             h = max(v for _, v in uv)
             return self.put("steps", [(u, v / h * 0.6) for u, v in uv])
-        if role == "beams":
-            return self.strip("rail", uv, 0.0, BEAM)
-        if role == "rail":
-            if part == "wooden stair":
-                a = frame(pts, tris)
-                h = 1.4
-                k = [0, 0, h, h]
-                w = max(math.dist(pts[0][:2], pts[1][:2]) / S, 0.3)
-                start = PITCH * ((t * 3) % 20)
-                del a
-                return self.put("rail", [(start, k[0] + 0.1), (start + w, k[1] + 0.1), (start + w, k[2] + 0.1), (start, k[3] + 0.1)])
-            return self.strip("rail", uv, BEAM, BEAM + RAIL, PITCH)
-        if role == "rail end":
-            h = max(v for _, v in uv)
-            return self.put("rail_end", [(u, v + RAIL + BEAM - h) for u, v in uv])
-        if role == "rail top":
-            return self.strip("cap", longwise(pts, tris), 0.02, 0.14)
+        if role in CUT:                                            # upright at any slope; whole panels, or from one baluster to another
+            w, h = math.dist(pts[0][:2], pts[1][:2]) / S, (pts[3][2] - pts[0][2]) / S
+            n = max(1, round(w / CROSS / 1.15)) * CROSS if role == "cross" else max(1, round(w / PITCH)) * PITCH
+            row, high = ROWS["flight rail" if part == "wooden stair" and role == "rail" else role]
+            up = min(1.0, h / (RAIL + BEAM))
+            return [(a / RAIL_WIDE * RAIL_SHEET, row + high - b * high) for a, b in ((0, 1 - up), (n, 1 - up), (n, 1), (0, 1))]
         if role == "boards":
             return self.strip("boards", longwise(pts, tris))
         if role == "flight":
@@ -218,6 +235,8 @@ class Placer:
         if role == "cloth":
             w, h = max(u for u, _ in uv), max(v for _, v in uv)
             return self.put("cloth", [(u / w * 1.9, v / h * 1.89) for u, v in uv])
+        if role == "drain":
+            return self.put("drain", [(u / max(a for a, _ in uv) * 0.44, v / max(b for _, b in uv) * 3.0) for u, v in uv])
         if role == "iron":
             k = max(0.01, max(z) - min(z))
             return self.put("iron", [(min(1.9, (q - min(z)) / k * 1.9), 0.04 + 0.2 * (i in (1, 2))) for i, q in enumerate(z)])
@@ -250,6 +269,8 @@ if __name__ == "__main__":
     print(f"{used / SHEET ** 2:.0%} of the sheet")
     spots = place(_MODEL)
     for (part, role, *_), c in zip(_MODEL.faces, spots):
+        if role in CUT:
+            continue
         x, y = [a for a, _ in c], [b for _, b in c]
         if min(x) < -1 or min(y) < -1 or max(x) > SHEET + 1 or max(y) > SHEET + 1:
             print("off the sheet:", part, role, [tuple(round(v) for v in q) for q in c])

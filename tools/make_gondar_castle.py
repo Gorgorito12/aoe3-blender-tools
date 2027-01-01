@@ -11,8 +11,8 @@ tools/gondar_castle/made.json (their SHA-256), then looks for holes, faces in on
 would touch (needs bpy, as --draw does).
 
 Without --game no game file is read or needed. With it, the texture is laid out from pieces of that copy's own forts, which it only
-reads: layout.png, the big sheet before any paint, and castle.png (512 x 512, alpha 0 where the owner's colour shows: the cloths of the
-balconies). --lora has a ComfyUI that is already running (--comfy) paint the whole layout over with that LoRA, and keeps what came
+reads: layout.png, the big sheet before any paint, castle.png (512 x 512, alpha 0 where the owner's colour shows: the cloths of the
+balconies) and rails.png (128 x 128, the open rails: alpha 0 is a hole; no LoRA touches it). --lora has a ComfyUI that is already running (--comfy) paint the whole layout over with that LoRA, and keeps what came
 back as sheet.png; --sheet uses such a picture again, with no graphics card, and gives the same bytes. --draw adds pictures from the
 game's camera and from the other sides: in clay, or painted for a blue owner when there is a texture.
 
@@ -34,15 +34,18 @@ VIEWS = {"front": -40, "right": 50, "behind": 140, "left": 230}            # the
 
 def obj(m, places):
     """The model as Wavefront text; the back of a face drawn from both sides is in it too."""
-    out, body, ids, uvs, last = ["# Fasilides' Castle; Z is up; castle.png"], [], {}, {}, None
-    for (part, _role, pts, tris, _uv, _tag), corners in zip(m.faces, places):
-        if part != last:
-            body += [f"g {part.replace(' ', '_')}", "usemtl castle"]
-            last = part
+    out, body, ids, uvs, last = ["# Fasilides' Castle; Z is up; castle.png and rails.png"], [], {}, {}, (None, None)
+    for (part, role, pts, tris, _uv, _tag), corners in zip(m.faces, places):
+        sheet, side = ("rails", A.RAIL_SHEET) if role in A.CUT else ("castle", A.SHEET)
+        if part != last[0]:
+            body.append(f"g {part.replace(' ', '_')}")
+        if (part, sheet) != last:
+            body.append("usemtl " + sheet)
+            last = part, sheet
         v = []
         for p, (x, y) in zip(pts, corners):
             a = "v " + " ".join(f"{c + 0.0:.4f}".replace("-0.0000", "0.0000") for c in p)
-            b = f"vt {x / A.SHEET:.5f} {1 - y / A.SHEET:.5f}"
+            b = f"vt {x / side:.5f} {1 - y / side:.5f}"
             for table, text in ((ids, a), (uvs, b)):
                 if text not in table:
                     table[text] = len(table) + 1
@@ -61,13 +64,14 @@ def digests(made): return {name: hashlib.sha256(data).hexdigest() for name, data
 
 
 def texture(o):
-    """layout.png, sheet.png when a LoRA paints, and castle.png; gives the texture as it looks for a blue owner."""
+    """layout.png, sheet.png when a LoRA paints, castle.png and rails.png; gives both as they look for a blue owner."""
     sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "aoe3_blender_tools")]
     import numpy as np
     from PIL import Image
     import hc_scene
     import paint
-    rgb, keep, own = paint.base(hc_scene.Copy(o.game, o.out))
+    copy = hc_scene.Copy(o.game, o.out)
+    rgb, keep, own = paint.base(copy)
     save = lambda a, name: Image.fromarray(a).save(os.path.join(o.out, name))  # noqa: E731
     save(np.clip(rgb, 0, 255).astype(np.uint8), "layout.png")
     if o.lora:
@@ -82,18 +86,20 @@ def texture(o):
         rgb = paint.merge(rgb, new, keep)
     castle = paint.finish(rgb, own)
     save(castle, "castle.png")
-    return Image.fromarray(np.dstack([paint.shown(castle, (45, 45, 245)), np.full(castle.shape[:2], 255, np.uint8)]))
+    rails = paint.rails(copy)
+    save(rails, "rails.png")
+    return Image.fromarray(np.dstack([paint.shown(castle, (45, 45, 245)), np.full(castle.shape[:2], 255, np.uint8)])), Image.fromarray(rails)
 
 
-def draw_all(m, places, picture, out):
+def draw_all(m, places, pictures, out):
     import draw
     draw.low_priority()
     for name, turn in VIEWS.items():
         draw.clear()
         draw.light()
         draw.put_ground()
-        if picture:
-            draw.put_painted(m, places, picture)
+        if pictures:
+            draw.put_painted(m, places, pictures, A.CUT)
         else:
             draw.put_model(m, culled=True)
             draw.put_square(M.HALF)
@@ -133,9 +139,9 @@ def main(argv=None):
         with open(os.path.join(o.out, name), "wb") as f:
             f.write(data)
     print(m.count(), "triangles of", M.LIMIT)
-    picture = texture(o) if o.game else None
+    pictures = texture(o) if o.game else None
     if o.draw:
-        draw_all(m, places, picture, o.out)
+        draw_all(m, places, pictures, o.out)
     return 0
 
 

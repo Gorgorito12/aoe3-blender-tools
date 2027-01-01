@@ -106,16 +106,17 @@ def put_model(model, at=(0, 0, 0), turn=0.0, culled=False, colours=None, lines=N
     return thing("palace", points, faces, mats, slots, smooth, at, turn, uvs)
 
 
-def put_painted(model, places, picture, at=(0, 0, 0), turn=0.0, culled=True):
-    """The palace with its texture: places from atlas.place, picture a PIL one. Culled as the game does, but for
-    the faces drawn from both sides; culled=False shows the undersides, for a view from lower than the game's."""
-    mats = [material(f"palace {both}", CLAY, culled=culled and not both, picture=picture, rough=.8, repeats=True) for both in (False, True)]
-    w, h = picture.size
+def put_painted(model, places, pictures, cut=(), at=(0, 0, 0), turn=0.0, culled=True):
+    """The castle with its textures: places from atlas.place, pictures two PIL ones, the sheet and that of the roles in `cut`, whose
+    alpha is a hole. Culled as the game does, but for the faces drawn from both sides; culled=False shows the undersides, for a view
+    from lower than the game's."""
+    mats = [material(f"castle {k}", CLAY, culled=culled and k == 0, picture=pictures[k == 2], rough=.8, repeats=True) for k in range(3)]
     points, faces, slots, smooth, seen, uvs = [], [], [], [], {}, []
     for (part, role, pts, tris, _uv, tag), corners in zip(model.faces, places):
         if tag == "back":
             continue
-        soft = isinstance(tag, tuple)
+        soft, kind = isinstance(tag, tuple), 2 if role in cut else int(tag == "both")
+        w, h = pictures[kind == 2].size
         ids = []
         for p in pts:
             key = (tag, tuple(round(c, 4) for c in p)) if soft else len(points)
@@ -125,10 +126,10 @@ def put_painted(model, places, picture, at=(0, 0, 0), turn=0.0, culled=True):
             ids.append(seen[key])
         for t in tris:
             faces.append([ids[i] for i in t])
-            slots.append(int(tag == "both"))
+            slots.append(kind)
             smooth.append(soft)
             uvs += [(corners[i][0] / w, 1 - corners[i][1] / h) for i in t]
-    return thing("palace", points, faces, mats, slots, smooth, at, turn, uvs)
+    return thing("castle", points, faces, mats, slots, smooth, at, turn, uvs)
 
 
 def put_square(half, at=(0, 0, 0), w=0.09):

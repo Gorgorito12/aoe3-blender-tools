@@ -28,7 +28,7 @@ BRICKS, WOOD, DARK, FLOOR = (160, 97, 70), (98, 67, 46), (70, 46, 33), (176, 157
 STEP = (190, 173, 145)
 IRON, CLOTH, GOLD = (70, 72, 78), (186, 186, 186), (212, 178, 96)
 SHADE = np.array((38, 31, 27), np.float32)
-KEEP = {"rail": .75, "rail_end": .75, "cap": .85, "iron": .9, "merlon": .5, "coping": .55, "door": .5, "cloth": .9, "steps": .7, "bell": .5, "boards": .5, "flight": .6}
+KEEP = {"iron": .9, "window": .5, "entry": .5, "portal": .45, "hood": .45, "merlon": .5, "coping": .55, "door": .5, "cloth": .9, "steps": .7, "bell": .5, "boards": .5, "flight": .6, "stairs": .65, "drain": .8}
 S = {}
 
 
@@ -290,7 +290,7 @@ def wall(c):
     if c.name == "front":
         under(c, M.FLOOR - .25, .42, .95)                          # the long balcony's shade
     for at, z, w, h, kind in here:
-        if c.name == "stair" and z == 7.5 and at != -5.6:          # a small balcony's
+        if c.name == "stair" and z == 7.5:          # a small balcony's
             d = M.FLOOR - .3 - c.Y
             c.shade(1 - .42 * np.exp(-np.maximum(d, 0) / .8) * (d > 0), c.box(at_(at) - 1.7, 0, at_(at) + 1.7, 99, .2))
     for at, z, w, h, kind in here:
@@ -333,13 +333,12 @@ def tall(c):
     course(c, M.TALL["band"] - base - .05, .30)
     under(c, c.high, .40, .6)
     if c.name == "tall_a":
-        x = 6.3 - M.TALL["x"][0]
+        x = M.HOOD["x"] - M.TALL["x"][0]
         d = M.TALL["band"] - base - .45 - c.Y
         c.shade(1 - .42 * np.exp(-np.maximum(d, 0) / .8) * (d > 0), c.box(x - 1.6, 0, x + 1.6, 99, .2))
-        opening(c, x, 16.0 - base, 1.1, 2.1, "window")
+        opening(c, x, 15.3 - base, 1.1, 2.1, "window")
         opening(c, x, 20.5 - base, 1.2, 2.5, "door")
     else:
-        opening(c, 4.5, 16.4 - base, .6, 1.7, "window")
         foot(c, .25, .5)
     c.shade(.93, 1 - smooth(np.minimum(c.X, c.wide - c.X), .0, .25))
 
@@ -370,9 +369,8 @@ def vault(c):
 
 
 def vault_end(c):
-    rubble(c)
+    plaster(c, PLAIN)
     foot(c, .3, .5)
-    opening(c, c.wide / 2, .05, 1.3, 2.6, "door")
     r = c.wide / 2
     top = M.VAULT["wall"] - M.ROOF
     d = np.where(c.Y > top, np.hypot((c.X - r) / r, (c.Y - top) / (M.VAULT["top"] - M.VAULT["wall"])), np.abs(c.X - r) / r)
@@ -381,38 +379,54 @@ def vault_end(c):
 
 
 def gable(c):
+    """One half of the blind arch, from its middle outwards: plaster, with a stone moulding along its edge."""
     plaster(c, PLAIN)
-    r = c.wide / 2
-    d = np.hypot((c.X - r) / r, c.Y / c.high)
-    c.put(np.array(TRIM, np.float32) * 1.03, smooth(d, .84, .88) * .9)
-    c.shade(.74, smooth(d, .78, .84) * (1 - smooth(d, .84, .86)))
+    d = np.hypot((c.X + M.BELL["gable"]) / M.BELL["half"], c.Y / c.high)
+    c.put(np.array(TRIM, np.float32) * 1.03, smooth(d, .86, .90) * .9)
+    c.shade(.74, smooth(d, .80, .86) * (1 - smooth(d, .86, .88)))
+    c.shade(.84, 1 - smooth(c.X, 0, .4))
+
+
+def portal(c):
+    """The gate in the middle of the front's gable, round its way through; a moulding at the foot of its arch and along its top."""
+    rubble(c)
+    x, (r, spring) = c.wide / 2, M.BELL["hole"]
+    spring -= M.PARAPET
+    d = arched(c, x, 0, 2 * r, spring + r)
+    c.put(np.array(TRIM, np.float32), smooth(d, -.28, -.24) * (c.Y < spring) * .9)
+    voussoirs(c, x, 0, 2 * r, spring + r, .34)
+    course(c, c.high - .12, .24)
+    c.put(np.array(TRIM, np.float32), c.box(x - r - .5, spring - .1, x + r + .5, spring + .08, .02) * .9)
 
 
 def bell(c):
+    """The little belfry, with its round hole."""
     rubble(c)
-    x = c.wide / 2
-    voussoirs(c, x, .1, 1.3, 1.5, .24)
-    glass(c, x, .1, 1.3, 1.5)
-    k = c.box(x - .2, .75, x + .2, 1.1, .05)                       # the bell
-    c.put(np.array(GOLD, np.float32) * .8, k)
-    c.shade(1.06, c.box(-1, 1.9, 9, 9))
+    d = .2 - np.hypot(c.X - c.wide / 2, c.Y - .72)
+    c.put(np.array(TRIM, np.float32), smooth(d, -.14, -.1) * .9)
+    c.put(SHADE, smooth(d, -.02, .03))
+    c.shade(1.06, c.box(-1, 1.05, 9, 9))
 
 
 def hood(c):
+    """The arch over the top balcony, open."""
     plaster(c, PLAIN)
-    voussoirs(c, c.wide / 2, 0, 1.2, 1.5, .22)
-    glass(c, c.wide / 2, 0, 1.2, 1.5)
+    r, spring = M.HOOD["hole"]
+    spring -= M.TALL["top"] + .1
+    x = c.wide / 2
+    c.shade(.9, c.box(-1, 0, 99, .9, .1))
+    voussoirs(c, x, 0, 2 * r, spring + r, .30)
 
 
 def merlon(c):
     """Three of them side by side, each round-headed, its rim lit."""
     rubble(c)
     for i in range(3):
-        x = (i + .5) * 1.35
-        w = 1.27
+        x = (i + .5) * A.MERLON
+        w = A.MERLON * .94
         top = c.high
         h = np.where(c.Y > top * .74, np.abs(c.X - x) / (w / 2) + 0, np.abs(c.X - x) / (w / 2))
-        own = np.abs(c.X - x) < .675
+        own = np.abs(c.X - x) < A.MERLON / 2
         c.shade(.86, smooth(h, .84, 1.0) * own)
     c.shade(.80 + .30 * smooth(c.Y, 0, c.high * .9))
 
@@ -436,30 +450,6 @@ def planks(c, colour, m=1.0, across=True):
     c.put(toned(a[s:s + c.h, t:t + c.w], colour, .4, .9), m)
 
 
-def rail(c):
-    """A wooden balustrade over a floor beam: posts, balusters with the dark between them, a middle rail; the beam's heads below."""
-    planks(c, WOOD)
-    y = c.Y - A.BEAM
-    u = np.abs((c.X / A.PITCH) % 1 - .5) * 2                       # 0 in the middle of a baluster
-    gap = smooth(u, .46, .60) * smooth(y, .10, .14) * (1 - smooth(y, .98, 1.02)) * (1 - c.box(-1, A.BEAM + .52, 99, A.BEAM + .62, .015))
-    post = (np.abs((c.X / (A.PITCH * 6)) % 1 - .5) > .44) & (y > 0)
-    gap = gap * (1 - post)
-    c.put(SHADE * 1.25, gap)
-    c.shade(1.10, (1 - smooth(u, .0, .3)) * (1 - gap) * (y > .1))
-    c.shade(1.16, post * 1.0)
-    c.shade(1.14, smooth(y, 1.0, 1.05))
-    c.shade(.60, (1 - smooth(np.abs(y), .0, .05)))
-    head = np.abs((c.X / .78) % 1 - .5) < .17                      # the heads of the beams that carry the floor
-    c.shade(np.where(head, 1.22, .70), (y < -.06) * 1.0)
-    c.shade(.62, 1 - smooth(c.Y, .0, .07))
-
-
-def cap(c):
-    planks(c, WOOD)
-    c.shade(1.28)
-    c.shade(.8, 1 - smooth(c.Y, 0, .03))
-
-
 def boards(c):
     planks(c, WOOD)
     c.shade(1.05)
@@ -472,10 +462,20 @@ def flight(c):
     c.shade(.52 + .62 * smooth(f, .0, .45))
 
 
+def whole(a, limit=.56, wide=3):
+    """Slabs without the black holes at their corners: dark spots wider than a joint get the colour round them."""
+    l = lum(a)
+    dark = Image.fromarray(((l < np.median(l) * limit) * 255).astype(np.uint8))
+    spot = np.asarray(dark.filter(ImageFilter.MinFilter(wide)).filter(ImageFilter.MaxFilter(wide + 4)).filter(ImageFilter.GaussianBlur(1)), np.float32)[..., None] / 255
+    good = (spot[..., 0] < .1).astype(np.float32)
+    near = np.stack([blur(a[..., i] / 255 * good, 10) * 255 for i in range(3)], 2) / np.maximum(blur(good, 10), .05)[..., None]
+    return a * (1 - spot) + near * spot
+
+
 def paved(c, colour):
     """The Agra Fort's square slabs."""
     x0, y0, x1, y1 = SLABS
-    a = size(S["slabs"][y0:y1, x0:x1, :3], (x1 - x0) * K, (y1 - y0) * K)
+    a = whole(size(S["slabs"][y0:y1, x0:x1, :3], (x1 - x0) * K, (y1 - y0) * K))
     a = np.concatenate([np.concatenate([a, a[:, ::-1]], 1), np.concatenate([a[::-1], a[::-1, ::-1]], 1)])
     a = np.tile(a, (c.h // a.shape[0] + 1, c.w // a.shape[1] + 1, 1))[:c.h, :c.w]
     l = lum(a)
@@ -493,13 +493,22 @@ def steps(c):
     c.shade(1 + cloud(c.rng, c.w, c.h, 24, 12) * .06)
 
 
+def stairs(c):
+    """The stair on the roof from above: eight treads, each with its edge lit and the shade of the next one behind it."""
+    paved(c, STEP)
+    f = (c.Y / (c.high / 8)) % 1
+    c.shade(.60 + .52 * smooth(f, .0, .16) - .30 * smooth(f, .62, 1.0))
+    c.shade(.86, 1 - smooth(np.minimum(c.X, c.wide - c.X), .0, .12))
+
+
 def gate(c):
     rubble(c)
     x = c.wide / 2
-    w = M.STAIR["y"][1] - M.STAIR["y"][0] - 2 * M.STAIR["wall"] - .14
-    d = arched(c, x, -2, w, 2 + 2.6 + w / 2 * .75)
-    c.put(np.array(TRIM, np.float32), smooth(d, -.34, -.30) * (1 - smooth(d, .0, .04)) * .6)
-    voussoirs(c, x, 0, w, 2.6 + w / 2 * .88, .46)
+    r = (M.STAIR["y"][1] - M.STAIR["y"][0] - 2 * M.STAIR["wall"] - .14) / 2
+    d = arched(c, x, 0, 2 * r, 1.35 + r)
+    c.put(np.array(TRIM, np.float32), smooth(d, -.34, -.30) * (c.Y < 1.35) * .6)
+    voussoirs(c, x, 0, 2 * r, 1.35 + r, .42)
+    course(c, c.high - .12, .24)
 
 
 def block(c):
@@ -510,9 +519,20 @@ def block(c):
 
 
 def door(c):
-    """The door on the tall tower's side, with the stone round it."""
+    """A door of the towers and of the vaulted room, with the stone round it."""
     rubble(c)
     opening(c, .75, 0, .95, 2.45, "door")
+
+
+def window(c):
+    rubble(c)
+    opening(c, c.wide / 2, .2, .62, 1.75, "window")
+
+
+def entry(c):
+    """The door at the head of the stone stair."""
+    rubble(c)
+    opening(c, c.wide / 2, .12, 1.8, 4.2, "door")
 
 
 def cloth(c):
@@ -528,13 +548,64 @@ def cloth(c):
     c.put(np.array(GOLD, np.float32) * fold[..., None], c.gold)
 
 
+def drain(c):
+    """A channel down the wall for the rain: dark and damp in the middle, with its two edges of stone."""
+    plaster(c, TRIM)
+    d = np.abs(c.X - c.wide / 2) / (c.wide / 2)
+    c.put(np.array((118, 103, 84), np.float32) * (1 + cloud(c.rng, c.w, c.h, 5, 60) * .16)[..., None], 1 - smooth(d, .52, .72))
+    c.shade(1 - .35 * smooth(c.X, c.wide * .2, c.wide * .45) * (1 - smooth(c.X, c.wide * .45, c.wide * .6)))
+
+
 def iron(c):
     c.put(np.array(IRON, np.float32) * (1 + cloud(c.rng, c.w, c.h, 8) * .1)[..., None])
 
 
 PAINT = {"front": wall, "stair": wall, "round": round_, "dome": dome, "tall_a": tall, "tall_b": tall, "rim": rim, "roof": roof, "rubble": stone, "vault": vault, "vault_end": vault_end,
-         "gable": gable, "bell": bell, "hood": hood, "merlon": merlon, "coping": coping, "rail": rail, "rail_end": rail, "cap": cap, "boards": boards, "flight": flight, "steps": steps,
-         "gate": gate, "block": block, "door": door, "cloth": cloth, "iron": iron}
+         "gable": gable, "portal": portal, "bell": bell, "hood": hood, "merlon": merlon, "coping": coping, "boards": boards, "flight": flight, "steps": steps, "stairs": stairs, "gate": gate, "block": block,
+         "door": door, "window": window, "entry": entry, "cloth": cloth, "iron": iron, "drain": drain}
+
+
+def rails(copy):
+    """The sheet of the open rails (H x W x 4), its alpha 0 where one sees through: upright balusters over the heads of the floor's
+    beams, the crossed panels of the landings, and the balusters over the string of a flight. Drawn at 8 times its size."""
+    load(copy)
+    n, k = A.RAIL_SHEET, 8
+    kx = n * k / A.RAIL_WIDE
+    yy, xx = np.mgrid[0:n * k, 0:n * k].astype(np.float32) + .5
+    X, solid, light = xx / kx, np.zeros((n * k, n * k), np.float32), np.ones((n * k, n * k), np.float32)
+    bar = lambda d, w: (np.abs(d) < w / 2).astype(np.float32)  # noqa: E731
+    for name, (top, high) in A.ROWS.items():
+        s = np.s_[top * k:(top + high) * k]
+        x, y = X[s], A.RAIL - (yy[s] - top * k) / (high * k) * (A.RAIL + A.BEAM)        # y: 0 at the floor, RAIL on top
+        up = bar(y - A.RAIL + .07, .14)
+        if name == "cross":
+            u, v = (x % A.CROSS) - A.CROSS / 2, (y - .5) / .84 * (A.CROSS - .1)
+            post = np.maximum(bar(np.abs(u) - A.CROSS / 2, .17), 0)
+            brace = np.maximum(bar(u - v, .14), bar(u + v, .14)) * (y > 0) * (y < A.RAIL)
+        else:
+            u = (x % A.PITCH) - A.PITCH / 2
+            post = np.maximum(bar(u, .105), bar((x % (A.PITCH * 4)) - A.PITCH / 2, .17)) * (y > 0)
+            brace = bar(y - .14, .09)
+        low = (y < .03) * (1.0 if name != "flight rail" else (y > -.34) * 1.0)
+        m = np.maximum.reduce([up, post * (y > -.02), brace, low])
+        solid[s] = m
+        t = 1.0 + .22 * up * (y > A.RAIL - .06) - .12 * (brace > post)
+        t = t * np.where(low > 0, np.where((np.abs((x / .6) % 1 - .5) < .2) | (name == "flight rail"), .98, .66), 1)
+        light[s] = t * (1 - .35 * low * (y < -.36))
+    x0, y0, x1, y1 = PLANKS
+    a = size(S["fort"][y0:y1, x0:x1, :3], (x1 - x0) * 3, (y1 - y0) * 3)
+    a = np.tile(a, (n * k // a.shape[0] + 1, n * k // a.shape[1] + 1, 1))[:n * k, :n * k]
+    a = np.clip(toned(a, WOOD, .5, .9) * light[..., None] * 1.12, 0, 255)
+    less = lambda q: q.reshape(n, k, n, k, -1).mean((1, 3))  # noqa: E731
+    cover = less(solid[..., None])
+    rgb = less(a * solid[..., None]) / np.maximum(cover, 1e-3)
+    full = cover[..., 0] > .02
+    for _ in range(10):                                            # the wood's colour goes on into the holes, or their edges turn dark from afar
+        for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            new = np.roll(full, step, axis) & ~full
+            rgb[new] = np.roll(rgb, step, axis)[new]
+            full |= new
+    return np.concatenate([np.clip(rgb, 0, 255), np.clip((cover - .18) / .45, 0, 1) * 255], 2).round().astype(np.uint8)
 
 
 def base(copy):

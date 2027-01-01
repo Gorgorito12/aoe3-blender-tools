@@ -20,12 +20,17 @@ S = 0.87
 SIDES = 14                                  # of a round tower
 X, Y = 10.2, 10.05                          # half the keep; the round towers stand on its corners
 IN = 1.9                                    # a wall ends this far from the corner, inside the round tower
-FLOOR, CORNICE, PARAPET, MERLON, ROOF = 7.3, 14.7, 15.5, 1.5, 14.3
-ROUND = dict(foot=2.65, head=2.33, top=19.0, dome=[(2.52, 19.0), (2.52, 19.35), (2.36, 20.3), (1.86, 21.15), (1.02, 21.68), (0.0, 21.85)])
-TALL = dict(x=(2.9, 9.75), y=(-Y, -4.0), band=20.2, top=25.8, parapet=26.7, out=0.22)
-VAULT = dict(x=(-5.6, -2.1), y=(1.5, 8.9), wall=19.0, top=20.8)
-RAMP = dict(y=(-4.0, 6.6), x=(2.9, 4.6), high=20.9, low=16.6)
-BELL = dict(x=-0.9, half=3.0, arch=16.9, gable=1.25, top=19.3)
+FLOOR, CORNICE, PARAPET, MERLON, ROOF = 7.3, 14.7, 15.5, 1.4, 14.3
+THICK = 0.6                                 # of a parapet
+ROUND = dict(foot=2.65, head=2.33, top=19.0, dome=[(2.52, 19.0), (2.52, 19.35), (2.26, 20.55), (1.36, 21.5), (0.0, 21.88)])
+TALL = dict(x=(3.0, X + 0.06), y=(-Y, -4.0), band=20.2, top=25.8, parapet=26.7, out=0.22)
+WALK = dict(y=-2.85, z=20.05, high=21.25, wing=9.46)           # the gallery behind the tall tower, between its wing wall and the roof stair
+RAMP = dict(x=(2.36, 4.05), y=(-4.86, 6.3), flat=-1.5, low=16.5, wall=0.35)
+VAULT = dict(x=(-5.7, -2.5), y=(2.6, Y + 0.05), wall=19.0, top=20.8, eave=0.14)
+BELL = dict(x=-0.9, half=3.45, arch=16.9, gable=1.45, top=18.15, hole=(0.62, 16.75))
+HOOD = dict(x=6.4, half=1.0, hole=(0.55, 27.1), top=28.65)
+GAP = (6.25, 7.3)                           # where the wooden stair comes out on the tall tower
+WOOD = dict(wide=1.15, door=(-8.7, -7.45), turn=-4.85, land=(6.0, 7.78), z=(20.3, 22.85, 25.75))
 STAIR = dict(y=(-7.75, -3.55), wall=0.75, land=1.5, far=9.6, steps=11, gate=0.52)
 BLOCK = dict(y=(-3.55, -0.5), x=5.4, top=5.7)
 POLE = dict(at=(8.6, -5.2), top=32.2, flag=(2.0, 1.5))
@@ -36,15 +41,14 @@ POLE = dict(at=(8.6, -5.2), top=32.2, flag=(2.0, 1.5))
 OPENINGS = [
     ("front", -6.4, 0.0, 1.9, 4.1, "door"), ("front", -0.3, 0.0, 1.9, 4.1, "door"),
     ("front", -6.4, 7.5, 1.9, 4.3, "door"), ("front", -0.3, 7.5, 1.9, 4.3, "door"), ("front", 4.7, 7.5, 1.8, 4.3, "door"),
-    ("front", 6.3, 16.0, 1.1, 2.1, "window"), ("front", 6.3, 20.5, 1.2, 2.5, "door"),
-    ("stair", 6.2, 7.5, 1.8, 4.2, "door"), ("stair", 0.5, 7.5, 1.8, 4.2, "door"), ("stair", -5.6, 7.5, 1.8, 4.2, "door"),
-    ("stair", 6.2, 3.6, 1.0, 1.6, "window"), ("stair", 2.6, 0.0, 1.7, 3.4, "door"),
-    ("far", 6.2, 7.5, 1.8, 4.2, "door"), ("far", 0.5, 7.5, 1.8, 4.2, "door"), ("far", -5.6, 7.5, 1.8, 4.2, "door"),
-    ("far", 6.2, 3.6, 1.0, 1.6, "window"), ("far", 2.6, 0.0, 1.7, 3.4, "door"),
+    ("front", 6.4, 15.3, 1.1, 2.1, "window"), ("front", 6.4, 20.5, 1.2, 2.5, "door"),
+    ("stair", 5.3, 7.5, 1.8, 4.2, "door"), ("stair", -0.2, 7.5, 1.8, 4.2, "door"), ("stair", 5.3, 4.9, 0.8, 1.5, "window"), ("stair", 1.3, 0.0, 1.7, 3.4, "door"),
+    ("far", 5.3, 7.5, 1.8, 4.2, "door"), ("far", -0.2, 7.5, 1.8, 4.2, "door"), ("far", 5.3, 4.9, 0.8, 1.5, "window"), ("far", 1.3, 0.0, 1.7, 3.4, "door"),
     ("back", 6.4, 0.0, 1.9, 4.1, "door"), ("back", 0.3, 0.0, 1.9, 4.1, "door"),
-    ("back", 6.4, 7.5, 1.9, 4.3, "door"), ("back", 0.3, 7.5, 1.9, 4.3, "door"), ("back", -4.7, 7.5, 1.8, 4.3, "door"),
+    ("back", 6.4, 7.5, 1.9, 4.3, "door"), ("back", 0.3, 7.5, 1.9, 4.3, "door"), ("back", -6.35, 7.5, 1.8, 4.3, "door"),
 ]
 
+BACK = (-3.0, 1.65)                         # the back wall: where its second piece begins, and how far that one's door is moved
 CORNERS = ((-X, -Y), (X, -Y), (X, Y), (-X, Y))
 
 
@@ -121,15 +125,47 @@ def box(m, part, role, x0, y0, x1, y1, z0, z1, skip=(), top=None):
         m.add(part, top or role, rect(x0, y0, x1, y1, z1))
 
 
-def merlon(m, part, x, y, z, along, w=1.35, t=0.6, h=MERLON):
+def merlon(m, part, x, y, z, along, w=0.9, t=THICK, h=MERLON):
     """One of the battlements, with its round head; `along` is the direction of its wall."""
     c, s = along
     at = lambda a, b, up: (x + c * a - s * b, y + s * a + c * b, z + up)
-    line = [(-w / 2, 0.0), (w / 2, 0.0), (w * 0.43, h * 0.74), (0.0, h), (-w * 0.43, h * 0.74)]
+    line = [(-w / 2, 0.0), (w / 2, 0.0), (w * 0.44, h * 0.76), (0.0, h), (-w * 0.44, h * 0.76)]
     m.add(part, "merlon", [at(a, -t / 2, up) for a, up in line])
     m.add(part, "merlon", [at(a, t / 2, up) for a, up in line[::-1]])
     for (a, u), (b, v) in zip(line[1:], line[2:] + line[:1]):
         m.add(part, "merlon side", [at(a, -t / 2, u), at(a, t / 2, u), at(b, t / 2, v), at(b, -t / 2, v)], smooth=None)
+
+
+def slim(m, part, x, y, z, w=0.62, t=0.52, h=1.6):
+    """One of the tall tower's, slender and drawn in towards its head on all four sides."""
+    low, high = (rect(x - w / 2 * k, y - t / 2 * k, x + w / 2 * k, y + t / 2 * k, z + u) for k, u in ((1, 0), (0.72, h * 0.8)))
+    band(m, part, "slim", low, high)
+    for k in range(4):
+        m.add(part, "slim head", [high[k], high[(k + 1) % 4], (x, y, z + h)])
+
+
+def patch(m, part, role, o, u, w, h, n, out=0.05):
+    """A door or window with the stone round it, just before a wall: o the middle of its foot, u the way along, n the way out."""
+    at = lambda a, b: tuple(o[i] + u[i] * a + n[i] * out + (b if i == 2 else 0) for i in range(3))
+    m.add(part, role, [at(-w / 2, 0), at(w / 2, 0), at(w / 2, h), at(-w / 2, h)])
+
+
+def pierced(m, part, role, at, half, foot, spring, r, outer, d, sides=(True, True)):
+    """A wall with a round-headed way through it. at(u, z, d): u along the wall, d 0 or `d` through it; outer: its outline from the
+    spring at the right over the top to the left, as many points as the arch has."""
+    n = len(outer) - 1
+    arc = [(r * math.cos(math.pi * k / n), spring + r * math.sin(math.pi * k / n)) for k in range(n + 1)]
+    for e, turn in ((0, False), (d, True)):
+        def face(pts):
+            pts = [at(u, z, e) for u, z in pts]
+            m.add(part, role, pts[::-1] if turn else pts)
+        face([(r, foot), (half, foot), outer[0], arc[0]])
+        face([(-half, foot), (-r, foot), arc[-1], outer[-1]])
+        for k in range(n):
+            face([arc[k], outer[k], outer[k + 1], arc[k + 1]])
+    for (u, v), (q, w) in zip([(r, foot)] + arc, arc + [(-r, foot)]):
+        m.add(part, "reveal", [at(u, v, 0), at(q, w, 0), at(q, w, d), at(u, v, d)])
+    return arc
 
 
 def battlements(m, part, a, b, z, n, **more):
@@ -174,134 +210,202 @@ def keep(m):
     for (a, b), name in zip(ends, ("front", "far", "back", "stair")):
         d = unit((b[0] - a[0], b[1] - a[1], 0))
         c, e = ((v[0] - d[1] * 2 * q, v[1] + d[0] * 2 * q) for v in (a, b))        # the inner side of the parapet
-        m.add(p, name, [(*a, 0), (*b, 0), (*b, PARAPET), (*a, PARAPET)])
+        if name == "back":                                         # in two pieces: its third door stands nearer to the tower than the front's
+            s = (BACK[0], Y)
+            m.add(p, name, [(*a, 0), (*s, 0), (*s, PARAPET), (*a, PARAPET)])
+            m.add(p, "back end", [(*s, 0), (*b, 0), (*b, PARAPET), (*s, PARAPET)])
+        else:
+            m.add(p, name, [(*a, 0), (*b, 0), (*b, PARAPET), (*a, PARAPET)])
         m.add(p, "ledge", [(*a, PARAPET), (*b, PARAPET), (*e, PARAPET), (*c, PARAPET)])
         m.add(p, "inside", [(*e, ROOF), (*c, ROOF), (*c, PARAPET), (*e, PARAPET)])
     x, y = X - 2 * q, Y - 2 * q
     for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1)):                              # the roof in four, each the next one turned over
         m.add(p, "roof", rect(min(0, i * x), min(0, j * y), max(0, i * x), max(0, j * y), ROOF))
-    w = ROUND["head"] + 0.1
-    battlements(m, "battlements", (-X + w, -Y + q), (BELL["x"] - BELL["half"] - 0.1, -Y + q), PARAPET, 2)
-    battlements(m, "battlements", (X - q, t["y"][1] + 0.1), (X - q, Y - w), PARAPET, 5)
-    battlements(m, "battlements", (X - w, Y - q), (-X + w, Y - q), PARAPET, 7)
-    battlements(m, "battlements", (-X + q, Y - w), (-X + q, -Y + w), PARAPET, 7)
+    w, v = ROUND["head"] + 0.1, VAULT
+    battlements(m, "battlements", (-X + w, -Y + q), (BELL["x"] - BELL["half"] - 0.05, -Y + q), PARAPET, 3)
+    battlements(m, "battlements", (X - q, WALK["y"]), (X - q, Y - w), PARAPET, 6)
+    battlements(m, "battlements", (X - w, Y - q), (v["x"][1], Y - q), PARAPET, 7)
+    battlements(m, "battlements", (v["x"][0], Y - q), (-X + w, Y - q), PARAPET, 1)
+    battlements(m, "battlements", (-X + q, Y - w), (-X + q, -Y + w), PARAPET, 9)
+    side = ((0, -1, 0), (-1, 0, 0))
+    patch(m, p, "entry", (-X, -5.65, FLOOR), side[0], 2.7, 4.9, side[1])
+    patch(m, p, "window", (X, -6.1, 10.2), (0, 1, 0), 1.15, 2.35, (1, 0, 0))
+    for x in (3.3, -4.95):                  # where the rain of the roof goes down the back
+        m.add(p, "drain", [(x + 0.15, Y + 0.04, 0), (x - 0.15, Y + 0.04, 0), (x - 0.15, Y + 0.04, CORNICE - 0.3), (x + 0.15, Y + 0.04, CORNICE - 0.3)])
 
 
 def tall_tower(m):
-    p, t = "tall tower", TALL
+    p, t, g = "tall tower", TALL, WALK
     (x0, x1), (y0, y1), o = t["x"], t["y"], t["out"]
     e = 0.06                                # before the keep's own front, so that the two are not in one plane
-    low, mid, top = (rect(x0 - a, y0 - e - a, x1 + a, y1 + a, z) for a, z in ((0, ROOF), (0, t["band"]), (0, t["top"])))
+    mid, top = (rect(x0, y0 - e, x1, y1, z) for z in (t["band"], t["top"]))
     m.add(p, "tower", [(x0, y0 - e, CORNICE), (x1, y0 - e, CORNICE), mid[1], mid[0]])
-    band(m, p, "tower", low, mid, (0,))
+    m.add(p, "tower", [(x1, y0 - e, CORNICE), (x1, y1, CORNICE), mid[2], mid[1]])
+    m.add(p, "tower foot", [(x1, y1, ROOF), (x0, y1, ROOF), mid[3], mid[2]])
+    m.add(p, "tower", [(x0, y1, ROOF), (x0, y0 - e, ROOF), mid[0], mid[3]])
     band(m, p, "tower", mid, top)
+    # the parapet, open behind the arch of the front and at the head of the wooden stair
     a, b = rect(x0 - o, y0 - e - o, x1 + o, y1 + o, t["top"]), rect(x0 - o, y0 - e - o, x1 + o, y1 + o, t["parapet"])
-    w = 0.6
+    w, h = THICK, HOOD
     c, d = (rect(x0 - o + w, y0 - e - o + w, x1 + o - w, y1 + o - w, z) for z in (t["parapet"], t["top"] + 0.1))
-    band(m, p, "tower rim", a, b)
+    gaps = {0: (h["x"] - h["half"], h["x"] + h["half"]), 2: (GAP[1], GAP[0])}
     for k in range(4):
         j = (k + 1) % 4
-        m.add(p, "ledge", [b[k], b[j], c[j], c[k]])
-        m.add(p, "inside", [d[j], d[k], c[k], c[j]])
+        runs = [(None, None)] if k not in gaps else [(None, gaps[k][0]), (gaps[k][1], None)]
+        for u, v in runs:
+            at = lambda q, u_: q if u_ is None else (u_, q[1], q[2])
+            m.add(p, "tower rim", [at(a[k], u), at(a[j], v), at(b[j], v), at(b[k], u)])
+            m.add(p, "ledge", [at(b[k], u), at(b[j], v), at(c[j], v), at(c[k], u)])
+            m.add(p, "inside", [at(d[j], v), at(d[k], u), at(c[k], u), at(c[j], v)])
+    for x, s in ((GAP[0], 1), (GAP[1], -1)):
+        q = [(x, c[2][1], d[0][2]), (x, b[2][1], d[0][2]), (x, b[2][1], t["parapet"]), (x, c[2][1], t["parapet"])]
+        m.add(p, "reveal", q if s > 0 else q[::-1])
     m.add(p, "roof", d)
-    h, r = w / 2, t["parapet"]
-    cx, cy = (x0 - o + h, x1 + o - h), (y0 - e - o + h, y1 + o - h)
-    for (i, j), n in ((((cx[0], cy[0]), (cx[1], cy[0])), 5), (((cx[1], cy[0]), (cx[1], cy[1])), 5),
-                      (((cx[1], cy[1]), (cx[0], cy[1])), 5), (((cx[0], cy[1]), (cx[0], cy[0])), 5)):
-        d_ = unit((j[0] - i[0], j[1] - i[1], 0))
-        for k in range(n):                  # one at each corner belongs to the wall that starts there
-            if k in (2, 3) and i == (cx[0], cy[0]):
-                continue                    # the little arch of the front stands here
-            s = k / n
-            merlon(m, p, i[0] + (j[0] - i[0]) * s, i[1] + (j[1] - i[1]) * s, r, d_[:2], w=0.85, t=0.55, h=1.5)
-    y, g = y0 + 1.9, 0.07                   # the door to the wooden stair
-    m.add(p, "door", [(x0 - g, y + 0.75, t["band"]), (x0 - g, y - 0.75, t["band"]), (x0 - g, y - 0.75, t["band"] + 2.9), (x0 - g, y + 0.75, t["band"] + 2.9)])
-    # the arched hood over the top balcony
-    ax, y = 6.3, y0 - e - o
-    arch = [(-1.0, 0.0), (1.0, 0.0), (1.0, 0.9), (0.62, 1.65), (0.0, 1.95), (-0.62, 1.65), (-1.0, 0.9)]
-    m.add(p, "hood", [(ax + a, y, r + u) for a, u in arch])
-    m.add(p, "hood", [(ax + a, y + 1.0, r + u) for a, u in arch[::-1]])
-    for (a, u), (b_, v) in zip(arch[1:], arch[2:] + arch[:1]):
-        m.add(p, "hood side", [(ax + a, y, r + u), (ax + a, y + 1.0, r + u), (ax + b_, y + 1.0, r + v), (ax + b_, y, r + v)], smooth=("hood",))
+    for (u, v), y, y_ in ((GAP, c[2][1], b[2][1]), ((h["x"] - h["hole"][0], h["x"] + h["hole"][0]), b[0][1], c[0][1])):
+        m.add(p, "boards", rect(u, y, v, y_, d[0][2]))
+    q, r = w / 2, t["parapet"]
+    cx, cy = (x0 - o + q, x1 + o - q), (y0 - e - o + q, y1 + o - q)
+    for k in range(5):
+        u = k / 5
+        slim(m, p, cx[1], cy[0] + (cy[1] - cy[0]) * u, r)
+        slim(m, p, cx[0], cy[1] + (cy[0] - cy[1]) * u, r)
+        slim(m, p, cx[1] + (cx[0] - cx[1]) * (0, 0.17, 0.34, 0.615, 0.81)[k], cy[1], r)
+        if k in (0, 1, 4):
+            slim(m, p, cx[0] + (cx[1] - cx[0]) * (0, 0.22, 0, 0, 0.8)[k], cy[0], r)
+    west, back, far = ((0, -1, 0), (-1, 0, 0)), ((-1, 0, 0), (0, 1, 0)), ((0, 1, 0), (1, 0, 0))
+    patch(m, p, "door", (x0, -8.1, WOOD["z"][0] - 0.05), west[0], 1.5, 2.9, west[1])
+    patch(m, p, "door", (x1, -7.1, t["band"] + 0.1), far[0], 1.5, 2.9, far[1])
+    patch(m, p, "window", (x1, -6.6, 15.1), far[0], 1.15, 2.35, far[1])
+    patch(m, p, "door", (8.1, y1, ROOF), back[0], 1.5, 2.9, back[1], 0.07)
+    # the arch over the top balcony
+    n, (hole, spring), y = 4, h["hole"], y0 - e - o
+    rise = h["top"] - spring
+    outer = [(h["half"] * math.cos(math.pi * k / n), spring + rise * math.sin(math.pi * k / n)) for k in range(n + 1)]
+    pierced(m, p, "hood", lambda u, z, q_: (h["x"] + u, y + q_, z), h["half"], d[0][2], spring, hole, outer, w)
+    line = [(h["half"], r)] + outer + [(-h["half"], r)]
+    for (u, v), (q_, z) in zip(line, line[1:]):
+        m.add(p, "hood side", [(h["x"] + u, y, v), (h["x"] + u, y + w, v), (h["x"] + q_, y + w, z), (h["x"] + q_, y, z)], smooth=("hood",) if abs(u - q_) > 0.01 else None)
+
+
+def gallery(m):
+    """Behind the tall tower: its wing wall, the wooden gallery from there to the roof stair, the plaster at the foot of the walls."""
+    p, t, g, r = "gallery", TALL, WALK, RAMP
+    x0, x1, y0, y1 = g["wing"], t["x"][1], t["y"][1], g["y"]
+    m.add(p, "wing", [(x1, y0, CORNICE), (x1, y1, CORNICE), (x1, y1, g["high"]), (x1, y0, g["high"])])
+    m.add(p, "wing", [(x1, y1, CORNICE), (x0, y1, CORNICE), (x0, y1, g["high"]), (x1, y1, g["high"])])
+    m.add(p, "wing", [(x0, y1, ROOF), (x0, y0, ROOF), (x0, y0, g["high"]), (x0, y1, g["high"])])
+    m.add(p, "ledge", rect(x0, y0, x1, y1, g["high"]))
+    a = r["x"][1] - r["wall"]
+    m.add(p, "boards", rect(a, y0, x0, y1, g["z"]))
+    m.add(p, "rail", [(x0, y1, g["z"] - 0.45), (r["x"][1], y1, g["z"] - 0.45), (r["x"][1], y1, g["z"] + 1.15), (x0, y1, g["z"] + 1.15)], two=True)
+    z0, z1, e = ROOF, ROOF + 0.9, 0.04
+    (x0_, x1_), (ya, yb) = r["x"], r["y"]
+    m.add(p, "skirting", [(x0, y0 + e, z0), (x1_, y0 + e, z0), (x1_, y0 + e, z1), (x0, y0 + e, z1)])
+    m.add(p, "skirting", [(x1_ + e, y0, z0), (x1_ + e, yb - 0.1, z0), (x1_ + e, yb - 0.1, z1), (x1_ + e, y0, z1)])
+    m.add(p, "skirting", [(x0_ - e, yb - 0.1, z0), (x0_ - e, ya, z0), (x0_ - e, ya, z1), (x0_ - e, yb - 0.1, z1)])
 
 
 def vault(m):
+    """The vaulted room: its end is one with the back wall and breaks the battlements, of stone like it, with plaster under the arch; and
+    the low wall with a round head from it to the parapet."""
     p, v = "vaulted room", VAULT
     (x0, x1), (y0, y1), c, n = v["x"], v["y"], (v["x"][0] + v["x"][1]) / 2, 6
-    half = (x1 - x0) / 2
-    arc = [(c + half * math.cos(math.pi * k / n), v["wall"] + (v["top"] - v["wall"]) * math.sin(math.pi * k / n)) for k in range(n + 1)]
-    line = [(x0, ROOF), (x1, ROOF)] + arc
-    m.add(p, "vault end", [(x, y0, z) for x, z in line])
-    m.add(p, "vault end", [(x, y1, z) for x, z in line[::-1]])
-    m.add(p, "vault wall", [(x1, y0, ROOF), (x1, y1, ROOF), (x1, y1, v["wall"]), (x1, y0, v["wall"])])
-    m.add(p, "vault wall", [(x0, y1, ROOF), (x0, y0, ROOF), (x0, y0, v["wall"]), (x0, y1, v["wall"])])
-    for (a, z), (b, w) in zip(arc, arc[1:]):
+    half, rise, eave = (x1 - x0) / 2, v["top"] - v["wall"], v["eave"]
+    roof, foot = [(c + (half + eave) * math.cos(math.pi * k / n), v["wall"] + rise * math.sin(math.pi * k / n)) for k in range(n + 1)], CORNICE + 0.2
+    m.add(p, "vault end", [(x0, y0, ROOF), (x1, y0, ROOF), (x1, y0, v["wall"]), (x0, y0, v["wall"])])
+    m.add(p, "vault arch", [(x, y0, z) for x, z in roof])
+    m.add(p, "vault back", [(x1, y1, foot), (x0, y1, foot), (x0, y1, v["wall"]), (x1, y1, v["wall"])])
+    m.add(p, "vault arch", [(x, y1, z) for x, z in roof[::-1]])
+    for x, s in ((x1, 1), (x0, -1)):
+        q = [(x, y0, ROOF), (x, Y - 0.2, ROOF), (x, y1, foot), (x, y1, v["wall"]), (x, y0, v["wall"])]
+        m.add(p, "vault wall", q if s > 0 else q[::-1])
+    for (a, z), (b, w) in zip(roof, roof[1:]):
         m.add(p, "vault", [(a, y0, z), (a, y1, z), (b, y1, w), (b, y0, w)], smooth=("vault",))
+    patch(m, p, "door", (x1, 5.0, ROOF), (0, 1, 0), 1.5, 2.9, (1, 0, 0))
+    patch(m, p, "door", (x0, 6.2, ROOF), (0, -1, 0), 1.5, 2.9, (-1, 0, 0))
+    patch(m, p, "window", (c, y1, 15.0), (-1, 0, 0), 1.15, 2.35, (0, 1, 0))
+    patch(m, p, "little window", (c, Y, 12.75), (-1, 0, 0), 0.85, 1.2, (0, 1, 0))
+    x, a, b, z = -X + THICK, y0 + 0.6, y0 + 1.3, PARAPET - 0.1
+    line = [(a, z), (a + 0.2, z + 0.28), (b - 0.2, z + 0.28), (b, z)]
+    m.add(p, "low wall", [(x, a, ROOF), (x0, a, ROOF), (x0, a, z), (x, a, z)])
+    m.add(p, "low wall", [(x0, b, ROOF), (x, b, ROOF), (x, b, z), (x0, b, z)])
+    for (u, h), (q, k) in zip(line, line[1:]):
+        m.add(p, "coping", [(x, u, h), (x0, u, h), (x0, q, k), (x, q, k)], smooth=("low wall",))
 
 
 def ramp(m):
-    """The walled stair on the roof, up to the room of the tall tower."""
-    p, r = "roof stair", RAMP
-    (y0, y1), (x0, x1), w = r["y"], r["x"], 0.35
-    hi, lo, sink = r["high"], r["low"], 0.9
-    for a, b in ((x0, x0 + w), (x1 - w, x1)):
-        top = [(a, y0, hi), (b, y0, hi), (b, y0 + 1.2, hi), (b, y1, lo), (a, y1, lo), (a, y0 + 1.2, hi)]
-        m.add(p, "ramp wall", [(b, y0, ROOF), (b, y1, ROOF), (b, y1, lo), (b, y0 + 1.2, hi), (b, y0, hi)])
-        m.add(p, "ramp wall", [(a, y1, ROOF), (a, y0, ROOF), (a, y0, hi), (a, y0 + 1.2, hi), (a, y1, lo)])
-        m.add(p, "ledge", [top[0], top[1], top[2], top[5]])
-        m.add(p, "ledge", [top[5], top[2], top[3], top[4]])
-        m.add(p, "ramp wall", [(b, y1, ROOF), (a, y1, ROOF), (a, y1, lo), (b, y1, lo)])
+    """The walled stair on the roof, up to the gallery; its wall towards -X goes on beside the tall tower and carries the wooden stair."""
+    p, r, g = "roof stair", RAMP, WALK
+    (x0, x1), (ya, yb), w, yf, lo = r["x"], r["y"], r["wall"], r["flat"], r["low"]
+    hi, fl, yt, y1 = g["high"], g["z"], g["y"], TALL["y"][1]
     a, b = x0 + w, x1 - w
-    m.add(p, "steps", [(a, y0, hi - sink), (b, y0, hi - sink), (b, y0 + 1.2, hi - sink), (a, y0 + 1.2, hi - sink)])
-    m.add(p, "steps", [(a, y0 + 1.2, hi - sink), (b, y0 + 1.2, hi - sink), (b, y1, ROOF), (a, y1, ROOF)])
+    m.add(p, "ramp wall", [(x0, yb, ROOF), (x0, ya, ROOF), (x0, ya, hi), (x0, yf, hi), (x0, yb, lo)])
+    m.add(p, "ramp wall", [(a, y1, fl), (a, yf, fl), (a, yb, ROOF), (a, yb, lo), (a, yf, hi), (a, y1, hi)])
+    m.add(p, "ramp wall", [(x1, y1, ROOF), (x1, yb, ROOF), (x1, yb, lo), (x1, yf, hi), (x1, yt, hi), (x1, yt, fl), (x1, y1, fl)], [(0, 1, 2), (0, 2, 5), (0, 5, 6), (5, 2, 3), (5, 3, 4)])
+    m.add(p, "ramp wall", [(b, yb, ROOF), (b, yf, fl), (b, yt, fl), (b, yt, hi), (b, yf, hi), (b, yb, lo)], [(0, 1, 5), (1, 4, 5), (1, 2, 3), (1, 3, 4)])
+    for u, v, s in ((x0, a, y1 + 0.2), (b, x1, yt)):
+        m.add(p, "ledge", [(u, s, hi), (v, s, hi), (v, yf, hi), (u, yf, hi)])
+        m.add(p, "ledge", [(u, yf, hi), (v, yf, hi), (v, yb, lo), (u, yb, lo)])
+        m.add(p, "ramp wall", [(v, yb, ROOF), (u, yb, ROOF), (u, yb, lo), (v, yb, lo)])
+    m.add(p, "ramp wall", [(TALL["x"][0], y1 + 0.01, fl), (a, y1 + 0.01, fl), (a, y1 + 0.01, hi), (TALL["x"][0], y1 + 0.01, hi)])
+    m.add(p, "ramp wall", [(b, yt, fl), (x1, yt, fl), (x1, yt, hi), (b, yt, hi)])
+    m.add(p, "roof", rect(a, y1, b, yf, fl))
+    for k in range(3):
+        (u, i), (v, j) = ((yb + (yf - yb) * q / 3, ROOF + (fl - ROOF) * q / 3) for q in (k, k + 1))
+        m.add(p, "stairs", [(a, v, j), (b, v, j), (b, u, i), (a, u, i)])
+    t, yp, z = TALL["x"][0], y1 + 0.2, WOOD["z"][1] - 0.02         # the pier under the landing at the corner
+    m.add(p, "ramp wall", [(x0, ya, ROOF), (t, ya, ROOF), (t, ya, hi), (x0, ya, hi)])
+    m.add(p, "pier", [(x0, ya, hi), (t, ya, hi), (t, ya, z), (x0, ya, z)])
+    m.add(p, "pier", [(x0, yp, hi), (x0, ya, hi), (x0, ya, z), (x0, yp, z)])
+    m.add(p, "pier", [(t + 0.3, yp, hi), (x0, yp, hi), (x0, yp, z), (t + 0.3, yp, z)])
+    m.add(p, "pier", [(t + 0.3, y1, hi), (t + 0.3, yp, hi), (t + 0.3, yp, z), (t + 0.3, y1, z)])
 
 
 def bell(m):
-    """The arched gable over the middle of the front."""
+    """Over the middle of the front: a blind arch, and in it a gate to the balcony with two pinnacles and a little belfry."""
     p, b = "bell gable", BELL
-    c, h, n, y0, y1 = b["x"], b["half"], 6, -Y - 0.05, -Y + 0.75
-    arc = [(c + h * math.cos(math.pi * k / n), PARAPET - 0.5 + (b["arch"] - PARAPET + 0.5) * math.sin(math.pi * k / n)) for k in range(n + 1)]
-    m.add(p, "gable", [(x, y0, z) for x, z in arc])
-    m.add(p, "gable", [(x, y1, z) for x, z in arc[::-1]])
-    for (a, z), (e, w) in zip(arc, arc[1:]):
-        m.add(p, "ledge", [(a, y0, z), (a, y1, z), (e, y1, w), (e, y0, w)])
-    g, t, z = b["gable"], b["top"], b["arch"] - 0.25
-    top = [(c - g, z), (c + g, z), (c + g, t - 1.3), (c + 0.45, t - 0.95), (c + 0.4, t - 0.25), (c, t), (c - 0.4, t - 0.25), (c - 0.45, t - 0.95), (c - g, t - 1.3)]
-    y0, y1 = y0 + 0.1, y1 - 0.1
-    m.add(p, "bell", [(x, y0, z) for x, z in top], [(0, 1, 2), (0, 2, 8), (8, 2, 3), (8, 3, 7), (7, 3, 4), (7, 4, 6), (6, 4, 5)])
-    back = [(x, y1, z) for x, z in top]
-    m.add(p, "bell", back, [(1, 0, 8), (1, 8, 2), (2, 8, 7), (2, 7, 3), (3, 7, 6), (3, 6, 4), (4, 6, 5)])
+    c, h, g, n, y0, y1, foot = b["x"], b["half"], b["gable"], 8, -Y - 0.05, -Y + 0.7, PARAPET - 0.5
+    for s in (-1, 1):
+        edge = math.acos(g / h)
+        line = [(c + s * h * math.cos(edge * k / 3), foot + (b["arch"] - foot) * math.sin(edge * k / 3)) for k in range(4)]
+        whole = [(c + s * g, foot)] + line
+        front = whole if s > 0 else whole[::-1]
+        m.add(p, "gable", [(x, y0, z) for x, z in front])
+        m.add(p, "gable", [(x, y1, z) for x, z in front[::-1]])
+        for (a, z), (e, w) in zip(line, line[1:]):
+            q = [(a, y0, z), (a, y1, z), (e, y1, w), (e, y0, w)]
+            m.add(p, "ledge", q if s > 0 else q[::-1])
+    r, spring = b["hole"]
+    y0, y1, t = y0 - 0.1, y1 + 0.1, b["top"]
+    pierced(m, p, "portal", lambda u, z, d: (c + u, y0 + d, z), g, PARAPET, spring, r, [(g, spring), (g, t), (-g, t), (-g, spring)], y1 - y0)
+    for s in (1, -1):
+        q = [(c + s * g, y0, PARAPET), (c + s * g, y1, PARAPET), (c + s * g, y1, t), (c + s * g, y0, t)]
+        m.add(p, "portal side", q if s > 0 else q[::-1])
+        slim(m, p, c + s * (g - 0.24), (y0 + y1) / 2, t, 0.46, 0.5, 1.25)
+    m.add(p, "ledge", rect(c - g, y0, c + g, y1, t))
+    top = [(-0.56, 0.0), (0.56, 0.0), (0.56, 0.95), (0.36, 1.35), (-0.36, 1.35), (-0.56, 0.95)]
+    ya, yb = y0 + 0.2, y1 - 0.2
+    m.add(p, "bell", [(c + u, ya, t + z) for u, z in top])
+    m.add(p, "bell", [(c + u, yb, t + z) for u, z in top[::-1]])
     for (a, z), (e, w) in zip(top[1:], top[2:] + top[:1]):
-        m.add(p, "bell side", [(a, y0, z), (a, y1, z), (e, y1, w), (e, y0, w)])
+        m.add(p, "bell side", [(c + a, ya, t + z), (c + a, yb, t + z), (c + e, yb, t + w), (c + e, ya, t + w)])
 
 
-def balcony(m, wall, at, half, z, out=1.15, high=1.15, ends=(True, True), cloth=(), inner=True):
-    """A wooden balcony: its floor, the edge with the heads of its beams, the rail; `at` along the wall, whose outside is at the right
+def balcony(m, wall, at, half, z, out=1.15, high=1.15, ends=(True, True), cloth=()):
+    """A wooden balcony: its floor and its open rail over the heads of its beams; `at` along the wall, whose outside is at the right
     hand of the way along it (front +X, far +Y, back -X, stair -Y)."""
     (ox, oy), (dx, dy) = wall
     nx, ny = dy, -dx
-    w = 0.14
     pt = lambda a, b, h: (ox + dx * a + nx * b, oy + dy * a + ny * b, h)
-    a, b = at - half, at + half
-    p = "balconies"
+    a, b, p, low = at - half, at + half, "balconies", z - 0.45
     m.add(p, "boards", [pt(a, 0, z), pt(a, out, z), pt(b, out, z), pt(b, 0, z)])
-    m.add(p, "beams", [pt(a, out, z - 0.45), pt(b, out, z - 0.45), pt(b, out, z), pt(a, out, z)])
-    m.add(p, "rail", [pt(a, out, z), pt(b, out, z), pt(b, out, z + high), pt(a, out, z + high)])
-    m.add(p, "rail top", [pt(a, out, z + high), pt(b, out, z + high), pt(b, out - w, z + high), pt(a, out - w, z + high)])
-    if inner:                               # where a camera sees over the rail
-        m.add(p, "rail", [pt(b, out - w, z), pt(a, out - w, z), pt(a, out - w, z + high), pt(b, out - w, z + high)])
-    for e, on, s in ((a, ends[0], 1), (b, ends[1], -1)):
-        if not on:
-            continue
-        side = [pt(e, 0, z - 0.45), pt(e, out, z - 0.45), pt(e, out, z + high), pt(e, 0, z + high)]
-        m.add(p, "rail end", side if s > 0 else side[::-1])
-        ins = [pt(e + s * w, 0, z), pt(e + s * w, out - w, z), pt(e + s * w, out - w, z + high), pt(e + s * w, 0, z + high)]
-        m.add(p, "rail end", ins[::-1] if s > 0 else ins)
-        t = [pt(e, 0, z + high), pt(e, out - w, z + high), pt(e + s * w, out - w, z + high), pt(e + s * w, 0, z + high)]
-        m.add(p, "rail top", t if s > 0 else t[::-1])
+    m.add(p, "rail", [pt(a, out, low), pt(b, out, low), pt(b, out, z + high), pt(a, out, z + high)], two=True)
+    for e, on in zip((a, b), ends):
+        if on:
+            m.add(p, "rail", [pt(e, 0, low), pt(e, out, low), pt(e, out, z + high), pt(e, 0, z + high)], two=True)
     g = 0.06
     for c, h in cloth:                      # the owner's cloth over the rail
-        m.add("cloths", "cloth", [pt(c - h, out + g, z - 0.75), pt(c + h, out + g, z - 0.75), pt(c + h, out + g, z + high - 0.01), pt(c - h, out + g, z + high - 0.01)], two=True)
+        m.add("cloths", "cloth", [pt(c - h, out + g, z - 0.75), pt(c + h, out + g, z - 0.75), pt(c + h, out + g, z + high + 0.02), pt(c - h, out + g, z + high + 0.02)], two=True)
 
 
 WALLS = {"front": ((0, -Y), (1, 0)), "far": ((X, 0), (0, 1)), "back": ((0, Y), (-1, 0)), "stair": ((-X, 0), (0, -1))}
@@ -310,38 +414,39 @@ WALLS = {"front": ((0, -Y), (1, 0)), "far": ((X, 0), (0, 1)), "back": ((0, Y), (
 def balconies(m):
     w, t = ROUND["foot"] - 0.25, TALL
     balcony(m, WALLS["front"], 0, X - w, FLOOR, ends=(False, False), cloth=[(-3.4, 0.95), (2.2, 0.95), (6.4, 0.8)])
-    balcony(m, WALLS["front"], BELL["x"], 2.3, CORNICE, cloth=[(BELL["x"], 0.9)])
+    balcony(m, WALLS["front"], BELL["x"], 2.3, CORNICE, out=1.25, cloth=[(BELL["x"], 0.9)])
     f = ((0, t["y"][0] - 0.06), (1, 0))
-    balcony(m, f, 6.3, 1.5, t["band"], cloth=[(6.3, 0.6)])
-    balcony(m, ((0, t["y"][0] - 0.06 - t["out"]), (1, 0)), 6.3, 1.2, t["top"] + 0.05, high=0.85)
-    for y in (6.2, 0.5):
-        balcony(m, WALLS["stair"], -y, 1.6, FLOOR, cloth=[(-y, 0.6)], inner=False)
-    for y in (0.5, 6.2):
-        balcony(m, WALLS["far"], y, 1.5, FLOOR, inner=False)
+    balcony(m, f, HOOD["x"], 1.5, t["band"], cloth=[(HOOD["x"], 0.6)])
+    balcony(m, ((0, t["y"][0] - 0.06 - t["out"]), (1, 0)), HOOD["x"], 1.2, t["top"] + 0.05, high=0.95)
+    for y, half in ((5.3, 1.6), (-0.2, 1.2)):
+        balcony(m, WALLS["stair"], -y, half, FLOOR, cloth=[(-y, 0.6)])
+        balcony(m, WALLS["far"], y, half, FLOOR)
 
 
 def wooden_stair(m):
-    """Outside the tall tower, on its side towards -X: a landing at the door, a flight up to the corner, a second one to the top."""
-    p, t = "wooden stair", TALL
-    x, (y0, y1), z0, z1 = t["x"][0], t["y"], t["band"], t["top"]
-    w, e, zm = 1.15, 0.1, (z0 + z1) / 2
-    ya, yb, yc = y0 + 1.0, y0 + 2.4, y1 + w
-    flat = lambda a, b, z: [(x - w, a, z), (x, a, z), (x, b, z), (x - w, b, z)]
-    m.add(p, "boards", flat(ya, yb, z0))
-    m.add(p, "flight", [(x - w, yb, z0), (x, yb, z0), (x, y1 - 0.2, zm), (x - w, y1 - 0.2, zm)], two=True)
-    m.add(p, "boards", [(x - w, y1 - 0.2, zm), (x, y1 - 0.2, zm), (x, yc, zm), (x - w, yc, zm)])
-    line = [(ya, z0), (yb, z0), (y1 - 0.2, zm), (yc, zm)]
-    for (a, za), (b, zb) in zip(line, line[1:]):
-        m.add(p, "rail", [(x - w, b, zb - 0.3), (x - w, a, za - 0.3), (x - w, a, za + 1.1), (x - w, b, zb + 1.1)], two=True)
-    m.add(p, "rail", [(x - w, ya, z0 - 0.3), (x, ya, z0 - 0.3), (x, ya, z0 + 1.1), (x - w, ya, z0 + 1.1)], two=True)
-    m.add(p, "boards", [(x, y1, zm), (x + 0.1, y1, zm), (x + 0.1, yc, zm), (x, yc, zm)])
-    xb = t["x"][1] - 1.6                    # the second flight, on the side to +Y
-    m.add(p, "flight", [(x + e, y1, zm), (xb, y1, z1), (xb, yc, z1), (x + e, yc, zm)], two=True)
-    m.add(p, "boards", [(xb, y1, z1), (xb + 1.3, y1, z1), (xb + 1.3, yc, z1), (xb, yc, z1)], two=True)
-    line = [(x - w, zm), (x + e, zm), (xb, z1), (xb + 1.3, z1)]
-    for (a, za), (b, zb) in zip(line, line[1:]):
-        m.add(p, "rail", [(b, yc, zb - 0.3), (a, yc, za - 0.3), (a, yc, za + 1.1), (b, yc, zb + 1.1)], two=True)
-    m.add(p, "rail", [(xb + 1.3, y1, z1 - 0.3), (xb + 1.3, yc, z1 - 0.3), (xb + 1.3, yc, z1 + 1.1), (xb + 1.3, y1, z1 + 1.1)], two=True)
+    """Outside the tall tower: a landing at the door of its side to -X, a flight up to the corner, and from the landing there a steeper one
+    along its back to the way out on the top, in the middle of the wall."""
+    p, t, s = "wooden stair", TALL, WOOD
+    x, y1, w, (z0, zm, z1), (ya, yb), yc, (xa, xb) = t["x"][0], t["y"][1], s["wide"], s["z"], s["door"], s["turn"], s["land"]
+    yd, xs = y1 + w, x + 0.2
+    m.add(p, "boards", rect(x - w, ya, x, yb, z0))
+    m.add(p, "flight", [(x - w, yb, z0), (x, yb, z0), (x, yc, zm), (x - w, yc, zm)], two=True)
+    m.add(p, "boards", rect(x - w, yc, x, yd, zm))
+    m.add(p, "boards", rect(x, y1, xs, yd, zm))
+    m.add(p, "flight", [(xs, yd, zm), (xs, y1, zm), (xa, y1, z1), (xa, yd, z1)][::-1], two=True)
+    m.add(p, "boards", rect(xa, y1, xb, yd, z1))
+
+    def rail(role, a, b, za, zb):           # from a to b on the ground, at two heights
+        m.add(p, role, [(*a, za - 0.35), (*b, zb - 0.35), (*b, zb + 1.15), (*a, za + 1.15)], two=True)
+    o = x - w
+    rail("cross", (x, ya), (o, ya), z0, z0)
+    rail("cross", (o, yb), (o, ya), z0, z0)
+    rail("rail", (o, yc), (o, yb), zm, z0)
+    rail("cross", (o, yd), (o, yc), zm, zm)
+    rail("cross", (xs, yd), (o, yd), zm, zm)
+    rail("rail", (xa, yd), (xs, yd), z1, zm)
+    rail("cross", (xb, yd), (xa, yd), z1, z1)
+    rail("cross", (xb, y1), (xb, yd), z1, z1)
 
 
 def stone_stair(m):
@@ -369,32 +474,44 @@ def stone_stair(m):
             m.add(p, "stair wall", [(x, u, z) for x, z in (q[3], q[2], q[1], q[0])])
             m.add(p, "stair wall", [(x, v, z) for x, z in (q[2], q[3], q[0], q[1])])
         for i in range(4):
-            m.add(p, "coping", [(cuts[i + 1], u, tops[i]), (cuts[i], u, tops[i]), (cuts[i], v, tops[i]), (cuts[i + 1], v, tops[i])])
+            x0, x1, h = cuts[i + 1], cuts[i], tops[i]            # its head is round
+            head = [(u, h), (u + (v - u) * 0.22, h + 0.27), (v - (v - u) * 0.22, h + 0.27), (v, h)]
+            for (c, e), (d, f) in zip(head, head[1:]):
+                m.add(p, "coping", [(x0, c, e), (x1, c, e), (x1, d, f), (x0, d, f)], smooth=("coping", u, i))
+            m.add(p, "gate side", [(x0, c, e) for c, e in head])
             z = tops[i + 1] if i < 3 else 0.0
             m.add(p, "stair wall", [(cuts[i + 1], v, z), (cuts[i + 1], u, z), (cuts[i + 1], u, tops[i]), (cuts[i + 1], v, tops[i])])
     gate(m, xa - run * 0.46, y0 - 0.07, a + 0.07, b - 0.07, y1 + 0.07, tops[2] - 0.05)
 
 
 def gate(m, x, y0, a, b, y1, z):
-    """The arch over the steps, on the two walls."""
-    p, d, h, top = "stone stair", 0.45, 2.6, 3.9
-    c, r, n = (a + b) / 2, (b - a) / 2, 4
-    arc = [(c + r * math.cos(math.pi * k / n), z + h + r * 0.75 * math.sin(math.pi * k / n)) for k in range(n + 1)]
-    outer = [(y1, z + top - 0.5), ((c + y1) / 2, z + top + 0.45), (c, z + top + 0.75), ((c + y0) / 2, z + top + 0.45), (y0, z + top - 0.5)]
-    for sx, turn in ((x - d, False), (x + d, True)):
-        def face(pts):
-            pts = [(sx, y, u) for y, u in pts]
-            m.add(p, "gate", pts[::-1] if turn else pts)
-        face([(y1, z), (b, z), (b, z + h), (y1, outer[0][1])][::1])
-        face([(a, z), (y0, z), (y0, outer[-1][1]), (a, z + h)])
-        for k in range(n):
-            face([outer[k], arc[k], arc[k + 1], outer[k + 1]])
-    for (u, v), (q, w) in zip(outer, outer[1:]):
-        m.add(p, "coping", [(x - d, q, w), (x - d, u, v), (x + d, u, v), (x + d, q, w)][::-1], smooth=("gate",))
-    for (u, v), (q, w) in zip([(b, z)] + arc, arc + [(a, z)]):
-        m.add(p, "gate", [(x - d, q, w), (x - d, u, v), (x + d, u, v), (x + d, q, w)])
-    m.add(p, "gate", [(x - d, y0, z), (x + d, y0, z), (x + d, y0, outer[-1][1]), (x - d, y0, outer[-1][1])])
-    m.add(p, "gate", [(x + d, y1, z), (x - d, y1, z), (x - d, y1, outer[0][1]), (x + d, y1, outer[0][1])])
+    """The arch over the steps, on the two walls: a plain wall with a round coping along its top."""
+    p, d, top = "stone stair", 0.5, 3.55
+    c, r, half = (a + b) / 2, (b - a) / 2, (y1 - y0) / 2
+    spring = z + 1.35
+    at = lambda u, h, q: (x - d + q, c - u, h)
+    h = z + top
+    pierced(m, p, "gate", at, half, z, spring, r, [(half, spring), (half, h), (0.0, h), (-half, h), (-half, spring)], 2 * d)
+    for y, s in ((y0, 1), (y1, -1)):
+        q = [(x - d, y, z), (x + d, y, z), (x + d, y, h), (x - d, y, h)]
+        m.add(p, "gate side", q if s > 0 else q[::-1])
+    line = [(d, h), (d * 0.6, h + 0.34), (-d * 0.6, h + 0.34), (-d, h)]
+    for (u, v), (q, w) in zip(line, line[1:]):
+        m.add(p, "coping", [(x + u, y0, v), (x + u, y1, v), (x + q, y1, w), (x + q, y0, w)], smooth=("gate",))
+    m.add(p, "gate side", [(x + u, y0, v) for u, v in line])
+    m.add(p, "gate side", [(x - u, y1, v) for u, v in line])
+
+
+def tower_doors(m):
+    """Out of the two round towers at the stair's side, on to the roof."""
+    for (cx, cy), away in (((-X, -Y), (1, 1)), ((-X, Y), (1, -1))):
+        k = round(math.atan2(away[1], away[0]) / (2 * math.pi) * SIDES - 1) % SIDES
+        a = 2 * math.pi * (k + 1) / SIDES
+        n = (math.cos(a), math.sin(a), 0)
+        r = (ROUND["foot"] + (ROUND["head"] - ROUND["foot"]) * ROOF / ROUND["top"]) * math.cos(math.pi / SIDES)
+        lean, h = (ROUND["foot"] - ROUND["head"]) / ROUND["top"], 2.5                  # the towers are narrower above
+        at = lambda u, z: (cx + n[0] * (r + 0.04 - lean * z) - n[1] * u, cy + n[1] * (r + 0.04 - lean * z) + n[0] * u, ROOF + z)
+        m.add("round towers", "tower door", [at(-0.5, 0), at(0.5, 0), at(0.5, h), at(-0.5, h)])
 
 
 def block(m):
@@ -422,7 +539,7 @@ def castle():
     keep(m)
     for cx, cy in CORNERS:
         round_tower(m, cx, cy)
-    for part in (tall_tower, vault, ramp, bell, balconies, wooden_stair, stone_stair, block, pole):
+    for part in (tall_tower, gallery, vault, ramp, bell, balconies, wooden_stair, stone_stair, tower_doors, block, pole):
         part(m)
     return m.finished(SHIFT)
 
