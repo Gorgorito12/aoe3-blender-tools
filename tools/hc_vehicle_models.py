@@ -181,7 +181,7 @@ def thin(times, pos, quats, far=.001, turn=.0008):
             low, high = (mid, high) if holds(i, mid) else (low, mid)
         keep.append(low)
         i = low
-    if keep[-2] < n - 2 and (np.abs(pos[-1] - pos[0]).max() > far or np.linalg.norm(q[-1] - q[0]) * 2 > turn):
+    if n > 2 and keep[-2] < n - 2 and (np.abs(pos[-1] - pos[0]).max() > far or np.linalg.norm(q[-1] - q[0]) * 2 > turn):
         keep.insert(-1, n - 2)
     return times[keep], pos[keep], q[keep]
 
