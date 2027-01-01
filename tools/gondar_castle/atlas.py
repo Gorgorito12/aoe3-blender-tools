@@ -43,11 +43,14 @@ SIZES = {
     "tall_a": (WIDE, T["top"] - M.CORNICE), "tall_b": (SIDE, T["top"] - M.ROOF), "rim": (WIDE + 2 * T["out"], T["parapet"] - T["top"]),
     "roof": (M.X - 0.6, M.Y - 0.6), "rubble": (9.9, 7.4), "vault": (VLONG, VARC), "vault_end": (VEND, V["top"] - M.ROOF),
     "gable": (M.BELL["half"] - M.BELL["gable"], M.BELL["arch"] - M.PARAPET + 0.5), "portal": (2 * M.BELL["gable"], M.BELL["top"] - M.PARAPET), "bell": (1.12, 1.35),
-    "hood": (2 * M.HOOD["half"], M.HOOD["top"] - T["top"] - 0.1), "entry": M.ENTRY, "head_door": (FACET, M.ROUND["top"] - M.ROOF), "window": (1.15, 2.35),
+    "hood": (2 * M.HOOD["half"], M.HOOD["top"] - T["top"] - 0.1), "entry": M.ENTRY, "head_door": (FACET, M.ROUND["top"] - M.ROOF),
     "merlon": (3 * MERLON, M.MERLON), "coping": (7.0, 0.62),
-    "boards": (3.4, 1.15), "flight": (4.6, 1.15), "steps": (2.7, 1.2), "stairs": (0.99, 3.2), "gate": (4.34, 3.55), "block": (3.05, M.BLOCK["top"]), "door": (1.5, 2.9),
+    "boards": (3.4, 1.15), "flight": (4.6, 1.15), "steps": (2.7, 1.2), "stairs": (0.99, 3.2), "gate": (4.34, 3.55), "block": (3.05, M.BLOCK["top"]),
     "iron": (2.0, 0.3),
 }
+# a door or window put before a wall: each has a region of its own, for the stone round it is that of its own wall (`under`)
+SIZES.update({f"door {i}": (1.5, 2.9) for i in range(5)})
+SIZES.update({f"window {i}": (1.15, 2.35) for i in range(3)})
 SHAPES = {k: (math.ceil(w * DOT_M), math.ceil(h * DOT_M)) for k, (w, h) in SIZES.items()}
 
 
@@ -177,6 +180,13 @@ class Placer:
             h, k, w = max(v for _, v in uv), t % 3, max(u for u, _ in uv)
             lo, hi = (0.0, 0.8) if role == "slim" else (0.8, 1.0)
             return self.put("merlon", [((k + 0.1 + 0.8 * u / w) * MERLON, (lo + v / h * (hi - lo)) * M.MERLON) for u, v in uv])
+        if role == "stair wall":                                   # the stone stair's: all its blocks in one picture, that of the towers, which is plain up to the first floor
+            x, k = [p[0] / S - M.SHIFT for p in pts], 0.85
+            side = abs(M.normal(pts, tris)[1]) > 0.5
+            y0 = min(p[1] for p in pts)
+            return self.put("round", [((-M.X - a - (0 if side else (p[1] - y0) / S)) * k + 0.03, b * k) for a, b, p in zip(x, z, pts)])
+        if role == "wing" and M.normal(pts, tris)[0] > 0.5:        # goes on from the tall tower's side, as in a mirror
+            return self.put("tall_b", [(p[1] / S - T["y"][1], b - M.ROOF) for p, b in zip(pts, z)])
         if role in ("merlon side", "ledge", "coping", "hood side", "bell side", "reveal", "gate side", "portal side"):
             return self.strip("coping", longwise(pts, tris), 0.04, 0.58)
         if role == "vault":
@@ -191,11 +201,13 @@ class Placer:
             return self.put("vault_end", [(u * VEND / max(a for a, _ in uv), V["wall"] - M.ROOF + v) for u, v in uv])
         if role == "skirting":                                     # the plaster of the vault
             return self.fit("vault", uv, 0.3, 0.7)
-        if role in ("vault wall", "ramp wall", "stair wall", "tower foot", "wing", "pier", "low wall", "vault back"):
-            return self.fit("rubble", uv, (t * 0.382) % 1, 0.0 if role == "stair wall" else 0.5, flip=t % 2)
+        if role in ("vault wall", "ramp wall", "tower foot", "wing", "pier", "low wall", "vault back"):
+            return self.fit("rubble", uv, (t * 0.382) % 1, 0.5, flip=t % 2)
         if role == "block":
             return self.put("block", uv) if M.normal(pts, tris)[0] < -0.5 else self.fit("rubble", uv, 0.2)
-        if role in ("bell", "door", "window", "entry"):
+        if role in ("door", "window"):
+            return self.fit(f"{role} {self.turn('patch', role)}", uv)
+        if role in ("bell", "entry"):
             return self.fit(role, uv)
         x = [p[0] / S - M.SHIFT for p in pts]
         if role == "gable":                                        # both halves of the blind arch: from its middle outwards
@@ -251,6 +263,51 @@ def place(model):
     p, out = Placer(), []
     for part, role, pts, tris, uv, tag in model.faces:
         out.append(out[-1] if tag == "back" else p.face(part, role, pts, tris, uv, tag))
+    return out
+
+
+def affine(a, b):
+    """The 2 x 3 numbers that take the points a to the points b, both flat; of a face's corners the first three that are no line."""
+    for i in range(1, len(a) - 1):
+        (x0, y0), (x1, y1), (x2, y2) = a[0], a[i], a[i + 1]
+        d = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
+        if abs(d) > 1e-6:
+            break
+    out = []
+    for k in (0, 1):
+        p, q = b[i][k] - b[0][k], b[i + 1][k] - b[0][k]
+        m, n = (p * (y2 - y0) - q * (y1 - y0)) / d, (q * (x1 - x0) - p * (x2 - x0)) / d
+        out.append((m, n, b[0][k] - m * x0 - n * y0))
+    return out
+
+
+def under(model, places):
+    """For each door and window with a region of its own: {region: (the region of the wall it stands before, affine from the points of
+    the first to those of the second)}. So the stone round it can be that wall's, point by point."""
+    p, out, near = Placer(), {}, 0.1
+    flat = lambda pts, n, e, o: [(M.dot(M.sub(q, o), e), q[2]) for q in pts]  # noqa: E731
+    region = lambda c: next(k for k, (x, y, w, h) in REGIONS.items() if x - .01 <= sum(a for a, _ in c) / len(c) <= x + w + .01 and y - .01 <= sum(b for _, b in c) / len(c) <= y + h + .01)  # noqa: E731
+    for (part, role, pts, tris, _uv, _tag), corners in zip(model.faces, places):
+        if role == "head door":
+            u, z = (p.shaft(pts) + 1) % SLOTS * FACET, [q[2] / S for q in pts]
+            wall = p.put("round", [(u, z[0]), (u + FACET, z[1]), (u + FACET, z[2]), (u, z[3])])
+            new = ("round", affine(corners, wall))
+            if out.setdefault("head_door", new) != new:
+                raise ValueError("the doors of the round towers stand on different sides of the picture")
+        elif role in ("door", "window", "entry"):
+            n, o = M.normal(pts, tris), pts[0]
+            e = M.unit(M.sub(pts[1], pts[0]))
+            mid = tuple(sum(q[i] for q in pts) / 4 for i in range(3))
+            for (_p, r, q, t, _u, _t), c in zip(model.faces, places):
+                if r in ("door", "window", "entry") or M.dot(M.normal(q, t), n) < 0.999 or not 0 < M.dot(M.sub(mid, q[0]), n) < near:
+                    continue
+                f, m = flat(q, n, e, o), flat([mid], n, e, o)[0]
+                if all((b[0] - a[0]) * (m[1] - a[1]) - (b[1] - a[1]) * (m[0] - a[0]) > 0 for a, b in zip(f, f[1:] + f[:1]) if math.dist(a, b) > 1e-6):
+                    g, h = affine(corners, flat(pts, n, e, o)), affine(f, c)
+                    out[region(corners)] = (region(c), [(a * g[0][0] + b * g[1][0], a * g[0][1] + b * g[1][1], a * g[0][2] + b * g[1][2] + d) for a, b, d in h])
+                    break
+            else:
+                raise ValueError(f"{part}: no wall behind its {role}")
     return out
 
 

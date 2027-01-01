@@ -125,7 +125,7 @@ class Canvas:
         self.wide, self.high = A.SIZES[name]
         self.kx, self.ky = self.w / self.wide, self.h / self.high
         self.a = np.zeros((self.h, self.w, 3), np.float32)
-        self.keep = np.full((self.h, self.w), KEEP.get(name, .28), np.float32)
+        self.keep = np.full((self.h, self.w), KEEP.get(name.split()[0], .28), np.float32)
         self.rng = np.random.default_rng(sum(ord(c) * (i + 3) for i, c in enumerate(name)))
         yy, xx = np.mgrid[0:self.h, 0:self.w].astype(np.float32) + .5
         self.X, self.Y = xx / self.kx, self.high - yy / self.ky
@@ -330,17 +330,23 @@ def glass(c, x, foot_, w, h):
     c.shade(.55, (1 - smooth(d, .03, .14)) * m)
 
 
+def border(c, w, kind):
+    """How wide the dressed stone beside an opening and the bricks over it are: no wider than a region that stands before a wall."""
+    room = c.wide / 2 - w / 2 - .11 if c.name.split()[0] in OPENING else 9
+    return tuple(min(room, v) for v in ((.26, .44) if kind == "door" else (.16, .28)))
+
+
 def opening(c, x, foot_, w, h, kind):
     """A door or window: pale dressed stone beside it, bricks over it, what is in it."""
     door = kind == "door"
-    jamb = .26 if door else .16
+    jamb, ring = border(c, w, kind)
     d = arched(c, x, foot_, w, h)
     v = c.Y - foot_
     m = smooth(d, -jamb - .03, -jamb + .02) * (1 - smooth(d, -.02, .03)) * smooth(v, -.02, .03) * (v < h - w / 2)
     block = (np.floor(v / .42) + (c.X > x)) % 2
     c.put(np.array(TRIM, np.float32) * (.95 + .07 * block)[..., None], m * .9)
     c.shade(.80, m * (np.abs((v / .42) % 1 - .5) > .44))
-    voussoirs(c, x, foot_, w, h, .44 if door else .28)
+    voussoirs(c, x, foot_, w, h, ring)
     (leaf if door else glass)(c, x, foot_, w, h)
     if not door or foot_ > 1:                                      # a sill
         s = c.box(x - w / 2 - jamb, foot_ - .16, x + w / 2 + jamb, foot_ + .02, .02)
@@ -398,9 +404,6 @@ def round_(c):
     port = P.PORT
     for slot, z, w, h in ((0, 15.6, .55, 1.9), (0, port["z"], port["wide"], port["high"]), (4, 15.6, .55, 1.9)):
         opening(c, (slot + 1.5) * A.FACET, z, w, h, "window")
-    n = round(.8 * c.kx)                                           # the last side goes on into the first
-    k = np.linspace(0, 1, n, dtype=np.float32)[None, :, None]
-    c.a[:, -n:] = c.a[:, -n:] * (1 - k) + c.a[:, :n][:, ::-1] * k
 
 
 def dome(c):
@@ -621,15 +624,20 @@ def block(c):
     opening(c, c.wide / 2, 0, 1.6, 4.3, "door")
 
 
+# what is in the regions that stand before a wall: its middle, foot, width, height and kind. All round it `join` puts that wall's stone
+OPENING = {"door": (.75, 0, .95, 2.45, "door"), "window": (.575, .2, .62, 1.75, "window"), "entry": (M.ENTRY[0] / 2, .12, 1.7, 3.6, "door"),
+           "head_door": (A.FACET / 2, 0, .74, 2.3, "door")}
+
+
 def door(c):
     """A door of the towers and of the vaulted room, with the stone round it."""
     rubble(c)
-    opening(c, .75, 0, .95, 2.45, "door")
+    opening(c, *OPENING["door"])
 
 
 def window(c):
     rubble(c)
-    opening(c, c.wide / 2, .2, .62, 1.75, "window")
+    opening(c, *OPENING["window"])
 
 
 def head_door(c):
@@ -638,13 +646,13 @@ def head_door(c):
     runs(c, 4.3)
     course(c, M.CORNICE - M.ROOF, .34)
     course(c, 18.85 - M.ROOF, .36)
-    opening(c, c.wide / 2, 0, .74, 2.3, "door")
+    opening(c, *OPENING["head_door"])
 
 
 def entry(c):
     """The door at the head of the stone stair."""
     rubble(c)
-    opening(c, c.wide / 2, .12, 1.7, 3.6, "door")
+    opening(c, *OPENING["entry"])
 
 
 def drain(c, x):
@@ -745,10 +753,10 @@ def base(copy):
     rgb, keep, full = np.zeros((n, n, 3), np.float32), np.ones((n, n), np.float32), np.zeros((n, n), bool)
     for name, (x, y, w, h) in A.REGIONS.items():
         c = Canvas(name)
-        PAINT[name](c)
+        PAINT[name.split()[0]](c)
         s = np.s_[y * K:(y + h) * K, x * K:(x + w) * K]
         rgb[s], keep[s], full[s] = np.clip(c.a, 0, 255), c.keep, True
-    return bleed(rgb, full), keep
+    return bleed(join(rgb), full), keep
 
 
 WORDS = ("aoe3bt, texture of a royal stone castle for a strategy game, walls of small irregular tan and warm brown field stones set apart in wide warm cream lime mortar, pale stone string "
@@ -780,15 +788,104 @@ def merge(rgb, new, keep):
     return bleed(np.clip(out, 0, 255) * (1 - keep[..., None]) + rgb * keep[..., None], full)
 
 
-def finish(rgb, contrast=1.30, sharp=.55, light=.97):
-    """Down to the game's size (H x W x 3): no alpha, for nothing on this sheet takes the owner's colour."""
-    n = A.SHEET
-    small = rgb.reshape(n, K, n, K, 3).mean((1, 3))
-    l = lum(small)
-    low = blur(l / 255, 4) * 255
-    small = light * small * np.clip((low + contrast * (l - low)) / np.maximum(l, 4), .3, 2)[..., None]
-    fine = np.stack([blur(small[..., i] / 255, .8) * 255 for i in range(3)], -1)
-    return np.clip(small + sharp * (small - fine), 0, 255).round().astype(np.uint8)
+def own(name):
+    """Of a region that stands before a wall: 1 on its door or window, their dressed stone and bricks, 0 on the stone round them."""
+    c = Canvas(name)
+    x, foot_, w, h, kind = OPENING[name.split()[0]]
+    jamb, ring = border(c, w, kind)
+    d, head = arched(c, x, foot_, w, h), c.Y - foot_ > h - w / 2
+    m = np.where(head, smooth(d, -ring - .06, -ring - .02), smooth(d, -jamb - .06, -jamb - .02))
+    if kind != "door":
+        m = np.maximum(m, c.box(x - w / 2 - jamb - .03, foot_ - .36, x + w / 2 + jamb + .03, foot_ + .1))
+    if name == "head_door":                                        # that side of the towers has a window there
+        m = np.maximum(m, c.box(x - .52, 15.0 - M.ROOF, x + .52, 17.95 - M.ROOF, .05))
+    return m
+
+
+def sample(rgb, x, y):
+    """The colour between the points of the sheet at K times its size; x, y: in points of the finished one."""
+    x, y = np.clip(x * K - .5, 0, rgb.shape[1] - 1.001), np.clip(y * K - .5, 0, rgb.shape[0] - 1.001)
+    i, j = x.astype(int), y.astype(int)
+    f, g = (x - i)[..., None], (y - j)[..., None]
+    return (rgb[j, i] * (1 - f) + rgb[j, i + 1] * f) * (1 - g) + (rgb[j + 1, i] * (1 - f) + rgb[j + 1, i + 1] * f) * g
+
+
+def tile(rgb, name, edge=0, walls={}):
+    """A region and, all round it, `edge` points of what the castle shows beside it: the towers' picture goes round, a door or window
+    lies in the stone of its wall, any other goes on as it ends."""
+    if not walls:
+        model = M.castle()
+        walls.update(A.under(model, A.place(model)))
+    x, y, w, h = A.REGIONS[name]
+    n, a = edge * K, rgb[y * K:(y + h) * K, x * K:(x + w) * K]
+    if name == "round":
+        return np.pad(np.pad(a, ((0, 0), (n, n), (0, 0)), "wrap"), ((n, n), (0, 0), (0, 0)), "edge")
+    a = np.pad(a, ((n, n), (n, n), (0, 0)), "edge")
+    if name not in walls:
+        return a
+    wall, (p, q) = walls[name]
+    yy, xx = (np.mgrid[-n:h * K + n, -n:w * K + n].astype(np.float32) + .5) / K
+    xx, yy = xx + x, yy + y
+    X, Y, W, H = A.REGIONS[wall]
+    u, v = p[0] * xx + p[1] * yy + p[2], q[0] * xx + q[1] * yy + q[2]
+    u = X + (u - X) % W if wall == "round" else np.clip(u, X + .5, X + W - .5)
+    m = np.pad(own(name), n)[..., None]
+    return sample(rgb, u, np.clip(v, Y + .5, Y + H - .5)) * (1 - m) + a * m
+
+
+def join(rgb):
+    """No line where two pictures meet: the towers' goes on into itself, and the stone round a door or window is that of its wall."""
+    rgb = rgb.copy()
+    x, y, w, h = A.REGIONS["round"]
+    s = np.s_[y * K:(y + h) * K, x * K:(x + w) * K]
+    a = np.roll(rgb[s], w * K // 2, 1)                             # its two ends in the middle
+    half, lap, mid = round(1.15 * A.DOT_M * K), round(.8 * A.DOT_M * K), w * K // 2
+    at = round(3.55 * A.FACET * A.DOT_M * K)                       # a strip with no window, laid over them
+    new, old = rgb[s][:, at - half:at + half], a[:, mid - half:mid + half]
+    wide = lambda q: np.stack([blur(q[..., i] / 255, 14) * 255 for i in range(3)], -1)  # noqa: E731
+    new = new + wide(old) - wide(new)
+    differ = blur(np.abs(lum(new) - lum(old)) / 255, 1.5)
+    left, right = ragged(differ[:, :lap]), 2 * half - 1 - ragged(differ[:, ::-1][:, :lap])
+    i = np.arange(2 * half)[None]
+    m = (smooth(i, left[:, None] - 1.5, left[:, None] + 1.5) * (1 - smooth(i, right[:, None] - 1.5, right[:, None] + 1.5)))[..., None]
+    a[:, mid - half:mid + half] = old * (1 - m) + new * m
+    rgb[s] = np.clip(np.roll(a, -(w * K // 2), 1), 0, 255)
+    for name in A.REGIONS:
+        if name.split()[0] in OPENING:
+            x, y, w, h = A.REGIONS[name]
+            rgb[y * K:(y + h) * K, x * K:(x + w) * K] = tile(rgb, name)
+    return rgb
+
+
+def ragged(differ):
+    """For each row, where two pictures that differ so much are best cut: a line from top to bottom through what is alike in both."""
+    cost = differ.astype(np.float64) + .004
+    for j in range(1, len(cost)):
+        up = np.pad(cost[j - 1], 1, constant_values=np.inf)
+        cost[j] += np.minimum(np.minimum(up[:-2], up[1:-1]), up[2:])
+    at = [int(cost[-1].argmin())]
+    for j in range(len(cost) - 2, -1, -1):
+        lo = max(0, at[-1] - 1)
+        at.append(lo + int(cost[j][lo:at[-1] + 2].argmin()))
+    return np.array(at[::-1], np.float32)
+
+
+def finish(rgb, contrast=1.30, sharp=.55, light=.97, edge=8):
+    """Down to the game's size (H x W x 3): no alpha, for nothing on this sheet takes the owner's colour. Region by region, each with what
+    the castle shows beside it, so that two pictures that meet are still alike where they do; a point of it stays round each."""
+    rgb, n = join(rgb), A.SHEET
+    out = rgb.reshape(n, K, n, K, 3).mean((1, 3))
+    for name, (x, y, w, h) in A.REGIONS.items():
+        small = tile(rgb, name, edge).reshape(h + 2 * edge, K, w + 2 * edge, K, 3).mean((1, 3))
+        l = lum(small)
+        low = blur(l / 255, 4) * 255
+        small = light * small * np.clip((low + contrast * (l - low)) / np.maximum(l, 4), .3, 2)[..., None]
+        fine = np.stack([blur(small[..., i] / 255, .8) * 255 for i in range(3)], -1)
+        small = small + sharp * (small - fine)
+        r, b = min(n, x + w + 1), min(n, y + h + 1)
+        l, t = max(0, x - 1), max(0, y - 1)
+        out[t:b, l:r] = small[t - y + edge:b - y + edge, l - x + edge:r - x + edge]
+    return np.clip(out, 0, 255).round().astype(np.uint8)
 
 
 def bleed(rgb, full, reach=6):

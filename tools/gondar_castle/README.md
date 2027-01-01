@@ -24,6 +24,9 @@ What to know before changing it:
   soldier goes through the doors below. Move `FLOOR` and the balconies, the stone stair and the courses follow; the doors and windows
   are in `OPENINGS`, and what a region of the texture must hold is in `atlas.SIZES`.
 - `LIMIT` is for the castle and what stands round it together.
+- No line may show where two pictures meet. A door or window put before a wall has a region of its own, and `paint.join` lays that wall's
+  stone round it, point by point (`atlas.under` says which wall and where); the towers' picture goes on into itself; all the blocks of
+  the stone stair lie in one picture. `join` works after the LoRA, which paints each region as if it were alone.
 - The rails have a sheet of their own because the castle's has no holes: one that is tested for them point by point would fray its edges.
 - The side with the long balcony looks to -Y and the stone stair to -X: those two are what the game's first view shows. The far side
   uses the stair's picture turned over; the back has its own, with the two drains painted in it: a dark channel between two stone jambs.

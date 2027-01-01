@@ -94,6 +94,33 @@ class Castle(unittest.TestCase):
         sheet = paint.finish(rgb)
         self.assertEqual((sheet.shape, sheet.dtype), ((A.SHEET, A.SHEET, 3), np.dtype(np.uint8)))
 
+    def test_no_line_where_two_pictures_meet(self):
+        """The towers' picture ends as it begins; round each door and window lies the stone of its wall, as it is there."""
+        import numpy as np
+        import paint
+        sheet = paint.finish(paint.base(made_up())[0]).astype(float)
+        x, y, w, h = A.REGIONS["round"]
+        col = lambda i: sheet[y:y + h, x + i]  # noqa: E731
+        beside = np.mean([np.abs(col(i) - col(i + 1)).mean() for i in range(w - 1)])
+        self.assertLess(np.abs(col(w - 1) - col(0)).mean(), beside * 1.5)
+        walls = A.under(self.m, self.places)
+        self.assertEqual({n.split()[0] for n in walls}, set(paint.OPENING))
+        self.assertEqual(sorted(walls), sorted(n for n in A.REGIONS if n.split()[0] in paint.OPENING))
+        for name, (wall, (p, q)) in walls.items():
+            x, y, w, h = A.REGIONS[name]
+            X, Y, W, H = A.REGIONS[wall]
+            off, near = [], []
+            for i, j in [(i, j) for j in range(2, h // 2) for i in (0, w - 1)]:              # both sides, over the head of what is in it
+                u, v = x + i + .5, y + j + .5
+                a, b = p[0] * u + p[1] * v + p[2] - .5, q[0] * u + q[1] * v + q[2] - .5
+                a = min(max(a, X), X + W - 2)
+                k, m = int(a), int(b)
+                f, g = a - k, b - m
+                there = (sheet[m, k] * (1 - f) + sheet[m, k + 1] * f) * (1 - g) + (sheet[m + 1, k] * (1 - f) + sheet[m + 1, k + 1] * f) * g
+                off.append(np.abs(sheet[y + j, x + i] - there).mean())
+                near.append(np.abs(sheet[m, k] - sheet[m, k + 1]).mean())
+            self.assertLess(np.mean(off), np.mean(near) * .7, (name, wall))
+
     def test_back_has_its_own_balcony_and_drains(self):
         rails = [pts for _p, role, pts, *_ in self.m.faces if role == "rail"]
         for side in (-1, 1):                                       # from tower to tower at the front and at the back
