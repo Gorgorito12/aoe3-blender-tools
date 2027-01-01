@@ -44,7 +44,8 @@ What `stage` does, for the home city of <civ> (its data and campaign files):
   scale: conversion does not keep what the game draws there.
 - **The references.** Every home-city file and every loose anim file (plain or compiled) that
   names a moved file is edited on that line only: visuals, includes, models, animations and
-  textures. A home-city path relative to art\\homecity\\ gets ..\\ in form A.
+  textures. A home-city path relative to art\\homecity\\ gets ..\\ in form A, and its second homecity\\ is
+  written HomeCity\\: in lower case a match loses it, and the home city is black (in game, 2026-12-31).
 
 The stage holds files\\ (the new and edited files at their game paths), originals.zip (every
 file it replaces or moves, at its game path), moved-files.txt (old -> new, one per line),
@@ -410,10 +411,16 @@ def _value(old_value, new_path):
 
 
 def hc_value(ref, new_path):
-    """A home-city reference to new_path, relative to the base it resolved from."""
+    """A home-city reference to new_path, relative to the base it resolved from.
+
+    In form A the tree's own "homecity\\" is written HomeCity\\. A match takes every lower-case "homecity\\" out of the
+    visuals it keeps and puts one back in front, so the path would lose this one and the home city would be drawn
+    black, in matches only: the menu's Manage Home Cities reads the file itself (in game, 2026-12-31)."""
     if ref["resolved"].startswith("homecity"):
         low = new_path.lower()
-        return new_path[len("homecity\\"):] if low.startswith("homecity\\") else "..\\" + new_path
+        if low.startswith("homecity\\"):
+            return new_path[len("homecity\\"):]
+        return "..\\" + new_path.replace("homecity\\", "HomeCity\\")
     return new_path
 
 

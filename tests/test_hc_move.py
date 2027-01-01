@@ -156,7 +156,7 @@ class MoveTest(unittest.TestCase):
             hm.edit_lines(text, [(1, "X\\y", "Z")])
         self.assertEqual(hm._value("homecity\\t\\m", "Mod\\homecity\\T\\m.gr2"), "Mod\\homecity\\T\\m")
         self.assertEqual(hm.hc_value({"resolved": "homecity"}, "Mod\\homecity\\T\\a.xml"),
-                         "..\\Mod\\homecity\\T\\a.xml")
+                         "..\\Mod\\HomeCity\\T\\a.xml")
         self.assertEqual(hm.hc_value({"resolved": "homecity"}, "homecity\\Mod\\T\\a.xml"),
                          "Mod\\T\\a.xml")
 
@@ -165,8 +165,8 @@ class MoveTest(unittest.TestCase):
         files = os.path.join(out, "files")
         with open(os.path.join(files, "data", "homecitytestland.xml"), encoding="utf-8") as fh:
             hc = fh.read().split("\n")
-        self.assertIn("<visual>..\\Mod\\homecity\\Testland\\test_homecity.xml</visual>", hc[3])
-        self.assertIn("..\\Mod\\homecity\\Testland\\market.xml", hc[10])
+        self.assertIn("<visual>..\\Mod\\HomeCity\\Testland\\test_homecity.xml</visual>", hc[3])
+        self.assertIn("..\\Mod\\HomeCity\\Testland\\market.xml", hc[10])
         self.assertTrue(os.path.exists(os.path.join(files, "Campaign", "Act 1", "homecitytestland.xml")))
         with open(os.path.join(files, "art", "homecity", "other", "other_homecity.xml"), encoding="utf-8") as fh:
             self.assertIn("Mod\\homecity\\_shared\\shared", fh.read())
