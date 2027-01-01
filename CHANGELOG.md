@@ -6,6 +6,8 @@ three together).
 
 ## Unreleased
 
+- `tools/hc_move.py`: a home city moved out of `art\homecity` is no longer black in a match between players. The game takes every
+  lower-case `homecity\` out of the paths it writes down for the match, so the tree's own is now written `HomeCity\`.
 - `tools/make_townspeople.py` (`tools/townspeople_models.py`): six figures for the western home cities (a man, a lady, a scholar, a
   worker, a child in a sailor suit, a Coldstream guard) and the worker as the three men who carry a shipment, put together from
   the game's own people, 246 to 282 triangles each. The head is cut inside the hat and the hat's ring goes round it, so that no
