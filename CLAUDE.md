@@ -104,7 +104,7 @@ venv/bin/python -I tests/test_reduce_mesh.py       # reduce_mesh: a flat grid ke
 venv/bin/python -I tools/reduce_mesh.py --model <model.gr2> --mesh <name> --triangles <n> --out <out.gr2>   # fewer triangles, same vertices and texture
 venv/bin/python -I tests/test_make_cuban_tents.py  # make_cuban_tents: the order of its steps, refusals, the building steps of the anim file
 venv/bin/python -I tools/make_cuban_tents.py --game <copy> --out <dir> [--only big|houses] [--check]   # the Cuban tents from nothing (about 90 s); --check: the same as the published ones
-venv/bin/python -I tests/test_gondar_castle.py     # make_gondar_castle: the same bytes, its limits, each face's place on the texture, the owner's colour
+venv/bin/python -I tests/test_gondar_castle.py     # make_gondar_castle: the same bytes, its limits, each face's place on the texture, the rails' holes
 venv/bin/python -I tools/make_gondar_castle.py --out <dir> [--draw] | --check   # Fasilides' Castle; --check: the known one, no holes or loose parts
 venv/bin/python -I tools/make_gondar_castle.py --out <dir> --game <copy> [--lora <file> | --sheet <png>] [--draw]   # its texture too
 venv/bin/python -I tests/test_cart_horse_turn.py   # cart_horse_turn: hooves on the turning ground, both sides mirrored, the clip goes round

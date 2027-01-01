@@ -87,17 +87,23 @@ class Castle(unittest.TestCase):
     def test_layout_merge_and_finish(self):
         import numpy as np
         import paint
-        rgb, keep, own = paint.base(made_up())
+        rgb, keep = paint.base(made_up())
         self.assertEqual(rgb.shape, (A.SHEET * paint.K,) * 2 + (3,))
         self.assertTrue(0 <= keep.min() and keep.max() <= 1)
         self.assertLess(np.abs(paint.merge(rgb, rgb.copy(), keep) - rgb).max(), 1)
-        sheet = paint.finish(rgb, own)
-        self.assertEqual((sheet.shape, sheet.dtype), ((A.SHEET, A.SHEET, 4), np.dtype(np.uint8)))
-        x, y, w, h = A.REGIONS["cloth"]
-        self.assertLess(np.median(sheet[y:y + h, x:x + w, 3]), 80)  # the owner's colour is on the cloths
-        rest = sheet[..., 3].copy()
-        rest[y - 1:y + h + 1, x - 1:x + w + 1] = 255
-        self.assertEqual(rest.min(), 255)                          # and nowhere else
+        sheet = paint.finish(rgb)
+        self.assertEqual((sheet.shape, sheet.dtype), ((A.SHEET, A.SHEET, 3), np.dtype(np.uint8)))
+
+    def test_back_has_its_own_balcony_and_drains(self):
+        rails = [pts for _p, role, pts, *_ in self.m.faces if role == "rail"]
+        for side in (-1, 1):                                       # from tower to tower at the front and at the back
+            self.assertTrue(any(all(y * side > M.Y * M.S for _, y, _ in r) and max(x for x, *_ in r) - min(x for x, *_ in r) > M.X * M.S for r in rails), side)
+        x, y, w, h = A.REGIONS["back"]
+        for at in M.DRAINS:                                        # both lie inside the back's picture, between its doors
+            self.assertTrue(1 < M.X - M.IN - at < A.LONG - 1)
+            for side, door, _z, wide, _h, _k in M.OPENINGS:
+                if side == "back":
+                    self.assertGreater(abs(at - door), wide / 2 + .3)
 
     def test_writes_its_files(self):
         with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()):

@@ -2,18 +2,19 @@
 """Where each face of the castle lies on its texture. No Blender and no numpy here.
 
 One sheet of 512 x 512, as the game's own forts have. REGIONS are rectangles of it, in points from its top left corner, DOT points to a
-unit of the model (the forts have 15 to 16). `place` gives every face of a finished model its corners there. Sides that no view shows
-together share one picture: the back has the front's, the far side that of the stair's side turned over, the round towers all the same.
+unit of the model (the forts have 15 to 16; the castle is smaller, so it can have more). `place` gives every face of a finished model its
+corners there. Sides that no view shows together share one picture: the far side has that of the stair's side turned over, the round towers
+all the same.
 
-The open rails have a small sheet of their own, RAIL_SHEET x RAIL_SHEET: there alpha 0 is a hole, here it is the owner's colour. It
-repeats along its width."""
+The open rails have a small sheet of their own, RAIL_SHEET x RAIL_SHEET, where alpha 0 is a hole. It repeats along its width."""
 import math
 
 import model as M
 
-SHEET, DOT, GAP = 512, 15.75, 2
+SHEET, GAP = 512, 2
 S = M.S
-DOT_M = DOT * S                             # points to a metre of the real castle
+DOT_M = 12.6                                # points to a metre of the real castle
+DOT = DOT_M / S                             # 18.1
 LONG = 2 * (M.X - M.IN)                     # a wall between its towers, in metres
 DEEP = 2 * (M.Y - M.IN)
 SLOTS = 7                                   # sides of a round tower in its picture: half of them
@@ -38,14 +39,14 @@ MERLON = 0.9
 
 # Every region in metres: wide, high
 SIZES = {
-    "front": (LONG, M.PARAPET), "stair": (DEEP, M.PARAPET), "round": (SLOTS * FACET, M.ROUND["top"]), "dome": (6.6, 6.6),
+    "front": (LONG, M.PARAPET), "back": (LONG, M.PARAPET), "stair": (DEEP, M.PARAPET), "round": (SLOTS * FACET, M.ROUND["top"]), "dome": (6.6, 6.6),
     "tall_a": (WIDE, T["top"] - M.CORNICE), "tall_b": (SIDE, T["top"] - M.ROOF), "rim": (WIDE + 2 * T["out"], T["parapet"] - T["top"]),
     "roof": (M.X - 0.6, M.Y - 0.6), "rubble": (9.9, 7.4), "vault": (VLONG, VARC), "vault_end": (VEND, V["top"] - M.ROOF),
     "gable": (M.BELL["half"] - M.BELL["gable"], M.BELL["arch"] - M.PARAPET + 0.5), "portal": (2 * M.BELL["gable"], M.BELL["top"] - M.PARAPET), "bell": (1.12, 1.35),
-    "hood": (2 * M.HOOD["half"], M.HOOD["top"] - T["top"] - 0.1), "entry": (2.7, 4.9), "window": (1.15, 2.35),
+    "hood": (2 * M.HOOD["half"], M.HOOD["top"] - T["top"] - 0.1), "entry": (2.7, 4.9), "head_door": (FACET, M.ROUND["top"] - M.ROOF), "window": (1.15, 2.35),
     "merlon": (3 * MERLON, M.MERLON), "coping": (7.0, 0.62),
-    "boards": (3.4, 1.15), "flight": (4.6, 1.15), "steps": (2.7, 1.2), "stairs": (0.99, 3.2), "gate": (4.34, 3.55), "block": (3.05, M.BLOCK["top"]), "door": (1.5, 2.9), "cloth": (1.9, 1.89),
-    "iron": (2.0, 0.3), "drain": (0.44, 3.0),
+    "boards": (3.4, 1.15), "flight": (4.6, 1.15), "steps": (2.7, 1.2), "stairs": (0.99, 3.2), "gate": (4.34, 3.55), "block": (3.05, M.BLOCK["top"]), "door": (1.5, 2.9),
+    "iron": (2.0, 0.3),
 }
 SHAPES = {k: (math.ceil(w * DOT_M), math.ceil(h * DOT_M)) for k, (w, h) in SIZES.items()}
 
@@ -54,7 +55,7 @@ def pack(sizes, wide=SHEET, high=SHEET, gap=GAP):
     """A place for every rectangle on one sheet: each as low and as far left as the ones before leave it, in the first order that fits."""
     orders = [lambda n: (-sizes[n][0] * sizes[n][1],), lambda n: (-sizes[n][1], -sizes[n][0]), lambda n: (-sizes[n][0], -sizes[n][1]),
               lambda n: (-max(sizes[n]), -min(sizes[n])), lambda n: (-sizes[n][0] - sizes[n][1],)]
-    for first in (("front", "stair"), ("front", "stair", "round"), ("front", "stair", "round", "tall_a", "tall_b"), ()):
+    for first in (("front", "back"), ("front", "back", "stair"), ("front", "stair", "back"), ("front", "stair"), ("front", "back", "stair", "round"), ()):
         for order in orders:
             top, out = [0] * (wide + gap), {}
             for n in sorted(sizes, key=lambda n: (first.index(n) if n in first else len(first), *order(n), n)):
@@ -136,13 +137,13 @@ class Placer:
         t = self.turn(part, role)
         uv = [(u / S, v / S) for u, v in uv]
         z = [p[2] / S for p in pts]
-        if part == "round towers" and role != "tower door":
+        if part == "round towers":
             slot = self.shaft(pts)
             if role in ("shaft", "head"):
                 u = (slot + 1) % SLOTS * FACET                           # its whole width at any height: the next side goes on where it ends
-                if role == "head" and slot == SLOTS and self.middle(pts)[0] < M.SHIFT:
-                    return self.put("round", [(2 * FACET + b, h) for b, h in zip((FACET, 0, 0, FACET), z)])          # a door stands here: the next side turned over, which has no slot
                 return self.put("round", [(u, z[0]), (u + FACET, z[1]), (u + FACET, z[2]), (u, z[3])])
+            if role == "head door":
+                return self.put("head_door", [(0, 0), (FACET, 0), (FACET, M.ROUND["top"] - M.ROOF), (0, M.ROUND["top"] - M.ROOF)])
             if role == "rim":
                 return self.put("coping", [(slot % 6 + 0, 0.05), (slot % 6 + 1, 0.05), (slot % 6 + 1, 0.57), (slot % 6, 0.57)])
             cx, cy = self.middle(pts)                              # a disc seen from above, its way down the dome as long as the dome's
@@ -153,10 +154,8 @@ class Placer:
                 k = DISC * (1 - ARC[i] / ARC[-1]) / max(math.hypot(x, y), 1e-6)
                 out.append((3.3 + x * k, 3.3 + y * k))
             return self.put("dome", out)
-        if role == "back end":
-            return self.put("front", [(u + M.X - M.IN - M.BACK[0] - M.BACK[1], v) for u, v in uv])
         if part == "keep" and role in ("front", "back", "stair", "far"):
-            return self.put("front" if role in ("front", "back") else "stair", uv, flip=role == "far")
+            return self.put("stair" if role == "far" else role, uv, flip=role == "far")
         if role == "inside":                                       # the top of a wall's picture, pressed to the height
             if part == "keep":
                 return self.put("front", [(u * LONG / max(q for q, _ in uv), M.PARAPET - 0.8 + v / max(q for _, q in uv) * 0.8) for u, v in uv], flip=t % 2)
@@ -196,12 +195,8 @@ class Placer:
             return self.fit("rubble", uv, (t * 0.382) % 1, 0.0 if role == "stair wall" else 0.5, flip=t % 2)
         if role == "block":
             return self.put("block", uv) if M.normal(pts, tris)[0] < -0.5 else self.fit("rubble", uv, 0.2)
-        if role == "little window":                                # the head of a window, over a sill of its own
-            return self.put("window", [(0.15 + u, 1.1 + v) for u, v in uv])
         if role in ("bell", "door", "window", "entry"):
             return self.fit(role, uv)
-        if role == "tower door":                                   # the door alone, with little of the stone beside it
-            return self.put("door", [(0.25 + u, v) for u, v in uv])
         x = [p[0] / S - M.SHIFT for p in pts]
         if role == "gable":                                        # both halves of the blind arch: from its middle outwards
             return self.put("gable", [(max(0.0, abs(a - M.BELL["x"]) - M.BELL["gable"]), b - M.PARAPET + 0.5) for a, b in zip(x, z)])
@@ -232,11 +227,6 @@ class Placer:
             return self.strip("boards", longwise(pts, tris))
         if role == "flight":
             return self.fit("flight", [(u, v) for u, v in longwise(pts, tris)])
-        if role == "cloth":
-            w, h = max(u for u, _ in uv), max(v for _, v in uv)
-            return self.put("cloth", [(u / w * 1.9, v / h * 1.89) for u, v in uv])
-        if role == "drain":
-            return self.put("drain", [(u / max(a for a, _ in uv) * 0.44, v / max(b for _, b in uv) * 3.0) for u, v in uv])
         if role == "iron":
             k = max(0.01, max(z) - min(z))
             return self.put("iron", [(min(1.9, (q - min(z)) / k * 1.9), 0.04 + 0.2 * (i in (1, 2))) for i, q in enumerate(z)])

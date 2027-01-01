@@ -6,7 +6,7 @@ three together).
 
 ## Unreleased
 
-- `tools/make_gondar_castle.py` (`tools/gondar_castle/`): Fasilides' Castle in Gondar from nothing, 1,954 triangles in 18 x 14 m, and
+- `tools/make_gondar_castle.py` (`tools/gondar_castle/`): Fasilides' Castle in Gondar from nothing, 1,793 triangles in 14 x 11 m, and
   with a game copy its texture of 512 x 512 and that of its open rails, laid out from pieces of the game's own forts and painted over by a LoRA. From the
   command line. Test: `tests/test_gondar_castle.py`.
 - `tools/muzzle_fx.py`: the flash and the smoke of a gun hang on its muzzle bone, so they follow the barrel wherever it points; `--turn`

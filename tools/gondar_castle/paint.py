@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The castle's texture, laid out from pieces of the original game's own textures (needs numpy and Pillow, not Blender).
 
-`base` cuts rubble stone, plaster, planks, doors and bricks out of the textures named in SOURCES, which it reads from the copy of the
-game that it is given, and lays them on the sheet of atlas.py at twice its size. The castle is shown in its prime, as it is since its
-restoration: light cream rubble with cream mortar, smooth domes, arches of reddish brick, dark wooden doors and balconies. No ruin, no
-moss, no fallen stone. `finish` takes the sheet (painted over by a LoRA or not) down to the game's size and sets the alpha: 0 where the
-owner's colour shows, on the cloths alone. Nothing of the game is kept in the repository."""
+`base` cuts stones, plaster, planks, doors, bricks, moss and runs of water out of the textures named in SOURCES, which it reads from the
+copy of the game that it is given, and lays them on the sheet of atlas.py at twice its size. The castle is whole, as it is since its
+restoration: small brown stones in cream lime, the lime nearly as wide as the stones, smooth domes, arches of reddish brick, dark wooden
+doors and balconies. It stands in a humid land: damp rises from the ground, the rain leaves its runs under the courses, and there is moss
+in a few places. `finish` takes the sheet (painted over by a LoRA or not) down to the game's size. Nothing of the game is kept in the
+repository."""
 import math
 
 import numpy as np
@@ -16,19 +17,27 @@ import model as M
 
 K = 2                                       # the sheet is laid out, and painted, at K times its size
 B = "buildings\\"
-SOURCES = {"fort": B + r"fort\med_fort.ddt", "brick": B + r"fort\east_fort.ddt", "small": B + r"town_center\med\age_3\med_tc_age3.ddt", "slabs": B + r"wonders\agra_fort\agra_fort.ddt"}
+SOURCES = {"fort": B + r"fort\med_fort.ddt", "brick": B + r"fort\east_fort.ddt", "small": B + r"town_center\med\age_3\med_tc_age3.ddt", "slabs": B + r"wonders\agra_fort\agra_fort.ddt",
+           "moss": B + r"spc\inca_outpost\spc_inca_outpost.ddt", "damp": B + r"wall\wall_stone_gate.ddt"}
 RUBBLE = [(112, 110, 332, 152), (100, 256, 126, 440), (28, 256, 62, 420), (134, 250, 158, 440)]                # the Mediterranean fort's stone walls
 PLASTER = [(222, 322, 322, 364), (360, 334, 464, 366), (262, 186, 318, 236)]
 PLANKS = (206, 436, 510, 508)
 DOOR = (183, 234, 219, 294)
 SLABS = (160, 4, 216, 74)                                          # the Agra Fort's paving
 BRICK = (222, 300, 272, 500)                                       # of the Russian fort's tower
-STONE, MORTAR, PLAIN, TRIM = (203, 181, 152), (191, 172, 143), (216, 199, 170), (222, 208, 182)
-BRICKS, WOOD, DARK, FLOOR = (160, 97, 70), (98, 67, 46), (70, 46, 33), (176, 157, 127)
+MOSSY = (16, 40, 102, 104)                                         # the mossy top of a stone of the jungle outpost
+RUNS = (6, 184, 142, 246)                                          # the Agra Fort's spouts and the water's way under them
+CHANNEL = (19, 106, 28, 250)                                       # the stone wall's upright slot, between its two edges
+STONE, MORTAR, PLAIN, TRIM = (196, 176, 147), (206, 189, 160), (208, 192, 163), (214, 200, 174)
+STONES = np.array([(164, 141, 113), (146, 126, 103), (178, 156, 126), (138, 124, 110), (156, 142, 123), (166, 135, 103), (184, 164, 136)], np.float32)
+DAMP, MOSS = np.array((.70, .76, .64), np.float32), np.array((99, 107, 60), np.float32)
+BRICKS, WOOD, DARK, FLOOR = (152, 92, 68), (77, 53, 38), (57, 38, 28), (168, 151, 122)
 STEP = (190, 173, 145)
-IRON, CLOTH, GOLD = (70, 72, 78), (186, 186, 186), (212, 178, 96)
+IRON = (70, 72, 78)
 SHADE = np.array((38, 31, 27), np.float32)
-KEEP = {"iron": .9, "window": .5, "entry": .5, "portal": .45, "hood": .45, "merlon": .5, "coping": .55, "door": .5, "cloth": .9, "steps": .7, "bell": .5, "boards": .5, "flight": .6, "stairs": .65, "drain": .8}
+WALL = .40                                  # how much of the layout stays under the LoRA's paint: of the walls, whose stones are small for it
+KEEP = {"iron": .9, "window": .5, "entry": .5, "portal": .45, "hood": .45, "merlon": .5, "coping": .55, "door": .5, "steps": .7, "bell": .5, "boards": .5, "flight": .6, "stairs": .65,
+        "head_door": .5, "front": WALL, "back": WALL, "stair": WALL, "round": WALL, "tall_a": WALL, "tall_b": WALL, "rim": WALL, "rubble": WALL, "gate": WALL, "block": WALL}
 S = {}
 
 
@@ -135,21 +144,84 @@ class Canvas:
 
 # ------------------------------------------------------------------------------------------------------------------ materials
 
-def rubble(c, colour=STONE, force=.74, scale=1.6):
-    """The Mediterranean fort's stone wall, cleaned: its dark joints filled with cream mortar, its stones a little apart in tone."""
-    a = quilt(c.rng, "fort", RUBBLE, c.w, c.h, scale, (34, 62))
+def rubble(c, high=.37, wide=.66, lime=.40):
+    """Small field stones laid in rough rows in lime that is nearly as thick as they are. Their faces are the grain of the Mediterranean
+    fort's stone wall; each has its own colour, a lit upper edge and a dark lower one. high, wide: of a stone with its lime, in metres;
+    lime: how much of `high` is lime."""
+    row, rng = high * 1.0, c.rng
+    nx, ny = int(c.wide / wide) + 6, int(c.high / row) + 6
+    at = rng.random((ny, nx, 8), np.float32)
+    X = c.X + cloud(rng, c.w, c.h, 9) * .07 + cloud(rng, c.w, c.h, 5) * .03
+    Y = c.Y + cloud(rng, c.w, c.h, 8) * .06 + cloud(rng, c.w, c.h, 5) * .025 + cloud(rng, c.w, c.h, 60, 40) * .12
+    j0 = np.floor(Y / row).astype(int)
+    best, own, lit = np.full(c.X.shape, -9, np.float32), np.zeros(c.X.shape, int), np.zeros(c.X.shape, np.float32)
+    for dj in (-1, 0, 1):
+        j = np.clip(j0 + dj + 2, 0, ny - 1)
+        i0 = np.floor(X / wide - (j % 2) * .5 + at[j, 0, 5]).astype(int)
+        for di in (-1, 0, 1):
+            i = np.clip(i0 + di + 2, 0, nx - 1)
+            q = at[j, i]
+            x = (i - 2 + .5 + (j % 2) * .5 - at[j, 0, 5] + (q[..., 0] - .5) * .34) * wide
+            y = (j - 2 + .5 + (q[..., 1] - .5) * .30) * row
+            a, b = wide * (.20 + .28 * q[..., 2]), row * (1 - lime) * (.38 + .34 * q[..., 3])
+            u, v = (X - x) / a, (Y - y - (q[..., 4] - .5) * .50 * (X - x)) / b
+            u = u * (1 + (q[..., 6] - .5) * .5 * v)                # narrower above or below, and from nearly round to squared
+            e = 1.7 + 3.2 * q[..., 7]
+            d = (1 - (np.abs(u) ** e + np.abs(v) ** e) ** (1 / e)) * np.minimum(a, b)
+            new = d > best
+            best, own, lit = np.where(new, d, best), np.where(new, j * nx + i, own), np.where(new, v, lit)
+    stone = smooth(best, -.018, .022)
+    grain = lum(quilt(rng, "fort", RUBBLE, c.w, c.h, 2.2, (40, 70)))
+    grain = np.clip(grain / np.maximum(blur(grain / 255, 9) * 255, 20), .6, 1.45)
+    tone = np.random.default_rng(11).random((8192, 2))[own % 8192]
+    face = STONES[(tone[..., 0] * len(STONES)).astype(int)] * (.86 + .30 * tone[..., 1])[..., None]
+    face = face * ((1 + (grain - 1) * .55) * (1.0 + .15 * np.clip(lit, -1, 1)))[..., None]
+    face = face * (1 - .20 * (1 - smooth(best, .0, .05)))[..., None]
+    bed = np.array(MORTAR, np.float32) * (1 + (grain - 1) * .20 + cloud(rng, c.w, c.h, 12) * .05)[..., None]
+    shade = smooth(best, -.085, -.01) * (1 - stone) * np.clip(-lit, 0, 1)                   # a stone stands out a little: its shade on the lime
+    c.put(bed * (1 - .26 * shade)[..., None] * (1 - stone[..., None]) + face * stone[..., None])
+    c.shade(1 + cloud(c.rng, c.w, c.h, 70, 50) * .05 + cloud(c.rng, c.w, c.h, 22, 26) * .04)
+
+
+def damp(c, m):
+    """Wet stone: darker and a little green."""
+    c.a *= 1 - np.asarray(m, np.float32)[..., None] * (1 - DAMP)
+
+
+def rising(c, high=1.5, deep=.75):
+    """Damp from the ground up, its edge ragged, with a little moss in its lowest part."""
+    edge = high * (1 + .55 * cloud(c.rng, c.w, c.h, 34 * K / 2, 9999))
+    damp(c, deep * (1 - smooth(c.Y, edge * .35, edge)))
+    moss(c, (1 - smooth(c.Y, .15, high * .55)) * .8, .46)
+
+
+def runs(c, y, deep=.55, long=2.2, few=.60):
+    """Where the rain comes down the wall from a course at height y: streaks of several lengths, as under the Agra Fort's spouts."""
+    n = max(4, int(c.wide / .17))
+    k, r = c.rng.random(n + 1), c.rng.random(n + 1)
+    x = np.linspace(0, n, c.w)
+    k, r = np.interp(x, np.arange(n + 1), k)[None], np.interp(x, np.arange(n + 1), r)[None]
+    d = y - c.Y
+    damp(c, deep * smooth(k, few, few + .22) * (d > 0) * np.exp(-np.maximum(d, 0) / (long * (.25 + r))))
+
+
+def moss(c, where, much=.5):
+    """Cushions of moss, the jungle outpost's own, where `where` (0 to 1) lets them; much: how much of that place they cover."""
+    x0, y0, x1, y1 = MOSSY
+    a = size(S["moss"][y0:y1, x0:x1, :3], (x1 - x0) * K, (y1 - y0) * K)
+    a = np.tile(a, (c.h // a.shape[0] + 1, c.w // a.shape[1] + 1, 1))[:c.h, :c.w]
     l = lum(a)
-    wide = blur(l / 255, 14) * 255                                 # the patches' large changes of light, away
-    a *= (np.median(l) / np.maximum(wide, 1))[..., None] ** .85
-    l = lum(a)
-    mid = np.median(l)
-    lift = np.where(l < mid, mid - (mid - l) * .66, mid + (l - mid) * .55)                        # mortar in the joints
-    a *= (lift / np.maximum(l, 1))[..., None]
-    a = toned(a, colour, .45, force)
-    joint = 1 - smooth(lift, mid * .52, mid * .86)
-    a = a * (1 - joint[..., None] * .35) + np.array(MORTAR, np.float32) * .86 * joint[..., None] * .35
-    c.put(a)
-    c.shade(1 + cloud(c.rng, c.w, c.h, 70, 50) * .045 + cloud(c.rng, c.w, c.h, 22, 26) * .035)
+    a = MOSS * (l / np.median(l))[..., None] ** .8
+    n = cloud(c.rng, c.w, c.h, 16) * .55 + cloud(c.rng, c.w, c.h, 6) * .45
+    m = smooth(n, .9 - 1.5 * much, 1.15 - 1.5 * much) * np.asarray(where, np.float32)
+    m = np.clip(m, 0, 1)
+    c.put(a * (.9 + .2 * smooth(n, .2, .8))[..., None], m * .85)
+    c.keep = np.maximum(c.keep, m * .72)                           # a LoRA would wash it out
+
+
+def spot(c, x, y, rx, ry):
+    """1 in the middle of an oval place, 0 outside it."""
+    return np.clip(1.3 * (1 - np.hypot((c.X - x) / rx, (c.Y - y) / ry)), 0, 1)
 
 
 def plaster(c, colour=PLAIN, m=1.0, force=.55):
@@ -279,20 +351,30 @@ def opening(c, x, foot_, w, h, kind):
 # ------------------------------------------------------------------------------------------------------------------ the regions
 
 def wall(c):
-    """The front or the side of the stair: what OPENINGS says, the courses at the two floors, the shade of the balconies."""
+    """A side of the keep: what OPENINGS says, the courses at the two floors, the shade of the balconies, damp and moss."""
     rubble(c)
-    foot(c)
+    foot(c, .22)
     here = [(at, z, w, h, k) for n, at, z, w, h, k in M.OPENINGS if n == c.name and z < M.CORNICE]
-    at_ = (lambda a: a + M.X - M.IN) if c.name == "front" else (lambda a: M.Y - M.IN - a)
+    at_ = {"front": lambda a: a + M.X - M.IN, "back": lambda a: M.X - M.IN - a, "stair": lambda a: M.Y - M.IN - a}[c.name]
+    rising(c)
+    runs(c, M.FLOOR - .3)
+    runs(c, M.CORNICE - .2)
+    for x, y, rx, ry in {"front": ((1.2, 5.2, 2.2, 1.6), (13.9, 12.6, 2.4, 2.0)), "back": ((8.3, 12.9, 2.0, 1.6),), "stair": ((1.5, 12.9, 2.4, 1.7), (14.3, 5.0, 2.0, 2.4))}[c.name]:
+        damp(c, .55 * spot(c, x, y, rx * 1.4, ry * 1.4))
+        moss(c, spot(c, x, y, rx, ry), .52)
     course(c, M.FLOOR - .1, .30)
     course(c, M.CORNICE, .36)
     c.shade(1.05, c.box(-1, M.CORNICE + .2, 99, 99))
-    if c.name == "front":
+    if c.name != "stair":
         under(c, M.FLOOR - .25, .42, .95)                          # the long balcony's shade
     for at, z, w, h, kind in here:
         if c.name == "stair" and z == 7.5:          # a small balcony's
             d = M.FLOOR - .3 - c.Y
             c.shade(1 - .42 * np.exp(-np.maximum(d, 0) / .8) * (d > 0), c.box(at_(at) - 1.7, 0, at_(at) + 1.7, 99, .2))
+    if c.name == "back":
+        for x in M.DRAINS:
+            drain(c, at_(x))
+        spout(c, at_(0.3) - 1.9)
     for at, z, w, h, kind in here:
         opening(c, at_(at), z, w, h, kind)
     corners(c)
@@ -300,8 +382,15 @@ def wall(c):
 
 
 def round_(c):
+    """Half of a round tower's sides, side by side; they go round it twice."""
     rubble(c)
-    foot(c)
+    foot(c, .22)
+    rising(c, 1.7)
+    for y in (7.1, 14.5, 18.6):
+        runs(c, y)
+    for x, y, rx, ry in ((2.6, 6.0, 1.7, 2.0), (6.3, 13.2, 1.5, 1.9)):
+        damp(c, .55 * spot(c, x, y, rx * 1.4, ry * 1.4))
+        moss(c, spot(c, x, y, rx, ry), .55)
     course(c, 7.3, .34)
     course(c, 14.7, .34)
     course(c, 18.85, .36)
@@ -323,6 +412,9 @@ def dome(c):
     lanes = np.interp((a / (2 * math.pi) % 1) * 60, np.arange(61), np.append(t := c.rng.random(60), t[0]))
     runs = np.clip((lanes - .55) * 2.2, 0, 1) * smooth(r, .25, .9)
     c.a *= 1 - runs[..., None] * np.array((.10, .13, .16), np.float32)
+    wet = smooth(np.cos(a - 2.2), .1, .9) * smooth(r, .45, .9)     # the side that the sun does not dry
+    damp(c, wet * .6)
+    moss(c, wet, .50)
     c.shade(.68, smooth(r, .88, 1.0))
     c.shade(1 + cloud(c.rng, c.w, c.h, 26) * .06)
 
@@ -330,6 +422,11 @@ def dome(c):
 def tall(c):
     rubble(c)
     base = M.CORNICE if c.name == "tall_a" else M.ROOF
+    runs(c, M.TALL["band"] - base - .2)
+    runs(c, c.high - .1, few=.66)
+    at = (1.3, 3.6) if c.name == "tall_a" else (4.6, 4.3)
+    damp(c, .5 * spot(c, *at, 2.2, 2.4))
+    moss(c, spot(c, *at, 1.6, 1.8), .52)
     course(c, M.TALL["band"] - base - .05, .30)
     under(c, c.high, .40, .6)
     if c.name == "tall_a":
@@ -353,7 +450,9 @@ def roof(c):
     """Pale paving of square slabs, darker along the walls; x and y are measured from the roof's middle."""
     paved(c, FLOOR)
     d = np.minimum(c.wide - c.X, c.high - c.Y)
-    c.shade(1 - .36 * np.exp(-np.maximum(d, 0) / .9))
+    damp(c, .55 * np.exp(-np.maximum(d, 0) / 1.1) * (.7 + .5 * cloud(c.rng, c.w, c.h, 40)))
+    moss(c, np.exp(-np.maximum(d, 0) / .8), .42)
+    c.shade(1 - .30 * np.exp(-np.maximum(d, 0) / .9))
     c.shade(1 + cloud(c.rng, c.w, c.h, 60) * .07 + cloud(c.rng, c.w, c.h, 18) * .05)
 
 
@@ -429,6 +528,7 @@ def merlon(c):
         own = np.abs(c.X - x) < A.MERLON / 2
         c.shade(.86, smooth(h, .84, 1.0) * own)
     c.shade(.80 + .30 * smooth(c.Y, 0, c.high * .9))
+    moss(c, (c.X < A.MERLON) * (1 - smooth(c.Y, .2, 1.1)), .58)
 
 
 def coping(c):
@@ -513,7 +613,8 @@ def gate(c):
 
 def block(c):
     rubble(c)
-    foot(c)
+    foot(c, .22)
+    rising(c, 1.3)
     course(c, c.high - .15, .26)
     opening(c, c.wide / 2, 0, 1.2, 2.8, "door")
 
@@ -529,40 +630,67 @@ def window(c):
     opening(c, c.wide / 2, .2, .62, 1.75, "window")
 
 
+def head_door(c):
+    """The side of a round tower with the door on to the roof."""
+    rubble(c)
+    runs(c, 4.3)
+    course(c, M.CORNICE - M.ROOF, .34)
+    course(c, 18.85 - M.ROOF, .36)
+    opening(c, c.wide / 2, 0, .74, 2.3, "door")
+
+
 def entry(c):
     """The door at the head of the stone stair."""
     rubble(c)
     opening(c, c.wide / 2, .12, 1.8, 4.2, "door")
 
 
-def cloth(c):
-    """A hanging in the owner's colour: light and shade alone, with a pale border and the cross of Gondar's kings in its middle."""
-    x, y = c.X - c.wide / 2, c.Y - c.high / 2 + .05
-    fold = 1 + .13 * np.sin(c.X * 7.3 + .5) + .05 * np.sin(c.X * 17)
-    c.put(np.array(CLOTH, np.float32) * fold[..., None])
-    c.shade(.82 + .22 * c.Y / c.high)
-    c.gold = np.zeros_like(c.X)
-    c.gold = np.maximum(c.gold, 1 - c.box(.16, .18, c.wide - .16, 9, .02))
-    arm = np.maximum((np.abs(x) < .09 + .13 * np.abs(y)) & (np.abs(y) < .56), (np.abs(y) < .09 + .13 * np.abs(x)) & (np.abs(x) < .50))
-    c.gold = np.maximum(c.gold, blur(arm.astype(np.float32), .7))
-    c.put(np.array(GOLD, np.float32) * fold[..., None], c.gold)
+def drain(c, x):
+    """One of the two channels down the back: sunk between two jambs of dressed stone, which stand out of the wall and throw a shade, the
+    water's stain at both sides, wider towards the ground, and moss in its lower half."""
+    top, half, jamb = M.CORNICE - .25, .20, .26
+    u, y = c.X - x, np.clip(c.Y / top, 0, 1)
+    here = (c.Y < top) * 1.0
+    reach = .75 + 1.15 * (1 - y) + .35 * cloud(c.rng, c.w, c.h, 9999, 16)
+    damp(c, here * .95 * (1 - smooth(np.abs(u), half + jamb * .6, half + jamb + reach)))
+    moss(c, here * (1 - smooth(np.abs(u), half + jamb, half + jamb + reach * .8)) * (.35 + .65 * (1 - smooth(y, .25, .75))), .56)
+    c.shade(.62, here * c.box(x + half + jamb, 0, x + half + jamb + .16, top, .05))          # the jambs' shade on the wall
+    side = np.maximum(c.box(x - half - jamb, -1, x - half, top, .02), c.box(x + half, -1, x + half + jamb, top, .02))
+    block = np.floor(c.Y / .62 + (u > 0) * .5)
+    tone = np.random.default_rng(5).random(64)[(block.astype(int) * 2 + (u > 0)) % 64]
+    c.put(np.array(TRIM, np.float32) * (.66 + .18 * tone)[..., None] * np.array((.97, 1.0, .92), np.float32), side * .95)
+    c.shade(.70, side * (np.abs((c.Y / .62 + (u > 0) * .5) % 1 - .5) > .45))
+    c.shade(1.10, c.box(x - half - jamb, -1, x - half - jamb + .07, top, .02))
+    x0, y0, x1, y1 = CHANNEL                                       # the sunk part: the stone wall's own slot, dark
+    a = lum(size(S["damp"][y0:y1, x0 + 3:x1 - 3, :3], c.w, c.h))[..., None]
+    a = a / max(float(np.median(a)), 1)
+    c.put(np.clip(a, .75, 1.3) * np.array((58, 54, 42), np.float32), c.box(x - half, -1, x + half, top, .02))
+    c.shade(.55, c.box(x - half, -1, x - half + .12, top, .03))
+    c.shade(1.45, c.box(x + half - .10, -1, x + half - .02, top, .02))
+    moss(c, c.box(x - half - jamb, -1, x + half + jamb, top, .04) * (1 - smooth(y, .15, .62)), .58)
+    head = c.box(x - half - jamb - .08, top - .12, x + half + jamb + .08, top + .14, .02)
+    c.put(np.array(TRIM, np.float32), head * .9)
+    c.shade(.60, c.box(x - half, top - .5, x + half, top - .12, .05))
 
 
-def drain(c):
-    """A channel down the wall for the rain: dark and damp in the middle, with its two edges of stone."""
-    plaster(c, TRIM)
-    d = np.abs(c.X - c.wide / 2) / (c.wide / 2)
-    c.put(np.array((118, 103, 84), np.float32) * (1 + cloud(c.rng, c.w, c.h, 5, 60) * .16)[..., None], 1 - smooth(d, .52, .72))
-    c.shade(1 - .35 * smooth(c.X, c.wide * .2, c.wide * .45) * (1 - smooth(c.X, c.wide * .45, c.wide * .6)))
+def spout(c, x):
+    """A small spout of the roof under the course, and what the water leaves below it: the Agra Fort's."""
+    y = M.CORNICE - .2
+    x0, y0, x1, y1 = RUNS
+    a = lum(S["slabs"][y0:y1, x0:x1, :3]).mean(1)                  # how it pales and darkens on its way down
+    k = np.interp(y - c.Y, np.linspace(0, 3.2, len(a)), a / a.max())
+    damp(c, (c.Y < y) * (1 - smooth(np.abs(c.X - x), .10, .42)) * np.clip(1.5 - (y - c.Y) / 2.4, 0, 1) * k)
+    c.put(SHADE, c.box(x - .11, y - .75, x + .11, y, .02))
+    c.shade(1.25, c.box(x + .11, y - .75, x + .17, y, .02))
 
 
 def iron(c):
     c.put(np.array(IRON, np.float32) * (1 + cloud(c.rng, c.w, c.h, 8) * .1)[..., None])
 
 
-PAINT = {"front": wall, "stair": wall, "round": round_, "dome": dome, "tall_a": tall, "tall_b": tall, "rim": rim, "roof": roof, "rubble": stone, "vault": vault, "vault_end": vault_end,
+PAINT = {"front": wall, "back": wall, "stair": wall, "round": round_, "dome": dome, "tall_a": tall, "tall_b": tall, "rim": rim, "roof": roof, "rubble": stone, "vault": vault, "vault_end": vault_end,
          "gable": gable, "portal": portal, "bell": bell, "hood": hood, "merlon": merlon, "coping": coping, "boards": boards, "flight": flight, "steps": steps, "stairs": stairs, "gate": gate, "block": block,
-         "door": door, "window": window, "entry": entry, "cloth": cloth, "iron": iron, "drain": drain}
+         "door": door, "window": window, "entry": entry, "head_door": head_door, "iron": iron}
 
 
 def rails(copy):
@@ -609,23 +737,22 @@ def rails(copy):
 
 
 def base(copy):
-    """The whole sheet at K times its size: its colour, how much of the layout stays under a LoRA's paint, and where the owner's colour goes."""
+    """The whole sheet at K times its size: its colour, and how much of the layout stays under a LoRA's paint."""
     load(copy)
     n = A.SHEET * K
-    rgb, keep, full, own = np.zeros((n, n, 3), np.float32), np.ones((n, n), np.float32), np.zeros((n, n), bool), np.zeros((n, n), np.float32)
+    rgb, keep, full = np.zeros((n, n, 3), np.float32), np.ones((n, n), np.float32), np.zeros((n, n), bool)
     for name, (x, y, w, h) in A.REGIONS.items():
         c = Canvas(name)
         PAINT[name](c)
         s = np.s_[y * K:(y + h) * K, x * K:(x + w) * K]
         rgb[s], keep[s], full[s] = np.clip(c.a, 0, 255), c.keep, True
-        if name == "cloth":
-            own[s] = 1 - c.gold
-    return bleed(rgb, full), keep, own
+    return bleed(rgb, full), keep
 
 
-WORDS = ("aoe3bt, texture of a royal stone castle in its prime for a strategy game, clean light cream rubble stone walls with cream mortar, pale stone string courses, round arches of reddish "
-         "brick over dark brown wooden doors, smooth cream plaster domes, dark wooden balustrades, hand painted highlights and shading, well kept, flat even lighting")
-AVOID = "ruin, moss, ivy, cracks, dirt, stains, roof tiles, thick black lines, photo, photograph, 3d render, text, watermark, signature, blurry, people"
+WORDS = ("aoe3bt, texture of a royal stone castle for a strategy game, walls of small irregular brown and grey field stones set apart in wide pale cream lime mortar, pale stone string "
+         "courses, round arches of reddish brick over very dark brown wooden doors, smooth weathered lime plaster domes, damp darker stone near the ground, rain streaks, a few patches of green "
+         "moss, hand painted highlights and shading, flat even lighting")
+AVOID = "ruin, collapsed wall, big stones, large blocks, ivy, hanging plants, flags, roof tiles, thick black lines, photo, photograph, 3d render, text, watermark, signature, blurry, people"
 
 
 def repaint(rgb, client, lora, strength=.45, seed=1, lora_strength=.9):
@@ -651,23 +778,15 @@ def merge(rgb, new, keep):
     return bleed(np.clip(out, 0, 255) * (1 - keep[..., None]) + rgb * keep[..., None], full)
 
 
-def finish(rgb, own, contrast=1.32, sharp=.55, light=.96):
-    """Down to the game's size (H x W x 4): alpha 0 where the owner's colour shows, which there multiplies a neutral grey."""
+def finish(rgb, contrast=1.30, sharp=.55, light=.97):
+    """Down to the game's size (H x W x 3): no alpha, for nothing on this sheet takes the owner's colour."""
     n = A.SHEET
-    small, own = rgb.reshape(n, K, n, K, 3).mean((1, 3)), own.reshape(n, K, n, K).mean((1, 3))
+    small = rgb.reshape(n, K, n, K, 3).mean((1, 3))
     l = lum(small)
     low = blur(l / 255, 4) * 255
     small = light * small * np.clip((low + contrast * (l - low)) / np.maximum(l, 4), .3, 2)[..., None]
     fine = np.stack([blur(small[..., i] / 255, .8) * 255 for i in range(3)], -1)
-    small = small + sharp * (small - fine)
-    small = small * (1 - own[..., None]) + lum(small)[..., None] * own[..., None]
-    return np.concatenate([np.clip(small, 0, 255), 255 * (1 - .9 * own[..., None])], 2).round().astype(np.uint8)
-
-
-def shown(sheet, colour):
-    """The sheet as the game shows it to an owner of this colour (0 to 255): the shader multiplies by it where alpha is 0."""
-    a = sheet[..., 3:].astype(np.float32) / 255
-    return np.clip(sheet[..., :3] * (np.asarray(colour, np.float32) / 255 * (1 - a) + a), 0, 255).round().astype(np.uint8)
+    return np.clip(small + sharp * (small - fine), 0, 255).round().astype(np.uint8)
 
 
 def bleed(rgb, full, reach=6):

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Looks for what the game would show wrong in the castle: the back of a face where a camera should see a front (a hole), two faces
-in one place, parts that hang in the air, faces nobody ever sees, anything out of the Agra Fort's obstruction, too many triangles.
+in one place, parts that hang in the air, faces nobody ever sees, anything out of its 14 x 11 m, too many triangles.
 
     venv\\Scripts\\python tools\\gondar_castle\\check.py"""
 import math
